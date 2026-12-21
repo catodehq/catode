@@ -11,10 +11,9 @@ curl -fsSL https://github.com/catodehq/catode/releases/latest/download/install.s
 
 This installs catode for the current user under `~/.catode`, together with its
 own Node.js. Nothing is installed system-wide and nothing needs root. The machine
-needs `curl` or `wget`, `tar` and `sha256sum` or `shasum`.
+needs `curl` or `wget`, `tar` and `sha256sum`.
 
-Supported: Linux on x64, arm64 and 32-bit ARM (glibc). The installer also handles
-macOS, which is not tested yet.
+catode runs on Linux only: x64, arm64 and 32-bit ARM, with glibc.
 
 | Variable | Effect | Default |
 |---|---|---|

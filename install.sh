@@ -53,13 +53,7 @@ fetch() {
 }
 
 sha256_of() {
-  if have sha256sum; then
-    sha256sum "$1" | cut -d ' ' -f 1
-  elif have shasum; then
-    shasum -a 256 "$1" | cut -d ' ' -f 1
-  else
-    die "needs sha256sum or shasum to verify the Node.js download"
-  fi
+  sha256sum "$1" | cut -d ' ' -f 1
 }
 
 # Everything runs from main, called on the last line: a download cut short runs nothing.
@@ -69,13 +63,9 @@ main() {
     die "run this as the user that will run catode, not as root (set CATODE_ALLOW_ROOT=1 to override)"
   fi
 
+  [ "$(uname -s)" = Linux ] || die "catode runs on Linux only, this is $(uname -s)"
   have tar || die "needs tar"
-
-  case "$(uname -s)" in
-    Linux) os=linux ;;
-    Darwin) os=darwin ;;
-    *) die "unsupported operating system: $(uname -s)" ;;
-  esac
+  have sha256sum || die "needs sha256sum to verify the Node.js download"
 
   case "$(uname -m)" in
     x86_64 | amd64) arch=x64 ;;
@@ -86,11 +76,11 @@ main() {
 
   # A 64-bit kernel under a 32-bit system (common on Raspberry Pi OS) reports
   # aarch64, but only 32-bit programs run there.
-  if [ "$os" = linux ] && [ "$arch" = arm64 ] && [ "$(getconf LONG_BIT 2>/dev/null || echo 64)" = 32 ]; then
+  if [ "$arch" = arm64 ] && [ "$(getconf LONG_BIT 2>/dev/null || echo 64)" = 32 ]; then
     arch=armv7l
   fi
 
-  if [ "$os" = linux ] && ldd --version 2>&1 | grep -qi musl; then
+  if ldd --version 2>&1 | grep -qi musl; then
     die "this system uses musl libc; Node.js publishes no official build for it"
   fi
 
@@ -118,10 +108,10 @@ main() {
   fetch "$release_url/SHASUMS256.txt" "$stage/SHASUMS256.txt" \
     || die "could not read the Node.js $NODE_MAJOR release list from $release_url"
 
-  suffix="-$os-$arch.tar.gz"
+  suffix="-linux-$arch.tar.gz"
   entry="$(grep -- "$suffix\$" "$stage/SHASUMS256.txt" | head -n 1 || true)"
   if [ -z "$entry" ]; then
-    die "Node.js $NODE_MAJOR has no build for $os-$arch. 32-bit ARM builds end with Node.js 22; set CATODE_NODE_MAJOR to a line that supports this machine."
+    die "Node.js $NODE_MAJOR has no build for linux-$arch. 32-bit ARM builds end with Node.js 22; set CATODE_NODE_MAJOR to a line that supports this machine."
   fi
   expected_sha="$(printf '%s' "$entry" | cut -d ' ' -f 1)"
   tarball="$(printf '%s' "$entry" | awk '{ print $2 }')"
@@ -131,7 +121,7 @@ main() {
   if [ -x "$node_dir/bin/node" ] && [ "$("$node_dir/bin/node" --version 2>/dev/null || true)" = "$node_version" ]; then
     say "Node.js $node_version already installed"
   else
-    say "Downloading Node.js $node_version ($os-$arch)"
+    say "Downloading Node.js $node_version (linux-$arch)"
     fetch "$release_url/$tarball" "$stage/$tarball" || die "download failed: $release_url/$tarball"
     actual_sha="$(sha256_of "$stage/$tarball")"
     if [ "$actual_sha" != "$expected_sha" ]; then
@@ -140,7 +130,7 @@ main() {
     mkdir "$stage/node"
     tar -xzf "$stage/$tarball" -C "$stage/node" --strip-components=1
     "$stage/node/bin/node" --version >/dev/null 2>&1 \
-      || die "the downloaded Node.js does not run on this machine ($os-$arch)"
+      || die "the downloaded Node.js does not run on this machine (linux-$arch)"
 
     # A service still running on the old runtime keeps its already-open binary.
     rm -rf "$node_dir.old"
