@@ -1,4 +1,3 @@
-import { rm } from 'node:fs/promises';
 import {
   afterEach,
   beforeEach,
@@ -13,7 +12,10 @@ import type { PluginContext } from '@/core/plugin';
 import type { Settings } from '@/core/settings';
 import type { Store } from '@/core/storage';
 import { createReducer } from '@/core/storage';
-import { createTestHarness } from '@/core/testing';
+import {
+  createTestHarness,
+  removeTestDataDir,
+} from '@/core/testing';
 import { buildServer } from './devHttpPlugin';
 
 declare module '@catode/catode' {
@@ -82,13 +84,7 @@ describe(
 
     afterEach(async () => {
       if (dataDir) {
-        await rm(
-          dataDir,
-          {
-            recursive: true,
-            force: true,
-          },
-        );
+        await removeTestDataDir(dataDir);
       }
     });
 

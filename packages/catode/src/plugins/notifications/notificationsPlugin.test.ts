@@ -1,4 +1,3 @@
-import { rm } from 'node:fs/promises';
 import {
   afterEach,
   beforeEach,
@@ -8,7 +7,10 @@ import {
   vi,
 } from 'vitest';
 import { PluginManager } from '@/core/plugin';
-import { createTestHarness } from '@/core/testing';
+import {
+  createTestHarness,
+  removeTestDataDir,
+} from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { notificationsPlugin } from './notificationsPlugin';
 import type { NotificationsState } from './types';
@@ -52,13 +54,7 @@ describe(
     afterEach(async () => {
       vi.useRealTimers();
       if (dataDir) {
-        await rm(
-          dataDir,
-          {
-            recursive: true,
-            force: true,
-          },
-        );
+        await removeTestDataDir(dataDir);
       }
     });
 

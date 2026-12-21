@@ -1,4 +1,3 @@
-import { rm } from 'node:fs/promises';
 import {
   afterEach,
   beforeEach,
@@ -7,7 +6,10 @@ import {
   it,
 } from 'vitest';
 import { PluginManager } from '@/core/plugin';
-import { createTestHarness } from '@/core/testing';
+import {
+  createTestHarness,
+  removeTestDataDir,
+} from '@/core/testing';
 import { certsPlugin } from './certsPlugin';
 import { hexToElectronFingerprint } from './fetchCertificate';
 import type { CertsState } from './types';
@@ -26,13 +28,7 @@ describe(
 
     afterEach(async () => {
       if (dataDir) {
-        await rm(
-          dataDir,
-          {
-            recursive: true,
-            force: true,
-          },
-        );
+        await removeTestDataDir(dataDir);
       }
     });
 

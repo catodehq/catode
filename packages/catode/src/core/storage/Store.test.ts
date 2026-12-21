@@ -538,6 +538,42 @@ describe(
         );
 
         it(
+          'flush() waits for a write that has already started',
+          async () => {
+            vi.useFakeTimers();
+            try {
+              const bus = new EventBus({ onError: noopOnError });
+              const store = new Store(
+                bus,
+                dir,
+                {
+                  logger,
+                  debounceMs: 50,
+                },
+              );
+              store.register(persistentCounterSlice());
+              bus.emit(
+                'counter:bump',
+                { by: 4 },
+              );
+              vi.advanceTimersByTime(50);
+              await store.flush();
+              const content = await readFile(
+                join(
+                  dir,
+                  'state',
+                  'counter.json',
+                ),
+                'utf8',
+              );
+              expect(JSON.parse(content)).toEqual({ value: 4 });
+            } finally {
+              vi.useRealTimers();
+            }
+          },
+        );
+
+        it(
           'rehydrate loads persisted state for persistent slices',
           async () => {
             const path = join(

@@ -25,6 +25,7 @@ type Entry = {
   subscriptions: Set<Subscription>;
   pendingWrite: NodeJS.Timeout | null;
   firstDirtyAt: number | null;
+  inFlightWrite: Promise<void> | null;
 };
 
 export type StoreOptions = {
@@ -75,6 +76,7 @@ export class Store {
         subscriptions: new Set(),
         pendingWrite: null,
         firstDirtyAt: null,
+        inFlightWrite: null,
       },
     );
     return this.handle<S>(definition.name);
@@ -153,20 +155,35 @@ export class Store {
   async flush(): Promise<void> {
     const writes: Promise<void>[] = [];
     for (const entry of this.entries.values()) {
-      if (entry.pendingWrite === null) {
-        continue;
+      if (entry.pendingWrite !== null) {
+        clearTimeout(entry.pendingWrite);
+        entry.pendingWrite = null;
+        entry.firstDirtyAt = null;
+        if (entry.definition.persistent) {
+          writes.push(this.write(entry));
+          continue;
+        }
       }
-      clearTimeout(entry.pendingWrite);
-      entry.pendingWrite = null;
-      entry.firstDirtyAt = null;
-      if (entry.definition.persistent) {
-        writes.push(writeSnapshot(
-          this.snapshotPath(entry.definition.name),
-          entry.state,
-        ));
+      if (entry.inFlightWrite !== null) {
+        writes.push(entry.inFlightWrite);
       }
     }
     await Promise.all(writes);
+  }
+
+  // Writes of one slice share a temp file, so each waits for the one before it.
+  private write(entry: Entry): Promise<void> {
+    const write = (entry.inFlightWrite ?? Promise.resolve()).then(() => writeSnapshot(
+      this.snapshotPath(entry.definition.name),
+      entry.state,
+    ));
+    const settled = write.catch(() => undefined).then(() => {
+      if (entry.inFlightWrite === settled) {
+        entry.inFlightWrite = null;
+      }
+    });
+    entry.inFlightWrite = settled;
+    return write;
   }
 
   private handle<S>(name: string): SliceHandle<S> {
@@ -253,11 +270,7 @@ export class Store {
       () => {
         entry.pendingWrite = null;
         entry.firstDirtyAt = null;
-        const path = this.snapshotPath(entry.definition.name);
-        writeSnapshot(
-          path,
-          entry.state,
-        ).catch((error: unknown) => {
+        this.write(entry).catch((error: unknown) => {
           this.logger.error(
             {
               slice: entry.definition.name,

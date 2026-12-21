@@ -2,7 +2,6 @@ import {
   access,
   mkdir,
   readFile,
-  rm,
   writeFile,
 } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -17,7 +16,10 @@ import {
 } from 'vitest';
 import { PluginManager } from '@/core/plugin';
 import type { DeepReadonly } from '@/core/storage';
-import { createTestHarness } from '@/core/testing';
+import {
+  createTestHarness,
+  removeTestDataDir,
+} from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { screenshotsPlugin } from './screenshotsPlugin';
 import type { ScreenshotsState } from './types';
@@ -82,13 +84,7 @@ describe(
     afterEach(async () => {
       vi.useRealTimers();
       if (dataDir) {
-        await rm(
-          dataDir,
-          {
-            recursive: true,
-            force: true,
-          },
-        );
+        await removeTestDataDir(dataDir);
       }
     });
 

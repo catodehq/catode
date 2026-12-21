@@ -1,6 +1,5 @@
 import {
   mkdtemp,
-  rm,
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -12,7 +11,10 @@ import {
   expect,
   it,
 } from 'vitest';
-import { createTestHarness } from '@/core/testing';
+import {
+  createTestHarness,
+  removeTestDataDir,
+} from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { isAppError } from '@/lib/errors';
 import { hostInfoConfigSchema } from './configSchema';
@@ -313,13 +315,7 @@ describe(
           expect(state.cpu?.hardwareDesc).toBe('TestBoard-1');
           expect(state.cpu?.model).toBe('Lab Rig Mk II');
         } finally {
-          await rm(
-            tmp,
-            {
-              recursive: true,
-              force: true,
-            },
-          );
+          await removeTestDataDir(tmp);
         }
       },
     );

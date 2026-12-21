@@ -1,4 +1,3 @@
-import { rm } from 'node:fs/promises';
 import {
   afterEach,
   beforeEach,
@@ -9,7 +8,10 @@ import {
 } from 'vitest';
 import { z } from 'zod';
 import { CommandRegistry } from '@/core/command';
-import { createTestHarness } from '@/core/testing';
+import {
+  createTestHarness,
+  removeTestDataDir,
+} from '@/core/testing';
 
 const screenSettingsSchema = z.object({
   rotation: z.enum([
@@ -41,13 +43,7 @@ describe(
 
     afterEach(async () => {
       if (dataDir) {
-        await rm(
-          dataDir,
-          {
-            recursive: true,
-            force: true,
-          },
-        );
+        await removeTestDataDir(dataDir);
       }
     });
 

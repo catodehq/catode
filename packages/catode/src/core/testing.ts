@@ -57,6 +57,26 @@ export type TestHarnessOptions = {
   plugins?: Plugin[];
 };
 
+const quiesceByDataDir = new Map<string, (() => Promise<void>)[]>();
+
+/**
+ * Stops every harness created on `dataDir` (timers cancelled, snapshot writes
+ * finished), then deletes it. Deleting it while a write is still under way
+ * fails with ENOTEMPTY.
+ */
+export async function removeTestDataDir(dataDir: string): Promise<void> {
+  const quiesce = quiesceByDataDir.get(dataDir) ?? [];
+  quiesceByDataDir.delete(dataDir);
+  await Promise.allSettled(quiesce.map((stop) => stop()));
+  await rm(
+    dataDir,
+    {
+      recursive: true,
+      force: true,
+    },
+  );
+}
+
 export async function createTestHarness(options: TestHarnessOptions = {}): Promise<TestHarness> {
   const dataDir
     = options.dataDir ?? (await mkdtemp(join(
@@ -103,6 +123,16 @@ export async function createTestHarness(options: TestHarnessOptions = {}): Promi
     commands,
     logger,
   });
+  quiesceByDataDir.set(
+    dataDir,
+    [
+      ...quiesceByDataDir.get(dataDir) ?? [],
+      async () => {
+        scheduler.stop();
+        await store.flush();
+      },
+    ],
+  );
   const config = new Config({ raw: options.configRaw ?? {} });
   if (options.plugins !== undefined) {
     for (const plugin of options.plugins) {
@@ -152,13 +182,6 @@ export async function createTestHarness(options: TestHarnessOptions = {}): Promi
       }),
       onCleanup: () => undefined,
     }),
-    cleanup: () =>
-      rm(
-        dataDir,
-        {
-          recursive: true,
-          force: true,
-        },
-      ),
+    cleanup: () => removeTestDataDir(dataDir),
   };
 }

@@ -1,4 +1,3 @@
-import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   afterEach,
@@ -10,7 +9,10 @@ import {
 } from 'vitest';
 import { z } from 'zod';
 import type { Logger } from '@/core/logger';
-import { createTestHarness } from '@/core/testing';
+import {
+  createTestHarness,
+  removeTestDataDir,
+} from '@/core/testing';
 import { createError } from '@/lib/errors';
 import { PluginManager } from './PluginManager';
 import type { Plugin } from './types';
@@ -39,13 +41,7 @@ describe(
 
     afterEach(async () => {
       if (dataDir) {
-        await rm(
-          dataDir,
-          {
-            recursive: true,
-            force: true,
-          },
-        );
+        await removeTestDataDir(dataDir);
       }
     });
 

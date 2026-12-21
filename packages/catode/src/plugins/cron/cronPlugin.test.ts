@@ -9,7 +9,10 @@ import {
 } from 'vitest';
 import { z } from 'zod';
 import { PluginManager } from '@/core/plugin';
-import { createTestHarness } from '@/core/testing';
+import {
+  createTestHarness,
+  removeTestDataDir,
+} from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { cronPlugin } from './cronPlugin';
 import type { CronsState } from './types';
@@ -67,13 +70,7 @@ describe(
     afterEach(async () => {
       vi.useRealTimers();
       if (dataDir) {
-        await rm(
-          dataDir,
-          {
-            recursive: true,
-            force: true,
-          },
-        );
+        await removeTestDataDir(dataDir);
       }
     });
 

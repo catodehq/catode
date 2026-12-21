@@ -10,7 +10,10 @@ import {
 import WebSocket from 'ws';
 import { PluginManager } from '@/core/plugin';
 import type { Plugin } from '@/core/plugin';
-import { createTestHarness } from '@/core/testing';
+import {
+  createTestHarness,
+  removeTestDataDir,
+} from '@/core/testing';
 import { plugin as certsPlugin } from '@/plugins/certs';
 import { plugin as channelsPlugin } from '@/plugins/channels';
 import { plugin as layoutsPlugin } from '@/plugins/layouts';
@@ -181,13 +184,7 @@ describe(
 
     afterEach(async () => {
       if (dataDir) {
-        await rm(
-          dataDir,
-          {
-            recursive: true,
-            force: true,
-          },
-        );
+        await removeTestDataDir(dataDir);
       }
     });
 
