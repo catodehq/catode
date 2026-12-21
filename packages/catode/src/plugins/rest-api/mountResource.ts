@@ -1,0 +1,202 @@
+import { cmd } from '@/core/command';
+import type { HttpServer } from '@/core/http';
+import type { PluginContext } from '@/core/plugin';
+import type {
+  CollectionResource,
+  ResourceDescriptor,
+} from '@/core/resource';
+import { z } from '@/core/zod';
+import { createError } from '@/lib/errors';
+import { notFound } from './httpHelpers';
+
+export function mountResource(
+  app: HttpServer,
+  context: PluginContext,
+  prefix: string,
+  descriptor: ResourceDescriptor,
+): void {
+  assertSliceRegistered(
+    context,
+    descriptor,
+  );
+
+  if (descriptor.readRole !== undefined) {
+    context.authz.registerReadRole(
+      descriptor.name,
+      descriptor.readRole,
+    );
+  }
+  const readConfig = descriptor.readRole !== undefined
+    ? { config: { read: descriptor.name } }
+    : {};
+
+  const base = `${prefix}/${descriptor.name}`;
+
+  if (descriptor.kind === 'singleton') {
+    app.get(
+      base,
+      readConfig,
+      async () => context.store.slice<Record<string, unknown>>(descriptor.slice).get(),
+    );
+    return;
+  }
+
+  assertCommandsRegistered(
+    context,
+    descriptor,
+  );
+
+  const key = descriptor.key;
+  const keySchema = descriptor.keySchema ?? z.string().min(1);
+  const paramsSchema = z.object({ [key]: keySchema });
+
+  const record = (): Record<string, unknown> =>
+    context.store.slice<Record<string, unknown>>(descriptor.slice).get();
+  const idOf = (params: unknown): string => String((params as Record<string, unknown>)[key]);
+
+  app.get(
+    base,
+    readConfig,
+    async () => Object.values(record()),
+  );
+
+  app.get(
+    `${base}/:${key}`,
+    {
+      schema: { params: paramsSchema },
+      ...readConfig,
+    },
+    async (
+      request,
+      reply,
+    ) => {
+      const id = idOf(request.params);
+      const entity = record()[id];
+      if (entity === undefined) {
+        return notFound(
+          reply,
+          `No ${descriptor.name} found for '${id}'`,
+        );
+      }
+      return entity;
+    },
+  );
+
+  const createCommand = descriptor.commands?.create;
+  if (createCommand !== undefined) {
+    app.post(
+      base,
+      {
+        config: { command: createCommand },
+        ...(descriptor.bodySchema?.create
+          ? { schema: { body: descriptor.bodySchema.create } }
+          : {}),
+      },
+      async (
+        request,
+        reply,
+      ) => {
+        const body = request.body as Record<string, unknown>;
+        await context.commands.execute(cmd(
+          createCommand,
+          body,
+        ));
+        reply.code(201);
+        return record()[String(body[key])];
+      },
+    );
+  }
+
+  const updateCommand = descriptor.commands?.update;
+  if (updateCommand !== undefined) {
+    app.patch(
+      `${base}/:${key}`,
+      {
+        config: { command: updateCommand },
+        schema: {
+          params: paramsSchema,
+          ...(descriptor.bodySchema?.update
+            ? { body: descriptor.bodySchema.update }
+            : {}),
+        },
+      },
+      async (
+        request,
+        reply,
+      ) => {
+        const id = idOf(request.params);
+        await context.commands.execute(cmd(
+          updateCommand,
+          {
+            [key]: id,
+            patch: request.body,
+          },
+        ));
+        reply.code(200); // PATCH updates an existing entity, not creates one — 200, not 204.
+        return record()[id];
+      },
+    );
+  }
+
+  const deleteCommand = descriptor.commands?.delete;
+  if (deleteCommand !== undefined) {
+    app.delete(
+      `${base}/:${key}`,
+      {
+        config: { command: deleteCommand },
+        schema: { params: paramsSchema },
+      },
+      async (
+        request,
+        reply,
+      ) => {
+        await context.commands.execute(cmd(
+          deleteCommand,
+          { [key]: idOf(request.params) },
+        ));
+        reply.code(204).send();
+      },
+    );
+  }
+}
+
+function assertSliceRegistered(
+  context: PluginContext,
+  descriptor: ResourceDescriptor,
+): void {
+  if (!context.store.getSliceNames().includes(descriptor.slice)) {
+    throw createError({
+      name: 'ResourceSliceMissingError',
+      component: 'resource',
+      message: `Resource '${descriptor.name}' declares slice '${descriptor.slice}', which is not registered`,
+      metadata: {
+        resource: descriptor.name,
+        slice: descriptor.slice,
+      },
+    });
+  }
+}
+
+function assertCommandsRegistered(
+  context: PluginContext,
+  descriptor: CollectionResource,
+): void {
+  const registered = new Set(context.commands.getDefinitions().map((definition) => definition.name));
+  for (const [
+    action,
+    name,
+  ] of Object.entries(descriptor.commands ?? {})) {
+    if (name !== undefined && !registered.has(name)) {
+      throw createError({
+        name: 'ResourceCommandMissingError',
+        component: 'resource',
+        message: `Resource '${descriptor.name}' declares ${action} command '${name}', which is not registered`,
+        metadata: {
+          resource: descriptor.name,
+          action,
+          command: name,
+        },
+      });
+    }
+  }
+}

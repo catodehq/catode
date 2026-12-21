@@ -1,0 +1,44 @@
+import type { JSX } from 'solid-js';
+import { layouts } from '@/api/resources';
+import {
+  ListItem,
+  ListItemDescription,
+  ListItemSub,
+  ListItemTitle,
+  ResourceListLayout,
+} from '@/components/listEditor';
+import { Badge } from '@/components/ui/Badge';
+import { layoutsContext } from '@/routes/layouts/context';
+
+export function LayoutsLayout(props: { children?: JSX.Element }): JSX.Element {
+  return (
+    <ResourceListLayout
+      context={layoutsContext}
+      fetch={layouts.list}
+      slices={['layouts']}
+      label="layouts"
+      newHref="/layouts/new"
+      matches={(
+        layout,
+        term,
+      ) => layout.name.toLowerCase().includes(term)
+        || Object.keys(layout.areas).some((area) => area.toLowerCase().includes(term))}
+      item={(layout) => (
+        <ListItem
+          msIcon="dashboard_customize"
+          href={`/layouts/${encodeURIComponent(layout.name)}`}
+        >
+          <ListItemTitle>{layout.name}</ListItemTitle>
+          <ListItemDescription>
+            {`${Object.keys(layout.areas).length.toString()} area(s) · order ${layout.order.toString()}`}
+          </ListItemDescription>
+          <ListItemSub>
+            <Badge tone={layout.visible ? 'on' : 'off'}>{layout.visible ? 'visible' : 'hidden'}</Badge>
+          </ListItemSub>
+        </ListItem>
+      )}
+    >
+      {props.children}
+    </ResourceListLayout>
+  );
+}

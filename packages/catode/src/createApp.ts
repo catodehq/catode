@@ -1,0 +1,255 @@
+import { hostname } from 'node:os';
+import { join } from 'node:path';
+import { Authenticator } from '@/core/authn';
+import { Authorizer } from '@/core/authz';
+import { CommandRegistry } from '@/core/command';
+import {
+  assertTrustProxyDisjoint,
+  Config,
+  loadConfigRaw,
+} from '@/core/config';
+import { EventBus } from '@/core/events';
+import { createLogger } from '@/core/logger';
+import type { Logger } from '@/core/logger';
+import { PluginManager } from '@/core/plugin';
+import type { Plugin } from '@/core/plugin';
+import { Scheduler } from '@/core/scheduler';
+import { Settings } from '@/core/settings';
+import {
+  Store,
+  writeFileAtomic,
+} from '@/core/storage';
+import { ensureAppError } from '@/lib/errors';
+
+export type CreateAppOptions = {
+  plugins: Plugin[];
+  /** CLI args for `loadConfigRaw`. Mutually exclusive with `configRaw`. */
+  argv?: string[];
+  /** Pre-parsed config object. Bypasses `loadConfigRaw` entirely. */
+  configRaw?: unknown;
+  /** Bring-your-own logger. Skips `createLogger` (and its `logger.*` config). */
+  logger?: Logger;
+  /** Forwarded to `PluginManager` — caps per-plugin shutdown step duration. */
+  shutdownStepTimeoutMs?: number;
+};
+
+export type App = {
+  start(): Promise<void>;
+  stop(cause: string): Promise<number>;
+  bus: EventBus;
+  store: Store;
+  commands: CommandRegistry;
+  authn: Authenticator;
+  authz: Authorizer;
+  settings: Settings;
+  scheduler: Scheduler;
+  logger: Logger;
+  config: Config;
+  dataDir: string;
+  deviceName: string;
+};
+
+export async function createApp(options: CreateAppOptions): Promise<App> {
+  const raw = options.configRaw ?? (await loadConfigRaw({ argv: options.argv ?? [] }));
+  const config = new Config({ raw });
+  const core = config.core();
+  const dataDir = core['data-dir'];
+  // Resolved at runtime (not as a Zod default) to keep the build machine's hostname out of config.schema.json.
+  const deviceName = core.name ?? hostname();
+
+  const logger = options.logger ?? createLogger({
+    level: core.logger.level,
+    pretty: core.logger.pretty,
+  });
+
+  const bus = new EventBus({
+    onError: (
+      error,
+      event,
+    ) => {
+      const appError = ensureAppError(
+        error,
+        {
+          name: 'EventHandlerError',
+          metadata: { event },
+        },
+      );
+      logger.error(
+        {
+          error: appError,
+          event,
+        },
+        'event handler threw',
+      );
+    },
+  });
+
+  const store = new Store(
+    bus,
+    dataDir,
+    { logger },
+  );
+
+  const commands = new CommandRegistry();
+
+  const authn = new Authenticator();
+
+  const authz = new Authorizer({
+    commandRole: (name) => commands.getRequiredRole(name),
+  });
+  authz.registerReadRole(
+    'settings',
+    'admin',
+  );
+
+  const settings = new Settings({
+    bus,
+    store,
+    logger,
+  });
+  settings.registerCommands(commands);
+
+  const scheduler = new Scheduler({
+    bus,
+    store,
+    commands,
+    logger,
+  });
+  scheduler.registerCommands(commands);
+
+  const manager = new PluginManager(
+    {
+      bus,
+      store,
+      logger,
+      config,
+      commands,
+      authn,
+      authz,
+      settings,
+      scheduler,
+      dataDir,
+      deviceName,
+    },
+    options.shutdownStepTimeoutMs === undefined
+      ? undefined
+      : { shutdownStepTimeoutMs: options.shutdownStepTimeoutMs },
+  );
+
+  for (const plugin of options.plugins) {
+    manager.register(plugin);
+  }
+
+  let stopped = false;
+  const stop = async (cause: string): Promise<number> => {
+    if (stopped) {
+      return 0;
+    }
+    stopped = true;
+    logger.info(
+      { cause },
+      'shutting down',
+    );
+    let exitCode = 0;
+    try {
+      await manager.stopAll();
+    } catch (error) {
+      logger.error(
+        { error },
+        'plugins failed to stop cleanly',
+      );
+      exitCode = 1;
+    }
+    scheduler.stop();
+    try {
+      await store.flush();
+    } catch (error) {
+      logger.error(
+        { error },
+        'state flush failed',
+      );
+      exitCode = 1;
+    }
+    return exitCode;
+  };
+
+  const writeRuntimeSchemas = async (): Promise<void> => {
+    try {
+      const configSchemaJson = `${JSON.stringify(
+        config.describeJsonSchema(),
+        null,
+        2,
+      )}\n`;
+      const settingsSchemaJson = `${JSON.stringify(
+        settings.describeJsonSchema(),
+        null,
+        2,
+      )}\n`;
+      await Promise.all([
+        writeFileAtomic(
+          join(
+            dataDir,
+            'config.schema.json',
+          ),
+          configSchemaJson,
+        ),
+        writeFileAtomic(
+          join(
+            dataDir,
+            'settings.schema.json',
+          ),
+          settingsSchemaJson,
+        ),
+      ]);
+      logger.debug(
+        { dataDir },
+        'wrote runtime config + settings schemas',
+      );
+    } catch (error) {
+      logger.warn(
+        { error },
+        'failed to write runtime schemas',
+      );
+    }
+  };
+
+  const start = async (): Promise<void> => {
+    try {
+      config.finalize(logger);
+      assertTrustProxyDisjoint(config);
+      await manager.setupAll();
+      await store.rehydrate();
+      scheduler.rehydrate();
+      await manager.startAll();
+      // After startAll — settings schemas registered in onStart (post-rehydrate) are captured here.
+      await writeRuntimeSchemas();
+    } catch (error) {
+      logger.error(
+        { error },
+        'catode failed to start; running cleanups',
+      );
+      await stop('start-failure');
+      throw error;
+    }
+    logger.info(
+      { dataDir },
+      'catode started',
+    );
+  };
+
+  return {
+    start,
+    stop,
+    bus,
+    store,
+    commands,
+    authn,
+    authz,
+    settings,
+    scheduler,
+    logger,
+    config,
+    dataDir,
+    deviceName,
+  };
+}

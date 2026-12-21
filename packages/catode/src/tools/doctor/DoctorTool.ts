@@ -1,0 +1,250 @@
+import {
+  access,
+  constants,
+  mkdir,
+  readdir,
+} from 'node:fs/promises';
+import type {
+  Tool,
+  ToolContext,
+} from '@/cli';
+import { assertTrustProxyDisjoint } from '@/core/config';
+import {
+  inspectInstalledPlugins,
+  pluginsDirFor,
+} from '@/core/installedPlugins';
+import { createLogger } from '@/core/logger';
+import type { App } from '@/createApp';
+import { isAppError } from '@/lib/errors';
+
+const silentLogger = createLogger({ level: 'silent' });
+
+export type DoctorStatus = 'pass' | 'fail' | 'warn' | 'info';
+
+export type DoctorCheck = {
+  /** Stable identifier (e.g. `'core-config'`, `'plugin:channels'`). Tests assert on this. */
+  name: string;
+  status: DoctorStatus;
+  message: string;
+};
+
+export type DoctorResult = {
+  checks: DoctorCheck[];
+  exitCode: number;
+};
+
+export async function runDoctor(ctx: ToolContext): Promise<DoctorResult> {
+  const checks: DoctorCheck[] = [];
+  let exitCode = 0;
+
+  let app: App;
+  try {
+    app = await ctx.buildApp({ logger: silentLogger });
+    checks.push({
+      name: 'core-config',
+      status: 'pass',
+      message: 'Core config valid',
+    });
+  } catch (error) {
+    checks.push({
+      name: 'core-config',
+      status: 'fail',
+      message: formatError(error),
+    });
+    return {
+      checks,
+      exitCode: 1,
+    };
+  }
+
+  let configValid = false;
+  try {
+    app.config.finalize(app.logger);
+    configValid = true;
+    checks.push({
+      name: 'plugin-config',
+      status: 'pass',
+      message: `Plugin config slices valid (${String(ctx.plugins.length)} plugins)`,
+    });
+  } catch (error) {
+    checks.push({
+      name: 'plugin-config',
+      status: 'fail',
+      message: formatError(error),
+    });
+    exitCode = 1;
+  }
+
+  if (configValid) {
+    const authEnabled
+      = (app.config.getPluginValue('auth') as { enabled?: boolean } | undefined)?.enabled === true;
+    if (!authEnabled) {
+      for (const transport of [
+        'rest-api',
+        'renderer-bridge',
+      ]) {
+        const cfg = app.config.getPluginValue(transport) as
+          | { host?: string;
+            enabled?: boolean; }
+            | undefined;
+        if (cfg === undefined || cfg.enabled === false || cfg.host === undefined) {
+          continue;
+        }
+        if (!isLoopbackHost(cfg.host)) {
+          checks.push({
+            name: `security:${transport}`,
+            status: 'warn',
+            message:
+              `${transport} is bound to ${cfg.host} with auth disabled — reachable and `
+              + 'unauthenticated on that interface. Set auth.enabled: true, or bind host to loopback.',
+          });
+        }
+      }
+    }
+
+    try {
+      assertTrustProxyDisjoint(app.config);
+    } catch (error) {
+      checks.push({
+        name: 'security:trust-proxy',
+        status: 'fail',
+        message: formatError(error),
+      });
+      exitCode = 1;
+    }
+  }
+
+  try {
+    await mkdir(
+      app.dataDir,
+      { recursive: true },
+    );
+    await access(
+      app.dataDir,
+      constants.W_OK,
+    );
+    const entries = await readdir(app.dataDir);
+    const known = entries
+      .filter((entry) => entry === 'state' || entry === 'screenshots' || entry.endsWith('.schema.json'))
+      .sort();
+    const layout = known.length > 0 ? ` (contents: ${known.join(', ')})` : '';
+    checks.push({
+      name: 'data-dir',
+      status: 'pass',
+      message: `dataDir writable: ${app.dataDir}${layout}`,
+    });
+  } catch (error) {
+    checks.push({
+      name: 'data-dir',
+      status: 'fail',
+      message: `dataDir not writable: ${app.dataDir} — ${formatError(error)}`,
+    });
+    exitCode = 1;
+  }
+
+  try {
+    for (const entry of await inspectInstalledPlugins(
+      pluginsDirFor(app.config.core()),
+      ctx.plugins,
+    )) {
+      if (entry.error !== undefined) {
+        checks.push({
+          name: `installed:${entry.packageName}`,
+          status: 'warn',
+          message: `Installed plugin ${entry.packageName} is enabled but does not load: ${entry.error}`,
+        });
+      }
+    }
+  } catch (error) {
+    checks.push({
+      name: 'installed-plugins',
+      status: 'warn',
+      message: `Installed plugins could not be inspected: ${formatError(error)}`,
+    });
+  }
+
+  for (const plugin of ctx.plugins) {
+    const features: string[] = [];
+    if (plugin.configSchema !== undefined) {
+      features.push('config');
+    }
+    if (plugin.tools !== undefined && plugin.tools.length > 0) {
+      features.push(`${String(plugin.tools.length)} tool${plugin.tools.length === 1 ? '' : 's'}`);
+    }
+    checks.push({
+      name: `plugin:${plugin.name}`,
+      status: 'info',
+      message: features.length > 0 ? features.join(', ') : '—',
+    });
+  }
+
+  return {
+    checks,
+    exitCode,
+  };
+}
+
+export function formatDoctor(result: DoctorResult): string {
+  const lines: string[] = [];
+  const systemChecks = result.checks.filter((check) => !check.name.startsWith('plugin:'));
+  const pluginChecks = result.checks.filter((check) => check.name.startsWith('plugin:'));
+
+  for (const check of systemChecks) {
+    lines.push(`${glyph(check.status)} ${check.message}`);
+  }
+
+  if (pluginChecks.length > 0) {
+    lines.push('');
+    lines.push(`Registered plugins (${String(pluginChecks.length)}):`);
+    const nameWidth = Math.max(...pluginChecks.map((check) => check.name.length - 'plugin:'.length));
+    for (const check of pluginChecks) {
+      const name = check.name.slice('plugin:'.length);
+      lines.push(`  ${glyph(check.status)} ${name.padEnd(nameWidth)}  ${check.message}`);
+    }
+  }
+
+  return lines.join('\n');
+}
+
+function glyph(status: DoctorStatus): string {
+  switch (status) {
+    case 'pass':
+      return '✓';
+    case 'fail':
+      return '✖';
+    case 'warn':
+      return '⚠';
+    case 'info':
+      return '·';
+  }
+}
+
+function isLoopbackHost(host: string): boolean {
+  return host === '127.0.0.1'
+    || host === '::1'
+    || host === '::ffff:127.0.0.1'
+    || host === 'localhost';
+}
+
+function formatError(error: unknown): string {
+  if (isAppError(error)) {
+    return error.message;
+  }
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return String(error);
+}
+
+export const doctorTool: Tool = {
+  name: 'doctor',
+  description: 'Validate the catode configuration and report environment health',
+  async run(
+    _argv,
+    ctx,
+  ) {
+    const result = await runDoctor(ctx);
+    process.stdout.write(`${formatDoctor(result)}\n`);
+    return result.exitCode;
+  },
+};

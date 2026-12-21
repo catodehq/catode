@@ -1,0 +1,119 @@
+type ErrorMetadata = {
+  [key: string]: unknown;
+};
+
+type KnownErrorComponent
+  = | 'command'
+    | 'config'
+    | 'plugin'
+    | 'repl'
+    | 'resource'
+    | 'schema'
+    | 'settings'
+    | 'store';
+
+/** `(string & {})` keeps the union from collapsing to `string` and losing autocomplete. */
+export type ErrorComponent = KnownErrorComponent | (string & {});
+
+export type ErrorLike = Error & {
+  name?: string;
+  message?: string;
+  stack?: string;
+  cause?: unknown;
+  component?: ErrorComponent;
+  metadata?: ErrorMetadata;
+};
+
+export type AppError = Error & {
+  name: string;
+  component?: ErrorComponent;
+  cause?: unknown;
+  metadata?: ErrorMetadata;
+  [APP_ERROR]: true;
+};
+
+type CreateErrorOptions = {
+  name: string;
+  message: string;
+  component?: ErrorComponent;
+  cause?: unknown;
+  metadata?: ErrorMetadata;
+};
+
+const APP_ERROR = Symbol('APP_ERROR');
+
+export function createError({
+  name,
+  message,
+  component,
+  cause,
+  metadata,
+}: CreateErrorOptions): AppError {
+  const error: ErrorLike = new Error(component ? `[${component}] ${message}` : message) as AppError;
+
+  Object.defineProperty(
+    error,
+    'name',
+    {
+      value: name,
+      enumerable: false,
+      writable: true,
+    },
+  );
+
+  if (component !== undefined) {
+    error.component = component;
+  }
+
+  if (cause !== undefined) {
+    error.cause = cause;
+  }
+
+  if (metadata !== undefined) {
+    error.metadata = {
+      ...metadata,
+    };
+  }
+
+  (error as AppError)[APP_ERROR] = true;
+
+  if ('captureStackTrace' in Error) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (Error as any).captureStackTrace(
+      error,
+      createError,
+    );
+  }
+
+  return error as AppError;
+}
+
+export function isAppError(error: unknown): error is AppError {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return error instanceof Error && (error as any)[APP_ERROR] === true;
+}
+
+export function ensureAppError(
+  error: unknown,
+  fallback: {
+    name: string;
+    component?: ErrorComponent;
+    message?: string;
+    metadata?: ErrorMetadata;
+  },
+): AppError {
+  if (isAppError(error)) {
+    return error;
+  }
+  const message = fallback.message
+    ?? (error instanceof Error ? error.message : String(error));
+  return createError({
+    name: fallback.name,
+    message,
+    cause: error,
+    // Conditional spreads: exactOptionalPropertyTypes rejects an explicit
+    // `undefined` for `component` / `metadata` (their types don't include it).
+    ...(fallback.component !== undefined ? { component: fallback.component } : {}),
+    ...(fallback.metadata !== undefined ? { metadata: fallback.metadata } : {}),
+  });
+}

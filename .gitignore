@@ -1,0 +1,20 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.DS_Store
+.env
+.env.local
+data/
+coverage/
+
+# Design notes and working docs stay local; only the README is published.
+/*.md
+!/README.md
+
+# Local tooling and editor settings.
+/.claude/
+/.vscode/
+/.editorconfig
+/.nvmrc
+/scripts/layouts-demo.sh
+/packages/catode-webui/.env.example

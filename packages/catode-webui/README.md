@@ -1,0 +1,125 @@
+# @catode/catode-webui
+
+Web admin/operator interface for catode. A standalone Vite + SolidJS single-page
+app that drives the gateway entirely through its REST API (`/api/v1`).
+
+## Install
+
+It is a catode plugin. On a machine with catode installed:
+
+```sh
+catode plugins install @catode/catode-webui
+catode webui        # http://127.0.0.1:5041
+```
+
+`webui.host` / `webui.port` in the catode config (or `--webui.host` /
+`--webui.port`) change the bind address. The server only serves files: the
+browser calls the gateway's REST API directly, on the hostname the UI was loaded
+from, so `rest-api.host` has to be reachable from the browser too.
+
+## What it does
+
+Build tooling, routing, a typed REST client, browser auth (token +
+loopback-tokenless), the styling foundation (`twc` + Tailwind v4), a layout shell,
+and one screen per operator-facing resource:
+
+| Section   | Backing REST surface                                              | What you can do                                                                 |
+|-----------|-------------------------------------------------------------------|---------------------------------------------------------------------------------|
+| Dashboard | `GET /`, `/host-info`, `/screens`, `/layouts`, `/lock`, `/screenshots`, `/cron`, `/webhooks`, `POST /commands` | Live overview (pushed over `GET /changes`): latest renderer screenshot + capture, per-screen channel switcher with refresh/clear/cancel-flash, layout visibility toggles, lock/unlock, send a notification, fire crons / trigger webhooks |
+| Channels  | `/channels` CRUD                                                  | Create / edit / delete; script, CSS, env (YAML)                                 |
+| Screens   | `/screens` reads, `PUT /screens/:name/channel`, `POST /commands`  | Display or flash a channel on a screen (with env override), clear, refresh, cancel flash |
+| Layouts   | `/layouts` CRUD                                                   | Create / edit / delete; row editor for areas with a live percent-box preview; show/hide |
+| Cron      | `/cron` CRUD, `POST /commands` → `cron:fire`                      | Create / edit / delete; enable/disable; fire now                                |
+| Webhooks  | `/webhooks` CRUD, `POST /webhooks/:name/trigger`                  | Create / edit / delete; enable/disable; trigger; shows the trigger URL          |
+| Settings  | `GET /settings`, `PATCH /settings`                                | Per-plugin form generated from the settings JSON Schema (see below)            |
+
+Every list section is the same 3-column shape (nav | list | detail) built on
+[ResourceListLayout](src/components/listEditor/ResourceListLayout.tsx) +
+[createResourceContext](src/lib/resourceContext.ts): the list column owns a
+live resource and exposes `{ list }` through context; detail/create
+routes render into the third column. Cron and Webhooks share
+[AutomationForm](src/routes/automation/AutomationForm.tsx) — a webhook is a cron
+with a request instead of a clock. Commands are edited as YAML single-key
+mappings (`scripts:run: { name: … }`).
+
+Settings forms are generated at runtime by
+[SchemaForm](src/components/schemaForm/SchemaForm.tsx) from the JSON Schema the
+gateway returns (Zod's `toJSONSchema` output): strings, numbers/integers
+(min/max/step), booleans, enums → native inputs; nested objects → fieldsets;
+records, arrays, and anything untyped → a YAML editor. Optional fields render an
+"unset" state; a field you unset is sent as `null`, the `settings:set` delete
+sentinel, so the merge-based patch actually drops it. `title` / `description`
+/ `default` from `.meta(...)` become label, help text, and label hint.
+
+## Stack
+
+- **Vite** + **vite-plugin-solid** — build + dev server (HMR).
+- **SolidJS** + **@solidjs/router** — UI + routing.
+- **Tailwind CSS v4** via `@tailwindcss/vite` — CSS-first, no `tailwind.config.js`.
+- **twc** ([src/styles/twc.tsx](src/styles/twc.tsx)) — `cva` + `tailwind-merge`
+  component factory; the primary styling path (see [src/components/ui/](src/components/ui/)).
+- **solid-styled-components** — CSS-in-JS for the components that want it
+  (example: [src/components/ui/Field.tsx](src/components/ui/Field.tsx)).
+
+## Develop
+
+The UI talks to the REST API cross-origin (CORS is on by default), so run the
+gateway separately:
+
+```bash
+# Terminal A — the gateway (REST API on :5040)
+npm start --workspace=@catode/catode -- gateway --logger.pretty --data-dir ./data
+
+# Terminal B — the UI dev server (http://localhost:5173)
+npm run dev --workspace=@catode/catode-webui
+```
+
+Point the UI at a different gateway with `VITE_CATODE_API_URL` (for example
+`VITE_CATODE_API_URL=http://127.0.0.1:5040`) or from the in-app login screen
+(persisted to `localStorage`).
+
+## Build
+
+```bash
+npm run build --workspace=@catode/catode-webui     # → dist/app (the UI) + dist/plugin.js (the catode plugin)
+npm run preview --workspace=@catode/catode-webui   # serve the built bundle
+```
+
+## Serving it from the repo
+
+Install the built package into a gateway's data dir:
+
+```bash
+npm start --workspace=@catode/catode -- plugins install packages/catode-webui --data-dir ./data
+npm start --workspace=@catode/catode -- webui --data-dir ./data     # http://127.0.0.1:5041
+```
+
+`--webui.host` / `--webui.port` change the bind address. The server only serves
+files; the browser calls the gateway's REST API directly, on the hostname the UI
+was loaded from. To use it from another machine, `rest-api.host` has to be
+reachable from there too. Rebuild, then run `plugins install` again to update
+the installed copy (or install with `--link` once).
+
+## Auth
+
+With `auth.enabled` off (default) or from loopback, requests succeed without a
+token. When the gateway enforces auth and the UI is remote, requests 401 and the
+app routes to `/login` — paste a bearer token there. Mint one on the box:
+
+```bash
+npm start --workspace=@catode/catode -- access request --name webui --role operator --approve
+```
+
+It prints the secret once; that secret is the bearer token.
+
+## Known limitations
+
+- **Icon font is the full set.** `material-symbols` is self-hosted (offline-capable)
+  via `import 'material-symbols/rounded.css'` in [src/index.tsx](src/index.tsx), but
+  that ships the entire rounded set (~5.3 MB woff2). Subset to the icons actually
+  used before production (glyphhanger / subset-font), or switch that route to the
+  CDN's auto-subsetting.
+
+## License
+
+MIT

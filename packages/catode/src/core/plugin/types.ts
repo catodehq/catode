@@ -1,0 +1,54 @@
+import type { Tool } from '@/cli';
+import type { Authenticator } from '@/core/authn';
+import type { Authorizer } from '@/core/authz';
+import type { CommandRegistry } from '@/core/command';
+import type { EventBus } from '@/core/events';
+import type { HttpServer } from '@/core/http';
+import type { Logger } from '@/core/logger';
+import type { ResourceDescriptor } from '@/core/resource';
+import type { SchedulerApi } from '@/core/scheduler';
+import type { PluginSettingsApi } from '@/core/settings';
+import type { Store } from '@/core/storage';
+import type { ZodType } from '@/core/zod';
+import type { AppError } from '@/lib/errors';
+import type { RendererStateMap } from '@catode/catode/wire';
+
+export type CleanupFunction = () => void | Promise<void>;
+
+export type PluginCreateError = (spec: {
+  name: string;
+  message: string;
+  cause?: unknown;
+  metadata?: Record<string, unknown>;
+}) => AppError;
+
+export type PluginContext<S = unknown> = {
+  bus: EventBus;
+  store: Store;
+  logger: Logger;
+  config: S;
+  commands: CommandRegistry;
+  authn: Authenticator;
+  authz: Authorizer;
+  settings: PluginSettingsApi;
+  scheduler: SchedulerApi;
+  createError: PluginCreateError;
+  plugins: readonly Plugin[];
+  dataDir: string;
+  deviceName: string;
+  onCleanup: (fn: CleanupFunction) => void;
+};
+
+export type Plugin<S = unknown> = {
+  name: string;
+  configSchema?: ZodType<S>;
+  dependencies?: string[];
+  tools?: Tool[];
+  resources?: ResourceDescriptor[];
+  /** Slices this plugin owns that connected renderers receive; each needs a `RendererStateMap` entry. Unlisted slices stay on the service. */
+  rendererSlices?: (keyof RendererStateMap)[];
+  httpRoutes?: (app: HttpServer, context: PluginContext) => void | Promise<void>;
+  onRegister?(context: PluginContext<S>): void | Promise<void>;
+  onStart?(context: PluginContext<S>): void | Promise<void>;
+  onStop?(context: PluginContext<S>): void | Promise<void>;
+};

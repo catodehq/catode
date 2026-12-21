@@ -1,0 +1,485 @@
+import {
+  afterEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { Authenticator } from '@/core/authn';
+import { Authorizer } from '@/core/authz';
+import type { Logger } from '@/core/logger';
+import type { TestHarness } from '@/core/testing';
+import { createTestHarness } from '@/core/testing';
+import { isAppError } from '@/lib/errors';
+import { mqttConfigSchema } from './configSchema';
+import {
+  commandAuthorizer,
+  handleCommandMessage,
+  mqttPlugin,
+  startMqttClient,
+} from './mqttPlugin';
+import type { CommandDispatch } from './mqttPlugin';
+import {
+  commandResultTopic,
+  commandTopic,
+  rootTopic,
+  sanitizeTopicLevel,
+  stateTopic,
+  statusTopic,
+} from './topics';
+import type {
+  MqttConfig,
+  MqttState,
+} from './types';
+
+const silentLogger = {
+  debug: () => undefined,
+  info: () => undefined,
+  warn: () => undefined,
+  error: () => undefined,
+} as unknown as Logger;
+
+function dispatchStub(overrides: Partial<CommandDispatch> = {}): {
+  dispatch: CommandDispatch;
+  execute: ReturnType<typeof vi.fn>;
+  onResult: ReturnType<typeof vi.fn>;
+} {
+  const execute = vi.fn(async () => undefined);
+  const onResult = vi.fn();
+  const dispatch: CommandDispatch = {
+    execute,
+    enabled: true,
+    allow: undefined,
+    authorize: () => ({ allowed: true }),
+    logger: silentLogger,
+    onResult,
+    ...overrides,
+  };
+  return {
+    dispatch,
+    execute,
+    onResult,
+  };
+}
+
+describe(
+  'topics',
+  () => {
+    it(
+      'builds the topic tree off <baseTopic>/<deviceName>',
+      () => {
+        const root = rootTopic(
+          'catode',
+          'lobby-pi',
+        );
+        expect(root).toBe('catode/lobby-pi');
+        expect(statusTopic(root)).toBe('catode/lobby-pi/status');
+        expect(commandTopic(root)).toBe('catode/lobby-pi/command');
+        expect(commandResultTopic(root)).toBe('catode/lobby-pi/command/result');
+        expect(stateTopic(
+          root,
+          'screens',
+        )).toBe('catode/lobby-pi/state/screens');
+      },
+    );
+
+    it(
+      'sanitizes separators/wildcards/whitespace out of a device-name level',
+      () => {
+        expect(sanitizeTopicLevel('lobby/pi')).toBe('lobby-pi');
+        expect(sanitizeTopicLevel('a + b # c')).toBe('a-b-c');
+        expect(sanitizeTopicLevel('  spaced  ')).toBe('spaced');
+        expect(sanitizeTopicLevel('///')).toBe('catode');
+        expect(rootTopic(
+          'catode',
+          'kitchen/tv',
+        )).toBe('catode/kitchen-tv');
+      },
+    );
+  },
+);
+
+describe(
+  'handleCommandMessage',
+  () => {
+    it(
+      'dispatches a valid command envelope when no allowlist is set',
+      async () => {
+        const {
+          dispatch,
+          execute,
+          onResult,
+        } = dispatchStub();
+        await handleCommandMessage(
+          JSON.stringify({ 'screens:refresh': { screen: 'main' } }),
+          dispatch,
+        );
+        expect(execute).toHaveBeenCalledWith({ 'screens:refresh': { screen: 'main' } });
+        expect(onResult).not.toHaveBeenCalled();
+      },
+    );
+
+    it(
+      'ignores inbound commands entirely when command.enabled is false',
+      async () => {
+        const {
+          dispatch,
+          execute,
+          onResult,
+        } = dispatchStub({ enabled: false });
+        await handleCommandMessage(
+          JSON.stringify({ 'lock:unlock': {} }),
+          dispatch,
+        );
+        expect(execute).not.toHaveBeenCalled();
+        expect(onResult).not.toHaveBeenCalled();
+      },
+    );
+
+    it(
+      'executes a command present in the allowlist',
+      async () => {
+        const {
+          dispatch,
+          execute,
+        } = dispatchStub({ allow: ['screens:refresh'] });
+        await handleCommandMessage(
+          JSON.stringify({ 'screens:refresh': {} }),
+          dispatch,
+        );
+        expect(execute).toHaveBeenCalledOnce();
+      },
+    );
+
+    it(
+      'rejects a command absent from the allowlist and reports the failure',
+      async () => {
+        const {
+          dispatch,
+          execute,
+          onResult,
+        } = dispatchStub({ allow: ['screens:refresh'] });
+        await handleCommandMessage(
+          JSON.stringify({ 'lock:unlock': {} }),
+          dispatch,
+        );
+        expect(execute).not.toHaveBeenCalled();
+        expect(onResult).toHaveBeenCalledWith(expect.objectContaining({
+          ok: false,
+          command: 'lock:unlock',
+        }));
+      },
+    );
+
+    it(
+      'an empty allowlist denies every command',
+      async () => {
+        const {
+          dispatch,
+          execute,
+        } = dispatchStub({ allow: [] });
+        await handleCommandMessage(
+          JSON.stringify({ 'screens:refresh': {} }),
+          dispatch,
+        );
+        expect(execute).not.toHaveBeenCalled();
+      },
+    );
+
+    it(
+      'an unauthorized command is denied (role) and reported, without executing',
+      async () => {
+        const {
+          dispatch,
+          execute,
+          onResult,
+        } = dispatchStub({
+          authorize: () => ({
+            allowed: false,
+            reason: 'forbidden',
+          }),
+        });
+        await handleCommandMessage(
+          JSON.stringify({ 'settings:set': {} }),
+          dispatch,
+        );
+        expect(execute).not.toHaveBeenCalled();
+        expect(onResult).toHaveBeenCalledWith(expect.objectContaining({
+          ok: false,
+          command: 'settings:set',
+        }));
+      },
+    );
+
+    it(
+      'authorization runs after the allowlist (allowlisted but unauthorized → denied)',
+      async () => {
+        const {
+          dispatch,
+          execute,
+        } = dispatchStub({
+          allow: ['settings:set'],
+          authorize: () => ({
+            allowed: false,
+            reason: 'forbidden',
+          }),
+        });
+        await handleCommandMessage(
+          JSON.stringify({ 'settings:set': {} }),
+          dispatch,
+        );
+        expect(execute).not.toHaveBeenCalled();
+      },
+    );
+
+    it(
+      'reports invalid JSON without calling execute',
+      async () => {
+        const {
+          dispatch,
+          execute,
+          onResult,
+        } = dispatchStub();
+        await handleCommandMessage(
+          'not json{',
+          dispatch,
+        );
+        expect(execute).not.toHaveBeenCalled();
+        expect(onResult).toHaveBeenCalledWith(expect.objectContaining({ ok: false }));
+      },
+    );
+
+    it(
+      'surfaces an execute() failure on the result channel',
+      async () => {
+        const {
+          dispatch,
+          onResult,
+        } = dispatchStub({
+          execute: vi.fn(async () => {
+            throw new Error('Unknown command');
+          }),
+        });
+        await handleCommandMessage(
+          JSON.stringify({ 'bogus:command': {} }),
+          dispatch,
+        );
+        expect(onResult).toHaveBeenCalledWith(expect.objectContaining({
+          ok: false,
+          command: 'bogus:command',
+          error: 'Unknown command',
+        }));
+      },
+    );
+  },
+);
+
+describe(
+  'commandAuthorizer',
+  () => {
+    const COMMAND_ROLES: Record<string, 'viewer' | 'operator' | 'admin'> = {
+      'settings:set': 'admin',
+      'counter:increment': 'operator',
+    };
+    const buildAuthz = (): Authorizer =>
+      new Authorizer({ commandRole: (name) => COMMAND_ROLES[name] ?? 'operator' });
+
+    it(
+      'auth off (no handler) → allows everything, even an admin command',
+      () => {
+        const authorize = commandAuthorizer(
+          new Authenticator(),
+          buildAuthz(),
+          'viewer',
+        );
+        expect(authorize('settings:set')).toEqual({ allowed: true });
+      },
+    );
+
+    it(
+      'auth on, role operator → operator command allowed, admin command denied',
+      () => {
+        const authn = new Authenticator();
+        authn.register(() => ({ kind: 'disabled' }));
+        const authorize = commandAuthorizer(
+          authn,
+          buildAuthz(),
+          'operator',
+        );
+        expect(authorize('counter:increment')).toEqual({ allowed: true });
+        expect(authorize('settings:set')).toEqual({
+          allowed: false,
+          reason: 'forbidden',
+        });
+      },
+    );
+
+    it(
+      'auth on, role admin → admin command allowed',
+      () => {
+        const authn = new Authenticator();
+        authn.register(() => ({ kind: 'disabled' }));
+        const authorize = commandAuthorizer(
+          authn,
+          buildAuthz(),
+          'admin',
+        );
+        expect(authorize('settings:set')).toEqual({ allowed: true });
+      },
+    );
+  },
+);
+
+describe(
+  'mqttPlugin lifecycle',
+  () => {
+    let harness: TestHarness | undefined;
+
+    afterEach(async () => {
+      if (harness) {
+        await harness.cleanup();
+        harness = undefined;
+      }
+    });
+
+    it(
+      'registers a memory-only status slice and tracks connect/disconnect',
+      async () => {
+        harness = await createTestHarness({
+          prefix: 'catode-mqtt-',
+          plugins: [mqttPlugin],
+        });
+        await mqttPlugin.onRegister?.(harness.pluginContextFor<MqttConfig>('mqtt'));
+
+        const slice = harness.store.slice<MqttState>('mqtt');
+        expect(slice.get()).toEqual({
+          connected: false,
+          broker: null,
+          lastError: null,
+        });
+
+        harness.bus.emit(
+          'mqtt:connected',
+          { broker: 'mqtt://broker:1883' },
+        );
+        expect(slice.get()).toEqual({
+          connected: true,
+          broker: 'mqtt://broker:1883',
+          lastError: null,
+        });
+
+        harness.bus.emit(
+          'mqtt:disconnected',
+          { error: 'ECONNRESET' },
+        );
+        expect(slice.get().connected).toBe(false);
+        expect(slice.get().lastError).toBe('ECONNRESET');
+
+        harness.bus.emit(
+          'mqtt:disconnected',
+          {},
+        );
+        expect(slice.get().lastError).toBe('ECONNRESET');
+      },
+    );
+
+    it(
+      'onStart is a no-op when disabled (default), opening no connection',
+      async () => {
+        harness = await createTestHarness({
+          prefix: 'catode-mqtt-',
+          plugins: [mqttPlugin],
+        });
+        const context = harness.pluginContextFor<MqttConfig>('mqtt');
+        await mqttPlugin.onRegister?.(context);
+        expect(context.config.enabled).toBe(false);
+        expect(() => mqttPlugin.onStart?.(context)).not.toThrow();
+      },
+    );
+
+    it(
+      'fails loudly (does not connect) when a TLS file is unreadable on an mqtts broker',
+      async () => {
+        const h = await createTestHarness({ prefix: 'catode-mqtt-' });
+        harness = h;
+        const config = mqttConfigSchema.parse({
+          enabled: true,
+          broker: 'mqtts://localhost:8883',
+          tls: { ca: '/nonexistent/catode-mqtt-ca.pem' },
+        });
+        expect(() => startMqttClient({
+          config,
+          deviceName: 'tls-test',
+          store: h.store,
+          commands: h.commands,
+          bus: h.bus,
+          logger: h.logger,
+          authn: h.authn,
+          authz: h.authz,
+        })).toThrow(/TLS ca file/);
+      },
+    );
+
+    it(
+      'onStart re-tags a TLS misconfiguration as a fatal plugin:mqtt error',
+      async () => {
+        harness = await createTestHarness({
+          prefix: 'catode-mqtt-',
+          plugins: [mqttPlugin],
+          configRaw: {
+            mqtt: {
+              enabled: true,
+              broker: 'mqtts://localhost:8883',
+              tls: { ca: '/nonexistent/catode-mqtt-ca.pem' },
+            },
+          },
+        });
+        const context = harness.pluginContextFor<MqttConfig>('mqtt');
+        await mqttPlugin.onRegister?.(context);
+        let caught: unknown;
+        try {
+          await mqttPlugin.onStart?.(context);
+          expect.unreachable('onStart should throw on a TLS misconfiguration');
+        } catch (error) {
+          caught = error;
+        }
+        expect(isAppError(caught)).toBe(true);
+        if (isAppError(caught)) {
+          expect(caught.name).toBe('MqttStartFailedError');
+          expect(caught.component).toBe('plugin:mqtt');
+          expect(caught.cause).toBeDefined();
+        }
+      },
+    );
+  },
+);
+
+describe(
+  'mqttConfigSchema defaults',
+  () => {
+    it(
+      'defaults qos to 1 per channel, rejectUnauthorized to true, and stays disabled',
+      () => {
+        const parsed = mqttConfigSchema.parse({});
+        expect(parsed.enabled).toBe(false);
+        expect(parsed.qos).toEqual({
+          command: 1,
+          state: 1,
+        });
+        expect(parsed.tls.rejectUnauthorized).toBe(true);
+        expect(parsed.command.enabled).toBe(true);
+      },
+    );
+
+    it(
+      'accepts independent command/state QoS',
+      () => {
+        const parsed = mqttConfigSchema.parse({ qos: { state: 0 } });
+        expect(parsed.qos).toEqual({
+          command: 1,
+          state: 0,
+        });
+      },
+    );
+  },
+);

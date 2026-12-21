@@ -1,0 +1,180 @@
+import type {
+  Arguments,
+  Argv,
+  Tool,
+  ToolContext,
+} from '@/cli';
+import {
+  inspectInstalledPlugins,
+  installPlugin,
+  removePlugin,
+  resolvePluginsDir,
+  setPluginEnabled,
+} from '@/core/installedPlugins';
+import type { InstalledPlugin } from '@/core/installedPlugins';
+
+const RESTART_NOTE = 'Restart the gateway to apply.';
+
+const packagePositional = (yargs: Argv): Argv => yargs.positional(
+  'package',
+  {
+    type: 'string',
+    describe: 'npm package name of an installed plugin',
+    demandOption: true,
+  },
+);
+
+function status(entry: InstalledPlugin): string {
+  if (!entry.enabled) {
+    return 'disabled';
+  }
+  return entry.error === undefined ? `enabled  plugin '${entry.plugin?.name ?? ''}'` : `FAILED  ${entry.error}`;
+}
+
+// A sub-command reports its own failure: the CLI spine only knows about top-level tools.
+const reporting = (
+  action: (argv: Arguments, pluginsDir: string) => Promise<void>,
+  ctx: ToolContext,
+) => async (argv: Arguments): Promise<void> => {
+  try {
+    await action(
+      argv,
+      await resolvePluginsDir(ctx.argv),
+    );
+  } catch (error) {
+    process.stderr.write(`error: ${error instanceof Error ? error.message : String(error)}\n`);
+    process.exitCode = 1;
+  }
+};
+
+export const pluginsTool: Tool = {
+  name: 'plugins',
+  description: 'Install, enable, disable and remove plugins (stored in --plugins-dir, default <data-dir>/plugins; takes effect on restart)',
+  builder: (
+    yargs,
+    ctx,
+  ) => yargs
+    .command(
+      'install <spec>',
+      'Install and enable a plugin. `spec` is anything npm installs: a package name, name@version, a tarball, or a directory.',
+      (sub) => sub
+        .positional(
+          'spec',
+          {
+            type: 'string',
+            describe: 'npm package spec',
+            demandOption: true,
+          },
+        )
+        .option(
+          'link',
+          {
+            type: 'boolean',
+            default: false,
+            describe: 'symlink a local directory instead of copying it. Only for plugins inside the catode repository: '
+              + 'anywhere else the plugin resolves its own copy of @catode/catode, not the running service',
+          },
+        ),
+      reporting(
+        async (
+          argv,
+          pluginsDir,
+        ) => {
+          const packageName = await installPlugin(
+            pluginsDir,
+            String(argv['spec']),
+            {
+              link: argv['link'] === true,
+              bundled: ctx.plugins,
+            },
+          );
+          process.stdout.write(`installed and enabled ${packageName}. ${RESTART_NOTE}\n`);
+        },
+        ctx,
+      ),
+    )
+    .command(
+      'list',
+      'List installed plugins and whether each one loads',
+      (sub) => sub,
+      reporting(
+        async (
+          _argv,
+          pluginsDir,
+        ) => {
+          const installed = await inspectInstalledPlugins(
+            pluginsDir,
+            ctx.plugins,
+          );
+          if (installed.length === 0) {
+            process.stdout.write('no plugins installed\n');
+            return;
+          }
+          for (const entry of installed) {
+            process.stdout.write(`${entry.packageName}@${entry.version ?? '?'}  ${status(entry)}\n`);
+          }
+        },
+        ctx,
+      ),
+    )
+    .command(
+      'enable <package>',
+      'Load an installed plugin at the next start',
+      packagePositional,
+      reporting(
+        async (
+          argv,
+          pluginsDir,
+        ) => {
+          await setPluginEnabled(
+            pluginsDir,
+            String(argv['package']),
+            true,
+          );
+          process.stdout.write(`enabled ${String(argv['package'])}. ${RESTART_NOTE}\n`);
+        },
+        ctx,
+      ),
+    )
+    .command(
+      'disable <package>',
+      'Keep a plugin installed but stop loading it',
+      packagePositional,
+      reporting(
+        async (
+          argv,
+          pluginsDir,
+        ) => {
+          await setPluginEnabled(
+            pluginsDir,
+            String(argv['package']),
+            false,
+          );
+          process.stdout.write(`disabled ${String(argv['package'])}. ${RESTART_NOTE}\n`);
+        },
+        ctx,
+      ),
+    )
+    .command(
+      'remove <package>',
+      'Uninstall a plugin',
+      packagePositional,
+      reporting(
+        async (
+          argv,
+          pluginsDir,
+        ) => {
+          await removePlugin(
+            pluginsDir,
+            String(argv['package']),
+          );
+          process.stdout.write(`removed ${String(argv['package'])}. ${RESTART_NOTE}\n`);
+        },
+        ctx,
+      ),
+    )
+    .demandCommand(
+      1,
+      'Specify a plugins sub-command.',
+    ),
+};

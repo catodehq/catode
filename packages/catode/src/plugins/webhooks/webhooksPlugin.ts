@@ -1,0 +1,328 @@
+import { hasRole } from '@/core/auth';
+import type { Role } from '@/core/auth';
+import { cmd } from '@/core/command';
+import type { Command } from '@/core/command';
+import type { Plugin } from '@/core/plugin';
+import type { ResourceDescriptor } from '@/core/resource';
+import { createReducer } from '@/core/storage';
+import { z } from '@/core/zod';
+import { registerWebhooksRestRoutes } from './restRoutes';
+import type {
+  WebhookRunsState,
+  WebhooksState,
+} from './types';
+
+export const webhookNameSchema = z
+  .string()
+  .min(1)
+  .max(256)
+  .regex(
+    /^[a-zA-Z0-9](?:[a-zA-Z0-9_-]*[a-zA-Z0-9])?$/,
+    'webhook name must be alphanumeric, with `-` or `_` allowed in the middle',
+  );
+
+const webhookCommandSchema = z.record(
+  z.string(),
+  z.unknown(),
+);
+
+export const webhookSchema = z.object({
+  name: webhookNameSchema,
+  command: webhookCommandSchema,
+  enabled: z.boolean().default(true),
+  description: z.string().max(256).optional(),
+});
+
+export const webhookPatchSchema = webhookSchema.omit({ name: true }).partial();
+
+export const webhooksResource: ResourceDescriptor = {
+  name: 'webhooks',
+  slice: 'webhooks',
+  key: 'name',
+  description: 'HTTP-triggered command webhooks',
+  keySchema: webhookNameSchema,
+  commands: {
+    create: 'webhooks:create',
+    update: 'webhooks:update',
+    delete: 'webhooks:delete',
+  },
+  bodySchema: {
+    create: webhookSchema,
+    update: webhookPatchSchema,
+  },
+};
+
+export const webhooksPlugin: Plugin = {
+  name: 'webhooks',
+  resources: [webhooksResource],
+  httpRoutes: registerWebhooksRestRoutes,
+
+  onRegister(context) {
+    const slice = context.store.register<WebhooksState>({
+      name: 'webhooks',
+      initialState: {},
+      persistent: true,
+      stateSchema: z.record(
+        z.string(),
+        webhookSchema,
+      ),
+      reducer: createReducer<WebhooksState>({
+        'webhooks:created': (
+          state,
+          webhook,
+        ) => {
+          state[webhook.name] = webhook;
+        },
+        'webhooks:updated': (
+          state,
+          webhook,
+        ) => {
+          state[webhook.name] = webhook;
+        },
+        'webhooks:deleted': (
+          state,
+          { name },
+        ) => {
+          delete state[name];
+        },
+      }),
+    });
+
+    context.store.register<WebhookRunsState>({
+      name: 'webhook-runs',
+      initialState: {},
+      persistent: false,
+      reducer: createReducer<WebhookRunsState>({
+        'webhooks:fire-completed': (
+          state,
+          {
+            name,
+            startedAt,
+            finishedAt,
+          },
+        ) => {
+          state[name] = {
+            name,
+            status: 'success',
+            startedAt,
+            finishedAt,
+          };
+        },
+        'webhooks:fire-errored': (
+          state,
+          {
+            name,
+            startedAt,
+            finishedAt,
+            message,
+          },
+        ) => {
+          state[name] = {
+            name,
+            status: 'error',
+            startedAt,
+            finishedAt,
+            error: { message },
+          };
+        },
+        'webhooks:deleted': (
+          state,
+          { name },
+        ) => {
+          delete state[name];
+        },
+      }),
+    });
+
+    const notFoundError = (name: string) => context.createError({
+      name: 'WebhookNotFoundError',
+      message: `Webhook '${name}' not found`,
+      metadata: { name },
+    });
+
+    const webhookCeiling = (): Role => context.commands.getRequiredRole('webhooks:create');
+    const assertCommandWithinCeiling = (
+      command: Command,
+      name: string,
+    ): void => {
+      const ceiling = webhookCeiling();
+      const key = Object.keys(command)[0];
+      if (key === undefined) {
+        return; // malformed; `execute` rejects it
+      }
+      const required = context.commands.getRequiredRole(key);
+      if (!hasRole(
+        ceiling,
+        required,
+      )) {
+        throw context.createError({
+          name: 'WebhookCommandRoleExceededError',
+          message: `Webhook command '${key}' requires role '${required}', above the '${ceiling}' ceiling — admin-only commands can't run from a webhook.`,
+          metadata: {
+            name,
+            command: key,
+          },
+        });
+      }
+    };
+
+    context.commands.register({
+      name: 'webhooks:create',
+      description: 'Create an HTTP-triggered webhook',
+      schema: webhookSchema,
+      handler: (webhook) => {
+        if (slice.get()[webhook.name] !== undefined) {
+          throw context.createError({
+            name: 'WebhookAlreadyExistsError',
+            message: `Webhook '${webhook.name}' already exists`,
+            metadata: { name: webhook.name },
+          });
+        }
+        assertCommandWithinCeiling(
+          webhook.command,
+          webhook.name,
+        );
+        context.bus.emit(
+          'webhooks:created',
+          webhook,
+        );
+      },
+    });
+
+    context.commands.register({
+      name: 'webhooks:update',
+      description: 'Update a webhook by name (patch; name itself is immutable)',
+      schema: z.object({
+        name: webhookNameSchema,
+        patch: webhookPatchSchema,
+      }),
+      handler: ({
+        name,
+        patch,
+      }) => {
+        const existing = slice.get()[name];
+        if (!existing) {
+          throw notFoundError(name);
+        }
+        const merged = webhookSchema.parse({
+          ...existing,
+          ...patch,
+          name,
+        });
+        assertCommandWithinCeiling(
+          merged.command,
+          name,
+        );
+        context.bus.emit(
+          'webhooks:updated',
+          merged,
+        );
+      },
+    });
+
+    context.commands.register({
+      name: 'webhooks:delete',
+      description: 'Delete a webhook',
+      schema: z.object({ name: webhookNameSchema }),
+      handler: ({ name }) => {
+        if (slice.get()[name] === undefined) {
+          throw notFoundError(name);
+        }
+        context.bus.emit(
+          'webhooks:deleted',
+          { name },
+        );
+      },
+    });
+
+    context.commands.register({
+      name: 'webhooks:enable',
+      description: 'Enable a webhook (no-op if already enabled)',
+      schema: z.object({ name: webhookNameSchema }),
+      handler: async ({ name }) => {
+        const existing = slice.get()[name];
+        if (!existing) {
+          throw notFoundError(name);
+        }
+        if (existing.enabled) {
+          return;
+        }
+        await context.commands.execute(cmd(
+          'webhooks:update',
+          {
+            name,
+            patch: { enabled: true },
+          },
+        ));
+      },
+    });
+
+    context.commands.register({
+      name: 'webhooks:disable',
+      description: 'Disable a webhook (no-op if already disabled)',
+      schema: z.object({ name: webhookNameSchema }),
+      handler: async ({ name }) => {
+        const existing = slice.get()[name];
+        if (!existing) {
+          throw notFoundError(name);
+        }
+        if (!existing.enabled) {
+          return;
+        }
+        await context.commands.execute(cmd(
+          'webhooks:update',
+          {
+            name,
+            patch: { enabled: false },
+          },
+        ));
+      },
+    });
+
+    context.commands.register({
+      name: 'webhooks:fire',
+      description: 'Fire a webhook now: dispatch its stored command',
+      schema: z.object({ name: webhookNameSchema }),
+      handler: async ({ name }) => {
+        const webhook = slice.get()[name];
+        if (webhook === undefined) {
+          return; // deleted between trigger and fire — drop silently
+        }
+        const startedAt = Date.now();
+        try {
+          await context.commands.execute(
+            webhook.command,
+            { maxRole: webhookCeiling() },
+          );
+          context.bus.emit(
+            'webhooks:fire-completed',
+            {
+              name,
+              startedAt,
+              finishedAt: Date.now(),
+            },
+          );
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          context.logger.error(
+            {
+              error,
+              name,
+              command: webhook.command,
+            },
+            'webhook command threw',
+          );
+          context.bus.emit(
+            'webhooks:fire-errored',
+            {
+              name,
+              startedAt,
+              finishedAt: Date.now(),
+              message,
+            },
+          );
+        }
+      },
+    });
+  },
+};

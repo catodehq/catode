@@ -1,0 +1,310 @@
+import {
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { z } from 'zod';
+import { createLogger } from '@/core/logger';
+import { Config } from './Config';
+
+const silentLogger = createLogger({ level: 'silent' });
+
+describe(
+  'Config',
+  () => {
+    describe(
+      'CoreConfig',
+      () => {
+        it(
+          'materializes defaults when raw is empty',
+          () => {
+            const config = new Config({ raw: {} });
+            expect(config.core()).toEqual({
+              'data-dir': './data',
+              logger: {
+                level: 'info',
+                pretty: false,
+              },
+            });
+          },
+        );
+
+        it(
+          'accepts provided core values',
+          () => {
+            const config = new Config({
+              raw: {
+                'data-dir': '/srv/catode',
+                logger: {
+                  level: 'debug',
+                  pretty: true,
+                },
+              },
+            });
+            expect(config.core()).toEqual({
+              'data-dir': '/srv/catode',
+              logger: {
+                level: 'debug',
+                pretty: true,
+              },
+            });
+          },
+        );
+
+        it(
+          'accepts an optional instance name and omits it when absent',
+          () => {
+            const named = new Config({ raw: { name: 'kitchen-pi' } });
+            expect(named.core().name).toBe('kitchen-pi');
+            expect(new Config({ raw: {} }).core()).not.toHaveProperty('name');
+          },
+        );
+
+        it(
+          'throws on wrong-typed core fields',
+          () => {
+            expect(() => new Config({
+              raw: { 'data-dir': 42 },
+            })).toThrow(/Invalid core config/);
+          },
+        );
+
+        it(
+          'throws on invalid log level',
+          () => {
+            expect(() => new Config({
+              raw: { logger: { level: 'verbose' } },
+            })).toThrow(/Invalid core config/);
+          },
+        );
+
+        it(
+          'plugin slices in raw are ignored when validating core',
+          () => {
+            const config = new Config({
+              raw: { 'dev-http': { port: 5099 } },
+            });
+            expect(config.core()['data-dir']).toBe('./data');
+          },
+        );
+      },
+    );
+
+    describe(
+      'plugin schema registration',
+      () => {
+        it(
+          'registered slice value is undefined until finalize()',
+          () => {
+            const config = new Config({
+              raw: { 'my-plugin': { port: 1234 } },
+            });
+            config.registerPluginSchema(
+              'my-plugin',
+              z.object({ port: z.number() }),
+            );
+            expect(config.getPluginValue('my-plugin')).toBeUndefined();
+          },
+        );
+
+        it(
+          'finalize() populates the value',
+          () => {
+            const config = new Config({
+              raw: { 'my-plugin': { port: 1234 } },
+            });
+            config.registerPluginSchema(
+              'my-plugin',
+              z.object({ port: z.number() }),
+            );
+            config.finalize(silentLogger);
+            expect(config.getPluginValue('my-plugin')).toEqual({ port: 1234 });
+          },
+        );
+
+        it(
+          'materializes defaults from the schema',
+          () => {
+            const config = new Config({ raw: {} });
+            config.registerPluginSchema(
+              'my-plugin',
+              z.object({
+                port: z.number().default(5099),
+                host: z.string().default('127.0.0.1'),
+              }),
+            );
+            config.finalize(silentLogger);
+            expect(config.getPluginValue('my-plugin')).toEqual({
+              port: 5099,
+              host: '127.0.0.1',
+            });
+          },
+        );
+
+        it(
+          'throws on wrong-typed value inside a known slice',
+          () => {
+            const config = new Config({
+              raw: { 'my-plugin': { port: 'not-a-number' } },
+            });
+            config.registerPluginSchema(
+              'my-plugin',
+              z.object({ port: z.number() }),
+            );
+            expect(() => config.finalize(silentLogger)).toThrow(/Invalid config for 'my-plugin'/);
+          },
+        );
+
+        it(
+          'finalize is idempotent',
+          () => {
+            const config = new Config({ raw: {} });
+            config.registerPluginSchema(
+              'my-plugin',
+              z.object({ port: z.number().default(5099) }),
+            );
+            config.finalize(silentLogger);
+            const firstValue = config.getPluginValue('my-plugin');
+            config.finalize(silentLogger);
+            expect(config.getPluginValue('my-plugin')).toBe(firstValue);
+          },
+        );
+
+        it(
+          'rejects re-registration with a different schema',
+          () => {
+            const config = new Config({ raw: {} });
+            config.registerPluginSchema(
+              'my-plugin',
+              z.object({ port: z.number() }),
+            );
+            expect(() => config.registerPluginSchema(
+              'my-plugin',
+              z.object({ host: z.string() }),
+            ))
+              .toThrow(/already registered with a different schema/);
+          },
+        );
+
+        it(
+          'allows re-registration with the same schema (idempotent)',
+          () => {
+            const config = new Config({ raw: {} });
+            const schema = z.object({ port: z.number().default(5099) });
+            config.registerPluginSchema(
+              'my-plugin',
+              schema,
+            );
+            config.registerPluginSchema(
+              'my-plugin',
+              schema,
+            );
+            config.finalize(silentLogger);
+            expect(config.getPluginValue('my-plugin')).toEqual({ port: 5099 });
+          },
+        );
+      },
+    );
+
+    describe(
+      'unknown top-level keys',
+      () => {
+        it(
+          'warns but does not throw',
+          () => {
+            const warn = vi.fn();
+            const logger = {
+              ...silentLogger,
+              warn,
+            } as unknown as Parameters<Config['finalize']>[0];
+            const config = new Config({
+              raw: {
+                'data-dir': './x',
+                'unknown-plugin': { foo: 'bar' },
+                'another-typo': {},
+              },
+            });
+            config.registerPluginSchema(
+              'real-plugin',
+              z.object({ port: z.number().default(80) }),
+            );
+            config.finalize(logger);
+            expect(warn).toHaveBeenCalledOnce();
+            const args = warn.mock.calls[0]!;
+            const ctx = args[0] as { unknownKeys: string[] };
+            expect(ctx.unknownKeys).toEqual([
+              'unknown-plugin',
+              'another-typo',
+            ]);
+          },
+        );
+
+        it(
+          'data-dir, logger, and name are not flagged as unknown',
+          () => {
+            const warn = vi.fn();
+            const logger = {
+              ...silentLogger,
+              warn,
+            } as unknown as Parameters<Config['finalize']>[0];
+            const config = new Config({
+              raw: {
+                'data-dir': './x',
+                logger: { level: 'info' },
+                name: 'lobby-pi',
+              },
+            });
+            config.finalize(logger);
+            expect(warn).not.toHaveBeenCalled();
+          },
+        );
+      },
+    );
+
+    describe(
+      'describeJsonSchema',
+      () => {
+        it(
+          'includes core fields and registered plugin slices',
+          () => {
+            const config = new Config({ raw: {} });
+            config.registerPluginSchema(
+              'my-plugin',
+              z.object({ port: z.number().default(5099) }),
+            );
+            const schema = config.describeJsonSchema();
+            expect(schema.type).toBe('object');
+            const properties = schema.properties as Record<string, unknown>;
+            expect(Object.keys(properties)).toContain('data-dir');
+            expect(Object.keys(properties)).toContain('logger');
+            expect(Object.keys(properties)).toContain('my-plugin');
+          },
+        );
+
+        it(
+          'top-level additionalProperties is false',
+          () => {
+            const config = new Config({ raw: {} });
+            expect(config.describeJsonSchema().additionalProperties).toBe(false);
+          },
+        );
+
+        it(
+          'nested plugin objects also get additionalProperties: false',
+          () => {
+            const config = new Config({ raw: {} });
+            config.registerPluginSchema(
+              'my-plugin',
+              z.object({ port: z.number() }),
+            );
+            const schema = config.describeJsonSchema();
+            const properties = schema.properties as Record<string, unknown>;
+            const pluginSchema = properties['my-plugin'] as Record<string, unknown>;
+            expect(pluginSchema.additionalProperties).toBe(false);
+          },
+        );
+      },
+    );
+  },
+);

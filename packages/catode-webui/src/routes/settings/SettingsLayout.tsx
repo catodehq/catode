@@ -1,0 +1,37 @@
+import type { JSX } from 'solid-js';
+import { settings } from '@/api/resources';
+import {
+  ListItem,
+  ListItemDescription,
+  ListItemTitle,
+  ResourceListLayout,
+} from '@/components/listEditor';
+import { settingsContext } from '@/routes/settings/context';
+
+export function SettingsLayout(props: { children?: JSX.Element }): JSX.Element {
+  return (
+    <ResourceListLayout
+      context={settingsContext}
+      fetch={settings.list}
+      slices={['settings']}
+      label="plugins"
+      matches={(
+        plugin,
+        term,
+      ) => plugin.name.toLowerCase().includes(term)}
+      item={(plugin) => (
+        <ListItem
+          msIcon="tune"
+          href={`/settings/${encodeURIComponent(plugin.name)}`}
+        >
+          <ListItemTitle>{plugin.name}</ListItemTitle>
+          <ListItemDescription>
+            {`${Object.keys(plugin.values).length.toString()} value(s) set`}
+          </ListItemDescription>
+        </ListItem>
+      )}
+    >
+      {props.children}
+    </ResourceListLayout>
+  );
+}

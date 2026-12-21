@@ -1,0 +1,181 @@
+import { version } from '../package.json';
+import type { CoreEventMap } from './core/events';
+
+export const VERSION: string = version;
+
+/* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/consistent-type-definitions --
+   Declaration-merging extension points. The interfaces must be declared here —
+   `@catode/catode` is the canonical augmentation target. */
+export interface EventMap extends CoreEventMap {}
+/** Use `z.input<typeof schema>` (not `z.infer`) so default-bearing fields are optional on the wire. */
+export interface CommandMap {}
+/* eslint-enable @typescript-eslint/no-empty-object-type, @typescript-eslint/consistent-type-definitions */
+
+export type {
+  CleanupFunction,
+  Plugin,
+  PluginContext,
+} from './core/plugin';
+export type { Logger } from './core/logger';
+export { EventBus } from './core/events';
+export type {
+  EventBusErrorHandler,
+  EventBusObserver,
+  EventBusOptions,
+  EventHandler,
+} from './core/events';
+export {
+  CommandRegistry,
+  cmd,
+} from './core/command';
+export type {
+  Command,
+  CommandDefinition,
+} from './core/command';
+export {
+  Store,
+  createReducer,
+  writeFileAtomic,
+} from './core/storage';
+export type {
+  DeepReadonly,
+  ReducerHandlers,
+  Slice,
+  SliceHandle,
+  StoreOptions,
+} from './core/storage';
+export { Settings } from './core/settings';
+export type {
+  PluginSettingsApi,
+  SettingsHandle,
+  SettingsOptions,
+  SettingsState,
+} from './core/settings';
+export { Scheduler } from './core/scheduler';
+export type {
+  PersistenceMode,
+  ScheduleOnceOptions,
+  ScheduledCommand,
+  ScheduledTimer,
+  SchedulerApi,
+  SchedulerOptions,
+  SchedulerState,
+} from './core/scheduler';
+export { PluginManager } from './core/plugin';
+export type {
+  ManagerContext,
+  PluginManagerOptions,
+} from './core/plugin';
+export type { ResourceDescriptor } from './core/resource';
+
+export {
+  ROLES,
+  ROLE_RANK,
+  hasRole,
+  roleSchema,
+} from './core/auth';
+export type {
+  AuthResult,
+  Principal,
+  Role,
+} from './core/auth';
+export {
+  Authenticator,
+  httpAuthnRequest,
+  wsAuthnRequest,
+} from './core/authn';
+export type {
+  AuthnHandler,
+  AuthnRequest,
+} from './core/authn';
+export { Authorizer } from './core/authz';
+export type {
+  AuthorizerOptions,
+  AuthzDecision,
+  Operation,
+} from './core/authz';
+
+export { runCli } from './cli';
+export type {
+  RunCliOptions,
+  Tool,
+  ToolContext,
+} from './cli';
+export {
+  createApp,
+} from './createApp';
+export type {
+  App,
+  CreateAppOptions,
+} from './createApp';
+export { defaultPlugins } from './defaultPlugins';
+export { loadInstalledPlugins } from './core/installedPlugins';
+export type {
+  LoadInstalledPluginsOptions,
+  PluginLoadFailure,
+} from './core/installedPlugins';
+export { resourceCliTools } from './plugins/rest-api';
+export {
+  formatDoctor,
+  runDoctor,
+} from './tools';
+export type {
+  DoctorCheck,
+  DoctorResult,
+  DoctorStatus,
+} from './tools';
+export { Config } from './core/config';
+export type { ConfigOptions } from './core/config';
+export { loadConfigRaw } from './core/config';
+export type {
+  CoreConfig,
+  LoadConfigOptions,
+  LogLevel,
+} from './core/config';
+export { createLogger } from './core/logger';
+export type {
+  CreateLoggerOptions,
+  LoggerOptions,
+} from './core/logger';
+
+export {
+  createError,
+  ensureAppError,
+  isAppError,
+} from './lib/errors';
+export type {
+  AppError,
+  ErrorComponent,
+} from './lib/errors';
+
+export {
+  channelNameSchema,
+  delayInputFields,
+  envSchema,
+  areaNameSchema,
+  layoutNameSchema,
+  rendererNameSchema,
+  resolveDelayMs,
+  screenNameSchema,
+  withDelay,
+  withOptionalDelay,
+} from './schemas';
+export type { DelayInput } from './schemas';
+
+export { z } from './core/zod';
+export type {
+  ZodObject,
+  ZodRawShape,
+  ZodSchema,
+  ZodType,
+} from './core/zod';
+
+export type {
+  HttpReply,
+  HttpRequest,
+  HttpServer,
+} from './core/http';
+export type {
+  Argv,
+  Arguments,
+} from 'yargs';

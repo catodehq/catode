@@ -1,0 +1,40 @@
+import type { Plugin } from '@/core/plugin';
+import { plugin as authPlugin } from '@/plugins/auth';
+import { plugin as certsPlugin } from '@/plugins/certs';
+import { plugin as channelsPlugin } from '@/plugins/channels';
+import { plugin as counterPlugin } from '@/plugins/counter';
+import { plugin as cronPlugin } from '@/plugins/cron';
+import { plugin as devHttpPlugin } from '@/plugins/dev-http';
+import { plugin as hostInfoPlugin } from '@/plugins/host-info';
+import { plugin as layoutsPlugin } from '@/plugins/layouts';
+import { plugin as lockPlugin } from '@/plugins/lock';
+import { plugin as mockRendererPlugin } from '@/plugins/mock-renderer';
+import { plugin as mqttPlugin } from '@/plugins/mqtt';
+import { plugin as notificationsPlugin } from '@/plugins/notifications';
+import { plugin as rendererBridgePlugin } from '@/plugins/renderer-bridge';
+import { plugin as restApiPlugin } from '@/plugins/rest-api';
+import { plugin as screensPlugin } from '@/plugins/screens';
+import { plugin as screenshotsPlugin } from '@/plugins/screenshots';
+import { plugin as scriptsPlugin } from '@/plugins/scripts';
+import { plugin as webhooksPlugin } from '@/plugins/webhooks';
+
+export const defaultPlugins: readonly Plugin[] = [
+  channelsPlugin,
+  screensPlugin,
+  layoutsPlugin,
+  lockPlugin,
+  notificationsPlugin,
+  cronPlugin,
+  screenshotsPlugin,
+  certsPlugin,
+  authPlugin,
+  rendererBridgePlugin,
+  mockRendererPlugin,
+  counterPlugin,
+  scriptsPlugin,
+  webhooksPlugin,
+  hostInfoPlugin,
+  restApiPlugin,
+  mqttPlugin,
+  devHttpPlugin,
+];

@@ -1,0 +1,81 @@
+import type {
+  ScreenshotEntry,
+  ScreenState,
+} from '@catode/catode/wire';
+
+export type {
+  Area,
+  Channel,
+  ChannelInput,
+  ChannelPatch,
+  Cron,
+  CronInput,
+  CronPatch,
+  HostInfoState as HostInfo,
+  Layout,
+  LayoutInput,
+  LayoutPatch,
+  LockState,
+  NotificationInput,
+  NotificationSeverity,
+  Webhook,
+  WebhookInput,
+  WebhookPatch,
+} from '@catode/catode/wire';
+
+// Everything below is a shape the REST layer builds itself; the service has no named type for it.
+
+type NetworkAddress = {
+  family: string;
+  address: string;
+  netmask: string;
+  mac: string;
+  cidr: string | null;
+};
+
+export type DeviceInfo = {
+  name: string;
+  hostname: string;
+  uptime: number;
+  networks: Record<string, NetworkAddress[]>;
+};
+
+export type ScreenEntry = ScreenState & { name: string };
+
+export type ScreenChannelBody
+  = | { channel: null }
+    | { channel: string;
+      env?: Record<string, unknown>; }
+      | { channel: string;
+        env?: Record<string, unknown>;
+        duration: string; }
+        | { channel: string;
+          env?: Record<string, unknown>;
+          until: string; };
+
+export type CommandEnvelope = Record<string, unknown>;
+
+export type SettingsResponse = {
+  values: Record<string, Record<string, unknown> | undefined>;
+  schemas: Record<string, unknown>;
+};
+
+export type PluginSettings = {
+  name: string;
+  values: Record<string, unknown>;
+  schema: unknown;
+};
+
+export type ApiErrorEnvelope = {
+  error: {
+    name: string;
+    code: string;
+    message: string;
+    statusCode: number;
+  };
+};
+
+export type Screenshot = Omit<ScreenshotEntry, 'path' | 'thumbPath'> & {
+  url: string;
+  thumbUrl: string;
+};

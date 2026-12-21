@@ -1,0 +1,478 @@
+import { rm } from 'node:fs/promises';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { z } from 'zod';
+import { createTestHarness } from '@/core/testing';
+import type { TestHarness } from '@/core/testing';
+import type { SchedulerState } from './types';
+
+const SLICE_NAME = 'scheduler';
+
+const setup = async (options?: { dataDir?: string }): Promise<TestHarness> => {
+  const harness = options?.dataDir === undefined
+    ? await createTestHarness({ prefix: 'catode-scheduler-' })
+    : await createTestHarness({
+        prefix: 'catode-scheduler-',
+        dataDir: options.dataDir,
+      });
+  return harness;
+};
+
+const registerSinkCommand = (
+  harness: TestHarness,
+  name: string,
+  spy: (args: unknown) => void,
+): void => {
+  harness.commands.register({
+    name,
+    description: 'test sink',
+    schema: z.record(
+      z.string(),
+      z.unknown(),
+    ),
+    handler: spy,
+  });
+};
+
+describe(
+  'Scheduler',
+  () => {
+    let dataDir: string;
+
+    beforeEach(() => {
+      dataDir = '';
+    });
+
+    afterEach(async () => {
+      vi.useRealTimers();
+      if (dataDir) {
+        await rm(
+          dataDir,
+          {
+            recursive: true,
+            force: true,
+          },
+        );
+      }
+    });
+
+    describe(
+      'scheduleOnce (memory, default)',
+      () => {
+        it(
+          'fires the command after delayMs',
+          async () => {
+            vi.useFakeTimers();
+            const harness = await setup();
+            dataDir = harness.dataDir;
+            const spy = vi.fn();
+            registerSinkCommand(
+              harness,
+              'test:sink',
+              spy,
+            );
+
+            harness.scheduler.scheduleOnce({
+              id: 'one',
+              delayMs: 500,
+              command: { 'test:sink': { value: 42 } },
+            });
+            expect(spy).not.toHaveBeenCalled();
+
+            await vi.advanceTimersByTimeAsync(500);
+            expect(spy).toHaveBeenCalledOnce();
+            expect(spy).toHaveBeenCalledWith({ value: 42 });
+          },
+        );
+
+        it(
+          'records the timer in state.scheduler while pending and removes it on fire',
+          async () => {
+            vi.useFakeTimers();
+            const harness = await setup();
+            dataDir = harness.dataDir;
+            registerSinkCommand(
+              harness,
+              'test:sink',
+              () => undefined,
+            );
+
+            harness.scheduler.scheduleOnce({
+              id: 'one',
+              delayMs: 500,
+              command: { 'test:sink': {} },
+            });
+            expect(harness.store.slice<SchedulerState>(SLICE_NAME).get().one)
+              .toMatchObject({ persistence: 'memory' });
+            expect(harness.scheduler.has('one')).toBe(true);
+
+            await vi.advanceTimersByTimeAsync(500);
+            expect(harness.store.slice<SchedulerState>(SLICE_NAME).get().one).toBeUndefined();
+            expect(harness.scheduler.has('one')).toBe(false);
+          },
+        );
+
+        it(
+          'scheduling the same id replaces the pending timer',
+          async () => {
+            vi.useFakeTimers();
+            const harness = await setup();
+            dataDir = harness.dataDir;
+            const spy = vi.fn();
+            registerSinkCommand(
+              harness,
+              'test:sink',
+              spy,
+            );
+
+            harness.scheduler.scheduleOnce({
+              id: 'one',
+              delayMs: 1000,
+              command: { 'test:sink': { which: 'first' } },
+            });
+            await vi.advanceTimersByTimeAsync(500);
+            harness.scheduler.scheduleOnce({
+              id: 'one',
+              delayMs: 1000,
+              command: { 'test:sink': { which: 'second' } },
+            });
+
+            // Old deadline (500ms remaining) — the first should NOT fire.
+            await vi.advanceTimersByTimeAsync(500);
+            expect(spy).not.toHaveBeenCalled();
+
+            // New deadline (500ms more from the replace point).
+            await vi.advanceTimersByTimeAsync(500);
+            expect(spy).toHaveBeenCalledOnce();
+            expect(spy).toHaveBeenCalledWith({ which: 'second' });
+          },
+        );
+      },
+    );
+
+    describe(
+      'cancel',
+      () => {
+        it(
+          'stops a pending timer and removes its slice entry',
+          async () => {
+            vi.useFakeTimers();
+            const harness = await setup();
+            dataDir = harness.dataDir;
+            const spy = vi.fn();
+            registerSinkCommand(
+              harness,
+              'test:sink',
+              spy,
+            );
+
+            harness.scheduler.scheduleOnce({
+              id: 'one',
+              delayMs: 1000,
+              command: { 'test:sink': {} },
+            });
+            harness.scheduler.cancel('one');
+
+            expect(harness.scheduler.has('one')).toBe(false);
+            expect(harness.store.slice<SchedulerState>(SLICE_NAME).get().one).toBeUndefined();
+
+            await vi.advanceTimersByTimeAsync(2000);
+            expect(spy).not.toHaveBeenCalled();
+          },
+        );
+
+        it(
+          'is a no-op for unknown ids',
+          async () => {
+            const harness = await setup();
+            dataDir = harness.dataDir;
+            expect(() => harness.scheduler.cancel('ghost')).not.toThrow();
+          },
+        );
+      },
+    );
+
+    describe(
+      'scheduler:cancel command',
+      () => {
+        it(
+          'cancels a timer by id when dispatched via commands.execute',
+          async () => {
+            vi.useFakeTimers();
+            const harness = await setup();
+            dataDir = harness.dataDir;
+            harness.scheduler.registerCommands(harness.commands);
+            const spy = vi.fn();
+            registerSinkCommand(
+              harness,
+              'test:sink',
+              spy,
+            );
+
+            harness.scheduler.scheduleOnce({
+              id: 'one',
+              delayMs: 1000,
+              command: { 'test:sink': {} },
+            });
+            await harness.commands.execute({ 'scheduler:cancel': { id: 'one' } });
+
+            await vi.advanceTimersByTimeAsync(2000);
+            expect(spy).not.toHaveBeenCalled();
+          },
+        );
+      },
+    );
+
+    describe(
+      'persistence',
+      () => {
+        const BASE_TIME = 1_700_000_000_000;
+
+        it(
+          'memory entries are dropped on rehydrate',
+          async () => {
+            vi.useFakeTimers({ now: BASE_TIME });
+            const first = await setup();
+            dataDir = first.dataDir;
+            registerSinkCommand(
+              first,
+              'test:sink',
+              () => undefined,
+            );
+            first.scheduler.scheduleOnce({
+              id: 'mem',
+              delayMs: 10_000,
+              command: { 'test:sink': {} },
+            });
+            expect(first.store.slice<SchedulerState>(SLICE_NAME).get().mem).toBeDefined();
+            await first.store.flush();
+
+            const second = await setup({ dataDir: first.dataDir });
+            const sinkSpy = vi.fn();
+            registerSinkCommand(
+              second,
+              'test:sink',
+              sinkSpy,
+            );
+            await second.store.rehydrate();
+            vi.setSystemTime(BASE_TIME + 3_000);
+            second.scheduler.rehydrate();
+
+            expect(second.store.slice<SchedulerState>(SLICE_NAME).get().mem).toBeUndefined();
+            expect(second.scheduler.has('mem')).toBe(false);
+            await vi.advanceTimersByTimeAsync(20_000);
+            expect(sinkSpy).not.toHaveBeenCalled();
+          },
+        );
+
+        it(
+          'persistent entries with future fireAt are re-armed on rehydrate',
+          async () => {
+            vi.useFakeTimers({ now: BASE_TIME });
+            const first = await setup();
+            dataDir = first.dataDir;
+            registerSinkCommand(
+              first,
+              'test:sink',
+              () => undefined,
+            );
+            first.scheduler.scheduleOnce({
+              id: 'pers',
+              delayMs: 10_000,
+              command: { 'test:sink': { tag: 'restart-survivor' } },
+              persistence: 'persistent',
+            });
+            await first.store.flush();
+
+            const second = await setup({ dataDir: first.dataDir });
+            const sinkSpy = vi.fn();
+            registerSinkCommand(
+              second,
+              'test:sink',
+              sinkSpy,
+            );
+            await second.store.rehydrate();
+            vi.setSystemTime(BASE_TIME + 3_000);
+            second.scheduler.rehydrate();
+
+            expect(second.scheduler.has('pers')).toBe(true);
+
+            await vi.advanceTimersByTimeAsync(6_000);
+            expect(sinkSpy).not.toHaveBeenCalled();
+
+            await vi.advanceTimersByTimeAsync(1_000);
+            expect(sinkSpy).toHaveBeenCalledOnce();
+            expect(sinkSpy).toHaveBeenCalledWith({ tag: 'restart-survivor' });
+          },
+        );
+
+        it(
+          'persistent entries with past fireAt are dropped on rehydrate',
+          async () => {
+            vi.useFakeTimers({ now: BASE_TIME });
+            const first = await setup();
+            dataDir = first.dataDir;
+            registerSinkCommand(
+              first,
+              'test:sink',
+              () => undefined,
+            );
+            first.scheduler.scheduleOnce({
+              id: 'pers-missed',
+              delayMs: 5_000,
+              command: { 'test:sink': {} },
+              persistence: 'persistent',
+            });
+            await first.store.flush();
+
+            const second = await setup({ dataDir: first.dataDir });
+            const sinkSpy = vi.fn();
+            registerSinkCommand(
+              second,
+              'test:sink',
+              sinkSpy,
+            );
+            await second.store.rehydrate();
+            vi.setSystemTime(BASE_TIME + 3_600_000);
+            second.scheduler.rehydrate();
+
+            expect(second.scheduler.has('pers-missed')).toBe(false);
+            expect(second.store.slice<SchedulerState>(SLICE_NAME).get()['pers-missed']).toBeUndefined();
+            await vi.advanceTimersByTimeAsync(0);
+            expect(sinkSpy).not.toHaveBeenCalled();
+          },
+        );
+
+        it(
+          'catchup entries with past fireAt fire immediately on rehydrate',
+          async () => {
+            vi.useFakeTimers({ now: BASE_TIME });
+            const first = await setup();
+            dataDir = first.dataDir;
+            registerSinkCommand(
+              first,
+              'test:sink',
+              () => undefined,
+            );
+            first.scheduler.scheduleOnce({
+              id: 'catchup-missed',
+              delayMs: 5_000,
+              command: { 'test:sink': { tag: 'caught-up' } },
+              persistence: 'catchup',
+            });
+            await first.store.flush();
+
+            const second = await setup({ dataDir: first.dataDir });
+            const sinkSpy = vi.fn();
+            registerSinkCommand(
+              second,
+              'test:sink',
+              sinkSpy,
+            );
+            await second.store.rehydrate();
+            vi.setSystemTime(BASE_TIME + 3_600_000);
+            second.scheduler.rehydrate();
+
+            await vi.advanceTimersByTimeAsync(0);
+            expect(sinkSpy).toHaveBeenCalledOnce();
+            expect(sinkSpy).toHaveBeenCalledWith({ tag: 'caught-up' });
+            expect(second.store.slice<SchedulerState>(SLICE_NAME).get()['catchup-missed']).toBeUndefined();
+          },
+        );
+
+        it(
+          'catchup entries with future fireAt re-arm normally (no immediate fire)',
+          async () => {
+            vi.useFakeTimers({ now: BASE_TIME });
+            const first = await setup();
+            dataDir = first.dataDir;
+            registerSinkCommand(
+              first,
+              'test:sink',
+              () => undefined,
+            );
+            first.scheduler.scheduleOnce({
+              id: 'catchup-future',
+              delayMs: 10_000,
+              command: { 'test:sink': {} },
+              persistence: 'catchup',
+            });
+            await first.store.flush();
+
+            const second = await setup({ dataDir: first.dataDir });
+            const sinkSpy = vi.fn();
+            registerSinkCommand(
+              second,
+              'test:sink',
+              sinkSpy,
+            );
+            await second.store.rehydrate();
+            vi.setSystemTime(BASE_TIME + 2_000);
+            second.scheduler.rehydrate();
+
+            await vi.advanceTimersByTimeAsync(0);
+            expect(sinkSpy).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(8_000);
+            expect(sinkSpy).toHaveBeenCalledOnce();
+          },
+        );
+      },
+    );
+
+    describe(
+      'fire failures',
+      () => {
+        it(
+          'logs and continues when the scheduled command throws',
+          async () => {
+            vi.useFakeTimers();
+            const harness = await setup();
+            dataDir = harness.dataDir;
+            registerSinkCommand(
+              harness,
+              'test:explode',
+              () => {
+                throw new Error('boom');
+              },
+            );
+
+            harness.scheduler.scheduleOnce({
+              id: 'one',
+              delayMs: 100,
+              command: { 'test:explode': {} },
+            });
+
+            await vi.advanceTimersByTimeAsync(100);
+            await Promise.resolve();
+            expect(harness.store.slice<SchedulerState>(SLICE_NAME).get().one).toBeUndefined();
+          },
+        );
+
+        it(
+          'logs and continues when the scheduled command is not registered',
+          async () => {
+            vi.useFakeTimers();
+            const harness = await setup();
+            dataDir = harness.dataDir;
+
+            harness.scheduler.scheduleOnce({
+              id: 'unknown-cmd',
+              delayMs: 100,
+              command: { 'nope:not-registered': {} },
+            });
+
+            await vi.advanceTimersByTimeAsync(100);
+            await Promise.resolve();
+            expect(harness.store.slice<SchedulerState>(SLICE_NAME).get()['unknown-cmd']).toBeUndefined();
+          },
+        );
+      },
+    );
+  },
+);

@@ -1,0 +1,478 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "data-dir": {
+      "default": "./data",
+      "type": "string"
+    },
+    "plugins-dir": {
+      "description": "Where installed plugins live (`catode plugins install`). Defaults to `<data-dir>/plugins`. Plugins are code that runs with the service's privileges, so a hardened install points this at a directory the service user cannot write.",
+      "type": "string"
+    },
+    "name": {
+      "description": "Instance/device name identifying this catode (MQTT topics, host-info); independent of the OS hostname, defaults to it when omitted.",
+      "type": "string",
+      "minLength": 1
+    },
+    "logger": {
+      "default": {
+        "level": "info",
+        "pretty": false
+      },
+      "type": "object",
+      "properties": {
+        "level": {
+          "default": "info",
+          "type": "string",
+          "enum": [
+            "debug",
+            "info",
+            "warn",
+            "error"
+          ]
+        },
+        "pretty": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "level",
+        "pretty"
+      ],
+      "additionalProperties": false
+    },
+    "auth": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enable authentication",
+          "description": "Require an approved client token (or a loopback connection) for the REST API. Off by default — exposure is otherwise the proxy/host-binding's job.",
+          "type": "boolean"
+        },
+        "trustedNetworks": {
+          "title": "Trusted source networks",
+          "description": "Per-role CIDR allowlists: a direct connection (no X-Forwarded-* header) whose peer address falls in a role's ranges is granted that role without a token — the bootstrap path. Default: loopback → admin (so the first client is approved on the box). Extend admin (or add operator/viewer ranges) for trusted subnets, e.g. a Docker network. Empty admin = require a token even locally. A request carrying forwarding headers never qualifies (the peer is a proxy, not the client). Most-privileged matching network wins.",
+          "type": "object",
+          "properties": {
+            "admin": {
+              "default": [
+                "127.0.0.1/32",
+                "::1/128"
+              ],
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "operator": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "viewer": {
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "admin",
+            "operator",
+            "viewer"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "enabled",
+        "trustedNetworks"
+      ],
+      "additionalProperties": false
+    },
+    "dev-http": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "title": "Enabled",
+          "description": "Set to false to disable the dev-http server",
+          "type": "boolean"
+        },
+        "host": {
+          "default": "127.0.0.1",
+          "title": "Listen address",
+          "description": "TCP host the dev-http server binds to",
+          "type": "string"
+        },
+        "port": {
+          "default": 5099,
+          "title": "Port",
+          "description": "TCP port the dev-http server listens on",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        }
+      },
+      "required": [
+        "host",
+        "port"
+      ],
+      "additionalProperties": false
+    },
+    "host-info": {
+      "type": "object",
+      "properties": {
+        "network": {
+          "default": {},
+          "title": "Network",
+          "description": "Network interface introspection.",
+          "type": "object",
+          "properties": {
+            "interface": {
+              "title": "Primary network interface",
+              "description": "Name of the interface to flag as `primary` in the host-info network snapshot. When unset, the plugin reads the default-route interface from the path in `paths.route` (Linux only); falls back to a wired-over-wireless name-prefix heuristic otherwise.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "paths": {
+          "default": {},
+          "title": "Source paths",
+          "description": "Filesystem paths host-info reads at boot. Leave unset to use the Linux/Pi defaults (best-effort, degrade on absence); set one to point at an alternative location (then it must be readable, or boot fails).",
+          "type": "object",
+          "properties": {
+            "cpuinfo": {
+              "title": "CPU info file path",
+              "description": "Source of CPU descriptor fields (`model name`, `Hardware`, `Model`). Unset → the Linux `/proc/cpuinfo` (absent on non-Linux → base CPU info only). Set this to read an alternative location; a set-but-unreadable path fails the boot.",
+              "type": "string",
+              "minLength": 1
+            },
+            "cid": {
+              "title": "SD card CID file path",
+              "description": "Source of the SD card CID register. Unset → the Raspberry Pi `/sys/block/mmcblk0/device/cid` (absent → `sd: null`). Set this for boards with a different MMC block name (`mmcblk1`, etc.); a set-but-unreadable path fails the boot.",
+              "type": "string",
+              "minLength": 1
+            },
+            "route": {
+              "title": "Route table file path",
+              "description": "Source of the routing table used for primary-interface detection. Unset → the Linux `/proc/net/route` (absent → name-prefix heuristic). Set this to read an alternative location; a set-but-unreadable path fails the boot.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "network",
+        "paths"
+      ],
+      "additionalProperties": false
+    },
+    "renderer-bridge": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "title": "Enabled",
+          "description": "Set to false to disable the renderer-bridge server",
+          "type": "boolean"
+        },
+        "host": {
+          "default": "127.0.0.1",
+          "title": "Listen address",
+          "description": "TCP host the WebSocket server binds to",
+          "type": "string"
+        },
+        "port": {
+          "default": 5100,
+          "title": "Port",
+          "description": "TCP port the WebSocket server listens on",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "trustProxy": {
+          "default": [],
+          "title": "Trusted proxy networks",
+          "description": "CIDRs of any reverse proxy in front of the bridge. When set, `X-Forwarded-For` from those peers is honored to resolve a renderer's real client IP for auth.trustedNetworks; a direct spoofed XFF is ignored. Empty (default) = no proxy. List the proxy hops only, not client ranges.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "host",
+        "port",
+        "trustProxy"
+      ],
+      "additionalProperties": false
+    },
+    "rest-api": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "title": "Enabled",
+          "description": "Set to false to disable the REST API server",
+          "type": "boolean"
+        },
+        "host": {
+          "default": "127.0.0.1",
+          "title": "Listen address",
+          "description": "TCP host the REST API server binds to. Defaults to 127.0.0.1; bind to 0.0.0.0 to allow remote control.",
+          "type": "string"
+        },
+        "port": {
+          "default": 5040,
+          "title": "Port",
+          "description": "TCP port the REST API server listens on",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "cors": {
+          "default": true,
+          "title": "CORS",
+          "description": "Allow cross-origin requests from any origin. Default true for browser-based admin UIs.",
+          "type": "boolean"
+        },
+        "trustProxy": {
+          "default": [],
+          "title": "Trusted proxy networks",
+          "description": "CIDRs of the reverse proxy/proxies in front of the gateway. When set, `X-Forwarded-For` from those peers is honored to resolve the real client IP (used by auth.trustedNetworks); a direct client's spoofed XFF is ignored. Empty (default) = no proxy: any forwarded request is refused network trust. List the proxy hops only, NOT client ranges.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "host",
+        "port",
+        "cors",
+        "trustProxy"
+      ],
+      "additionalProperties": false
+    },
+    "mock-renderer": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "description": "Set to true to enable the mock renderer",
+          "type": "boolean"
+        },
+        "url": {
+          "default": "ws://127.0.0.1:5100/",
+          "title": "Bridge URL",
+          "description": "WebSocket URL of the renderer bridge to connect to",
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "enabled",
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "mqtt": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "title": "Enabled",
+          "description": "Set to true to connect to the broker and start the MQTT bridge",
+          "type": "boolean"
+        },
+        "broker": {
+          "default": "mqtt://127.0.0.1:1883",
+          "title": "Broker URL",
+          "description": "MQTT broker URL (mqtt://, mqtts://, ws://, wss://)",
+          "type": "string"
+        },
+        "username": {
+          "title": "Username",
+          "description": "Broker username (optional)",
+          "type": "string"
+        },
+        "password": {
+          "title": "Password",
+          "description": "Broker password (optional)",
+          "type": "string"
+        },
+        "clientId": {
+          "title": "Client ID",
+          "description": "MQTT client id; defaults to `catode-<deviceName>` when unset",
+          "type": "string"
+        },
+        "baseTopic": {
+          "default": "catode",
+          "title": "Base topic",
+          "description": "Topic-tree root; the full root is `<baseTopic>/<deviceName>`",
+          "type": "string"
+        },
+        "state": {
+          "default": [],
+          "title": "Published state slices",
+          "description": "Allowlist of store slice names to publish (retained) under `<root>/state/<slice>` on change. Empty = publish nothing. This is the selective-publish knob — internal slices stay private unless listed.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "qos": {
+          "title": "QoS levels",
+          "description": "MQTT QoS, configurable separately for the command and state channels",
+          "type": "object",
+          "properties": {
+            "command": {
+              "default": 1,
+              "title": "Command QoS",
+              "description": "QoS for the inbound command subscription and command/result publishes",
+              "anyOf": [
+                {
+                  "type": "number",
+                  "const": 0
+                },
+                {
+                  "type": "number",
+                  "const": 1
+                },
+                {
+                  "type": "number",
+                  "const": 2
+                }
+              ]
+            },
+            "state": {
+              "default": 1,
+              "title": "State QoS",
+              "description": "QoS for state and status (online/offline) publishes",
+              "anyOf": [
+                {
+                  "type": "number",
+                  "const": 0
+                },
+                {
+                  "type": "number",
+                  "const": 1
+                },
+                {
+                  "type": "number",
+                  "const": 2
+                }
+              ]
+            }
+          },
+          "required": [
+            "command",
+            "state"
+          ],
+          "additionalProperties": false
+        },
+        "retain": {
+          "default": true,
+          "title": "Retain state",
+          "description": "Publish state topics with the retain flag so late subscribers get current state",
+          "type": "boolean"
+        },
+        "tls": {
+          "title": "TLS",
+          "description": "TLS options applied when the broker URL is mqtts:// or wss://; ignored otherwise",
+          "type": "object",
+          "properties": {
+            "ca": {
+              "title": "CA certificate path",
+              "description": "Path to a CA certificate PEM — needed for an mqtts:// broker using a private/self-signed CA",
+              "type": "string"
+            },
+            "cert": {
+              "title": "Client certificate path",
+              "description": "Path to the client certificate PEM (mutual TLS)",
+              "type": "string"
+            },
+            "key": {
+              "title": "Client key path",
+              "description": "Path to the client private key PEM (mutual TLS)",
+              "type": "string"
+            },
+            "servername": {
+              "title": "SNI server name",
+              "description": "Override the TLS SNI server name (when the broker hostname differs from the cert)",
+              "type": "string"
+            },
+            "rejectUnauthorized": {
+              "default": true,
+              "title": "Reject untrusted certs",
+              "description": "Reject brokers presenting an untrusted certificate. Set false only to accept a self-signed broker without a CA (insecure).",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "rejectUnauthorized"
+          ],
+          "additionalProperties": false
+        },
+        "command": {
+          "title": "Inbound commands",
+          "description": "Controls execution of commands received over MQTT",
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "default": true,
+              "title": "Accept commands",
+              "description": "Execute commands received on `<root>/command`",
+              "type": "boolean"
+            },
+            "allow": {
+              "title": "Command allowlist",
+              "description": "If set, only these command names may execute (defense-in-depth on top of broker ACLs). Unset = any registered command; `[]` = none.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "role": {
+              "default": "operator",
+              "title": "Command role",
+              "description": "Trust level inbound commands run at when gateway auth is enabled. The broker authenticates the publisher; catode authorizes each command against this role (admin needed for settings:set / auth:*). Ignored when auth is disabled.",
+              "type": "string",
+              "enum": [
+                "viewer",
+                "operator",
+                "admin"
+              ]
+            }
+          },
+          "required": [
+            "enabled",
+            "role"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "enabled",
+        "broker",
+        "baseTopic",
+        "state",
+        "qos",
+        "retain",
+        "tls",
+        "command"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

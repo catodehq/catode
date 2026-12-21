@@ -1,0 +1,204 @@
+import { readFile } from 'node:fs/promises';
+import { networkInterfaces } from 'node:os';
+import type { Logger } from '@/core/logger';
+import { createError } from '@/lib/errors';
+
+export const DEFAULT_ROUTE_PATH = '/proc/net/route';
+
+// `family` is coerced to string for stable wire shape across @types/node versions.
+export type NetworkAddress = {
+  family: string;
+  address: string;
+  netmask: string;
+  mac: string;
+  cidr: string | null;
+};
+
+export type NetworkInterface = {
+  name: string;
+  primary: boolean;
+  addresses: NetworkAddress[];
+};
+
+export type NetworkInfo = {
+  interfaces: NetworkInterface[];
+  primary: string | null;
+};
+
+export async function gatherNetworkInfo(
+  configInterface: string | undefined,
+  routePath: string | undefined,
+  logger: Logger,
+): Promise<NetworkInfo> {
+  const raw = listExternalInterfaces();
+  const primary = await detectPrimaryInterface(
+    raw.map((iface) => iface.name),
+    configInterface,
+    routePath,
+    logger,
+  );
+  const interfaces: NetworkInterface[] = raw.map((iface) => ({
+    ...iface,
+    primary: iface.name === primary,
+  }));
+  return {
+    interfaces,
+    primary,
+  };
+}
+
+function listExternalInterfaces(): Array<{ name: string;
+  addresses: NetworkAddress[]; }> {
+  const out: Array<{ name: string;
+    addresses: NetworkAddress[]; }> = [];
+  for (const [
+    name,
+    list,
+  ] of Object.entries(networkInterfaces())) {
+    if (!list) {
+      continue;
+    }
+    const external = list.filter((entry) => !entry.internal);
+    if (external.length === 0) {
+      continue;
+    }
+    out.push({
+      name,
+      addresses: external.map((entry) => ({
+        family: String(entry.family),
+        address: entry.address,
+        netmask: entry.netmask,
+        mac: entry.mac,
+        cidr: entry.cidr,
+      })),
+    });
+  }
+  return out;
+}
+
+async function detectPrimaryInterface(
+  candidates: string[],
+  configInterface: string | undefined,
+  routePath: string | undefined,
+  logger: Logger,
+): Promise<string | null> {
+  if (candidates.length === 0) {
+    return null;
+  }
+  if (configInterface !== undefined) {
+    if (candidates.includes(configInterface)) {
+      return configInterface;
+    }
+    logger.warn(
+      {
+        configInterface,
+        candidates,
+      },
+      'host-info: configured primary interface not found; falling back to auto-detection',
+    );
+  }
+  const fromRoute = await readDefaultRouteInterface(
+    routePath,
+    logger,
+  );
+  if (fromRoute !== null && candidates.includes(fromRoute)) {
+    return fromRoute;
+  }
+  return pickByNameHeuristic(candidates);
+}
+
+async function readDefaultRouteInterface(
+  routePath: string | undefined,
+  logger: Logger,
+): Promise<string | null> {
+  const path = routePath ?? DEFAULT_ROUTE_PATH;
+  let content: string;
+  try {
+    content = await readFile(
+      path,
+      'utf8',
+    );
+  } catch (err) {
+    if (routePath !== undefined) {
+      throw createError({
+        name: 'HostInfoRouteUnreadableError',
+        message: `Configured paths.route '${path}' could not be read`,
+        cause: err,
+        metadata: { path },
+      });
+    }
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+      return null;
+    }
+    logger.warn(
+      {
+        err,
+        path,
+      },
+      'host-info: failed to read route table source',
+    );
+    return null;
+  }
+  return parseDefaultRouteInterface(content);
+}
+
+// Destination `00000000` = 0.0.0.0 (default route); column 6 is the metric.
+export function parseDefaultRouteInterface(content: string): string | null {
+  const lines = content.split(/\r?\n/).slice(1); // skip header
+  const defaults: Array<{ iface: string;
+    metric: number; }> = [];
+  for (const line of lines) {
+    const cols = line.trim().split(/\s+/);
+    if (cols.length < 7) {
+      continue;
+    }
+    if (cols[1] !== '00000000') {
+      continue;
+    }
+    const metric = Number.parseInt(
+      cols[6]!,
+      10,
+    );
+    defaults.push({
+      iface: cols[0]!,
+      metric: Number.isFinite(metric) ? metric : 0,
+    });
+  }
+  if (defaults.length === 0) {
+    return null;
+  }
+  defaults.sort((
+    a,
+    b,
+  ) => a.metric - b.metric);
+  return defaults[0]!.iface;
+}
+
+export function pickByNameHeuristic(candidates: string[]): string | null {
+  if (candidates.length === 0) {
+    return null;
+  }
+  const tier = (name: string): number => {
+    if (/^(?:eth|enp|eno|ens|enx)/.test(name)) {
+      return 0; // wired
+    }
+    if (/^(?:wlan|wlp|wlx)/.test(name)) {
+      return 1; // wireless
+    }
+    if (/^(?:tun|tap|docker|br-|virbr|veth|wg)/.test(name)) {
+      return 3; // virtual / VPN
+    }
+    return 2; // unknown
+  };
+  const sorted = [...candidates].sort((
+    a,
+    b,
+  ) => {
+    const diff = tier(a) - tier(b);
+    if (diff !== 0) {
+      return diff;
+    }
+    return a.localeCompare(b);
+  });
+  return sorted[0] ?? null;
+}

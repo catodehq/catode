@@ -1,0 +1,80 @@
+{
+  "name": "@catode/catode",
+  "version": "0.0.1",
+  "description": "TV signage service",
+  "license": "MIT",
+  "homepage": "https://github.com/catodehq/catode#readme",
+  "bugs": {
+    "url": "https://github.com/catodehq/catode/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/catodehq/catode.git",
+    "directory": "packages/catode"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "catode": "dist/main.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
+    "./wire": {
+      "types": "./dist/wire.d.ts"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup && npm run generate:config-schema",
+    "build:types": "tsup src/index.ts src/testing.ts src/wire.ts --dts-only --no-clean",
+    "generate:config-schema": "node scripts/generate-config-schema.ts",
+    "start": "node dist/main.js",
+    "typecheck": "tsc",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.0.1",
+    "@fastify/websocket": "^11.2.0",
+    "chrono-node": "^2.9.1",
+    "croner": "^10.0.1",
+    "fastify": "^5.8.5",
+    "fastify-type-provider-zod": "^6.1.0",
+    "getos": "^3.2.1",
+    "immer": "^11.1.8",
+    "ipaddr.js": "^2.4.0",
+    "mqtt": "^5.15.1",
+    "parse-duration": "^2.1.6",
+    "pino": "^10.3.1",
+    "pino-pretty": "^13.1.3",
+    "sdcard-cid-decode": "^1.0.0",
+    "semver": "^7.8.6",
+    "sharp": "^0.34.0",
+    "ws": "^8.20.0",
+    "yaml": "^2.8.4",
+    "yargs": "^18.0.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.0",
+    "@types/semver": "^7.8.0",
+    "@types/ws": "^8.5.12",
+    "@types/yargs": "^17.0.35",
+    "aedes": "^1.0.2"
+  }
+}

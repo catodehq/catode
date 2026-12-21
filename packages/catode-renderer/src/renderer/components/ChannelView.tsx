@@ -1,0 +1,321 @@
+import {
+  AbortedError,
+  getErrorByCode,
+} from 'chromium-net-errors';
+import {
+  createEffect,
+  For,
+  on,
+  onCleanup,
+} from 'solid-js';
+import {
+  createStore,
+  produce,
+} from 'solid-js/store';
+import {
+  createChannelError,
+  wrapChromiumError,
+} from '@/renderer/errors';
+import type { ChannelError } from '@/renderer/errors';
+import type { WebviewElement } from '@/renderer/globals';
+import { state } from '@/renderer/store';
+import type { Channel } from '@catode/catode/wire';
+import { WebView } from './WebView';
+
+export type Props = {
+  channel: Channel;
+  env?: Record<string, unknown> | undefined;
+  sourceScreen: string;
+  onStartedLoading?: (channelName: string) => void;
+  /** `error` set means load failed and we reverted to the previous channel. */
+  onFinishedLoading?: (channelName: string, error?: ChannelError) => void;
+  onCrashed?: (channelName: string) => void;
+  showScrollbar?: boolean;
+  loadTimeoutMs?: number;
+  class?: string;
+};
+
+const DEFAULT_LOAD_TIMEOUT_MS = 30_000;
+
+export function ChannelView(props: Props) {
+  const [
+    stack,
+    setStack,
+  ] = createStore<{ list: Channel[] }>({
+    list: [props.channel],
+  });
+  let currentName = props.channel.name;
+  let previousName: string | null = null;
+  let loaded = false;
+  let errorTimer: ReturnType<typeof setTimeout> | null = null;
+  const webviews = new Map<string, WebviewElement>();
+
+  const clearErrorTimer = (): void => {
+    if (errorTimer !== null) {
+      clearTimeout(errorTimer);
+      errorTimer = null;
+    }
+  };
+
+  const startErrorTimer = (name: string): void => {
+    clearErrorTimer();
+    const timeoutMs = props.loadTimeoutMs ?? DEFAULT_LOAD_TIMEOUT_MS;
+    errorTimer = setTimeout(
+      () => {
+        if (loaded) {
+          return;
+        }
+        loaded = true;
+        handleFailure(
+          name,
+          createChannelError({
+            name: 'ChannelTimeoutError',
+            message: `Channel '${name}' load timed out`,
+            description: 'ERR_TIMEOUT',
+          }),
+        );
+      },
+      timeoutMs,
+    );
+  };
+
+  const cleanupOldChannels = (keepName: string): void => {
+    for (const name of webviews.keys()) {
+      if (name !== keepName) {
+        webviews.delete(name);
+      }
+    }
+    setStack(
+      'list',
+      produce((list) => {
+        const survivor = list.find((channel) => channel.name === keepName);
+        list.length = 0;
+        if (survivor !== undefined) {
+          list.push(survivor);
+        }
+      }),
+    );
+  };
+
+  const revertChannel = (): void => {
+    if (previousName === null) {
+      return;
+    }
+    currentName = previousName;
+    previousName = null;
+    cleanupOldChannels(currentName);
+  };
+
+  const injectScripts = (
+    webview: WebviewElement,
+    channel: Channel,
+    env: Record<string, unknown> | undefined,
+  ): void => {
+    if (props.showScrollbar !== true) {
+      void webview.insertCSS('html { overflow: scroll; overflow-x: hidden; } ::-webkit-scrollbar { width: 0; background: transparent; }');
+    }
+    if (channel.css !== undefined && channel.css.length > 0) {
+      void webview.insertCSS(channel.css);
+    }
+    // Block pages from forcing the renderer fullscreen — kiosk has its own
+    // fullscreen state, channels should not interfere.
+    void webview.executeJavaScript(`(() => {
+        let el = null;
+        Element.prototype.requestFullscreen = function () { el = this; document.dispatchEvent(new Event('fullscreenchange')); return Promise.resolve(); };
+        document.exitFullscreen = function () { el = null; document.dispatchEvent(new Event('fullscreenchange')); return Promise.resolve(); };
+        Object.defineProperty(document, 'fullscreenElement', { get: () => el });
+        Element.prototype.webkitRequestFullscreen = Element.prototype.requestFullscreen;
+        document.webkitExitFullscreen = document.exitFullscreen;
+        Object.defineProperty(document, 'webkitFullscreenElement', { get: () => el });
+      })();`);
+    if (channel.script !== undefined && channel.script.length > 0) {
+      void webview.executeJavaScript(channel.script);
+    }
+    callTvinit(
+      webview,
+      env,
+    );
+  };
+
+  const callTvinit = (
+    webview: WebviewElement,
+    env: Record<string, unknown> | undefined,
+  ): void => {
+    void webview.executeJavaScript(`(typeof window.tvinit === 'function') && window.tvinit(${JSON.stringify(env ?? {})});`);
+  };
+
+  const handleSuccess = (name: string): void => {
+    clearErrorTimer();
+    cleanupOldChannels(name);
+    props.onFinishedLoading?.(name);
+    const webview = webviews.get(name);
+    if (webview === undefined) {
+      return;
+    }
+    const channel = stack.list.find((entry) => entry.name === name);
+    if (channel === undefined) {
+      return;
+    }
+    injectScripts(
+      webview,
+      channel,
+      props.env,
+    );
+  };
+
+  const handleFailure = (
+    name: string,
+    error: ChannelError,
+  ): void => {
+    clearErrorTimer();
+    revertChannel();
+    props.onFinishedLoading?.(
+      name,
+      error,
+    );
+  };
+
+  const handleDomReady = (name: string): void => {
+    if (name !== currentName) {
+      return;
+    }
+    if (loaded) {
+      return;
+    }
+    loaded = true;
+    handleSuccess(name);
+  };
+
+  const handleStartedLoading = (name: string): void => {
+    if (name !== currentName) {
+      return;
+    }
+    if (loaded) {
+      return;
+    }
+    props.onStartedLoading?.(name);
+  };
+
+  const handleFinishedLoading = (name: string): void => {
+    if (name !== currentName) {
+      return;
+    }
+    if (loaded) {
+      return;
+    }
+    loaded = true;
+    handleSuccess(name);
+  };
+
+  type FailLoadEvent = Event & {
+    errorCode: number;
+    errorDescription: string;
+    isMainFrame?: boolean;
+  };
+
+  const handleFailedLoading = (
+    name: string,
+    rawEvent: Event,
+  ): void => {
+    if (name !== currentName) {
+      return;
+    }
+    if (loaded) {
+      return;
+    }
+    const event = rawEvent as FailLoadEvent;
+    const NetError = getErrorByCode(event.errorCode);
+    if (NetError === AbortedError) { // ERR_ABORTED fires on every navigation away
+      return;
+    }
+    if (event.isMainFrame === false) { // sub-frame failures aren't fatal
+      return;
+    }
+    loaded = true;
+    handleFailure(
+      name,
+      wrapChromiumError(new NetError()),
+    );
+  };
+
+  createEffect(on(
+    () => props.channel.name,
+    (name) => {
+      if (name === currentName) {
+        return;
+      }
+      previousName = currentName;
+      currentName = name;
+      loaded = false;
+      setStack(
+        'list',
+        produce((list) => {
+          if (!list.some((entry) => entry.name === name)) {
+            list.push(props.channel);
+          }
+        }),
+      );
+      startErrorTimer(name);
+    },
+    { defer: true },
+  ));
+
+  createEffect(on(
+    () => state.refreshTicks[props.sourceScreen] ?? 0,
+    () => {
+      const webview = webviews.get(currentName);
+      if (webview !== undefined) {
+        webview.reloadIgnoringCache();
+      }
+    },
+    { defer: true },
+  ));
+
+  createEffect(on(
+    () => JSON.stringify(props.env ?? {}),
+    () => {
+      const webview = webviews.get(currentName);
+      if (webview === undefined) {
+        return;
+      }
+      if (!loaded) {
+        return;
+      }
+      callTvinit(
+        webview,
+        props.env,
+      );
+    },
+    { defer: true },
+  ));
+
+  startErrorTimer(currentName);
+  onCleanup(clearErrorTimer);
+
+  return (
+    <For each={stack.list}>
+      {(channel) => (
+        <WebView
+          class={props.class}
+          src={channel.url}
+          partition="persist:catode"
+          nodeintegration={channel.privileged ?? false}
+          ref={(element) => {
+            webviews.set(
+              channel.name,
+              element as WebviewElement,
+            );
+          }}
+          onDomReady={() => handleDomReady(channel.name)}
+          onDidStartLoading={() => handleStartedLoading(channel.name)}
+          onDidFinishLoad={() => handleFinishedLoading(channel.name)}
+          onDidFailLoad={(event) => handleFailedLoading(
+            channel.name,
+            event,
+          )}
+          onRenderProcessGone={() => props.onCrashed?.(channel.name)}
+        />
+      )}
+    </For>
+  );
+}

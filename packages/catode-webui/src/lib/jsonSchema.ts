@@ -1,0 +1,68 @@
+export type JsonSchema = {
+  type?: string | string[];
+  title?: string;
+  description?: string;
+  default?: unknown;
+  enum?: unknown[];
+  properties?: Record<string, JsonSchema>;
+  required?: string[];
+  additionalProperties?: boolean | JsonSchema;
+  items?: JsonSchema;
+  anyOf?: JsonSchema[];
+  minimum?: number;
+  maximum?: number;
+  minLength?: number;
+  maxLength?: number;
+  pattern?: string;
+};
+
+export type FieldKind
+  = | 'boolean'
+    | 'integer'
+    | 'number'
+    | 'string'
+    | 'enum'
+    | 'object'
+    | 'freeform';
+
+export const asSchema = (value: unknown): JsonSchema => (typeof value === 'object' && value !== null ? value as JsonSchema : {});
+
+// Zod emits `.nullable()` as `anyOf: [{…}, { type: 'null' }]`; the form treats
+// null like unset, so the non-null branch is what gets rendered.
+export function unwrapNullable(schema: JsonSchema): JsonSchema {
+  const branches = schema.anyOf?.filter((branch) => branch.type !== 'null');
+  if (schema.anyOf !== undefined && branches?.length === 1) {
+    const {
+      anyOf: _anyOf,
+      ...rest
+    } = schema;
+    return {
+      ...rest,
+      ...branches[0],
+    };
+  }
+  return schema;
+}
+
+export function fieldKind(schema: JsonSchema): FieldKind {
+  if (schema.enum !== undefined) {
+    return 'enum';
+  }
+  const type = Array.isArray(schema.type) ? schema.type[0] : schema.type;
+  switch (type) {
+    case 'boolean':
+    case 'integer':
+    case 'number':
+    case 'string':
+      return type;
+    case 'object':
+      return schema.properties !== undefined ? 'object' : 'freeform';
+    default:
+      return 'freeform';
+  }
+}
+
+export const isRequired = (
+  schema: JsonSchema,
+  key: string,
+): boolean => schema.required?.includes(key) ?? false;

@@ -1,0 +1,195 @@
+import type { Plugin } from '@/core/plugin';
+import { createReducer } from '@/core/storage';
+import type { DeepReadonly } from '@/core/storage';
+import { z } from '@/core/zod';
+import { accessTool } from './accessTool';
+import { resolvePrincipal } from './authenticator';
+import { authConfigSchema } from './configSchema';
+import { registerAuthRestRoutes } from './restRoutes';
+import {
+  accessClientSchema,
+  approveSchema,
+  clientIdSchema,
+  accessRequestSchema,
+} from './schemas';
+import { buildTrustMatcher } from './trustedNetworks';
+import type {
+  AuthConfig,
+  AuthState,
+  AccessClient,
+} from './types';
+
+export const authPlugin: Plugin<AuthConfig> = {
+  name: 'auth',
+  configSchema: authConfigSchema,
+  tools: [accessTool],
+  httpRoutes: registerAuthRestRoutes,
+
+  onRegister(context) {
+    const slice = context.store.register<AuthState>({
+      name: 'access',
+      initialState: {},
+      persistent: true,
+      stateSchema: z.record(
+        z.string(),
+        accessClientSchema,
+      ),
+      reducer: createReducer<AuthState>({
+        'auth:requested': (
+          state,
+          client,
+        ) => {
+          state[client.id] = client;
+        },
+        'auth:approved': (
+          state,
+          {
+            id,
+            role,
+            approvedAt,
+          },
+        ) => {
+          const client = state[id];
+          if (client) {
+            client.status = 'approved';
+            client.role = role;
+            client.approvedAt = approvedAt;
+          }
+        },
+        'auth:rejected': (
+          state,
+          { id },
+        ) => {
+          delete state[id];
+        },
+        'auth:revoked': (
+          state,
+          { id },
+        ) => {
+          const client = state[id];
+          if (client) {
+            client.status = 'revoked';
+          }
+        },
+      }),
+    });
+
+    if (context.config.enabled) {
+      let matchTrustedRole;
+      try {
+        matchTrustedRole = buildTrustMatcher(context.config.trustedNetworks);
+      } catch (cause) {
+        throw context.createError({
+          name: 'AuthTrustedNetworksInvalidError',
+          message: `auth.trustedNetworks has an invalid CIDR: ${cause instanceof Error ? cause.message : String(cause)}`,
+          cause,
+        });
+      }
+      context.authn.register((request) =>
+        resolvePrincipal(
+          request,
+          {
+            matchTrustedRole,
+            store: context.store,
+          },
+        ));
+    }
+
+    context.authz.registerReadRole(
+      'access',
+      'admin',
+    );
+
+    // admin-only: the public request route mints the id server-side; this raw
+    // command accepts a caller-supplied id/tokenHash/role via POST /commands.
+    context.commands.register({
+      name: 'auth:request',
+      description: 'Register a client pairing request (lands pending until approved)',
+      requiredRole: 'admin',
+      schema: accessRequestSchema,
+      handler: (input) => {
+        if (slice.get()[input.id] !== undefined) {
+          throw context.createError({
+            name: 'AccessClientAlreadyExistsError',
+            message: `Access client '${input.id}' already exists`,
+            metadata: { id: input.id },
+          });
+        }
+        const client: AccessClient = {
+          id: input.id,
+          name: input.name,
+          tokenHash: input.tokenHash,
+          requestedRole: input.requestedRole,
+          status: 'pending',
+          metadata: input.metadata,
+          requestedAt: new Date().toISOString(),
+        };
+        context.bus.emit(
+          'auth:requested',
+          client,
+        );
+      },
+    });
+
+    context.commands.register({
+      name: 'auth:approve',
+      description: 'Approve a pending client, optionally overriding the requested role',
+      requiredRole: 'admin',
+      schema: approveSchema,
+      handler: ({
+        id,
+        role,
+      }) => {
+        const client = requireClient(id);
+        context.bus.emit(
+          'auth:approved',
+          {
+            id,
+            role: role ?? client.requestedRole,
+            approvedAt: new Date().toISOString(),
+          },
+        );
+      },
+    });
+
+    context.commands.register({
+      name: 'auth:reject',
+      description: 'Reject (delete) a pending client pairing request',
+      requiredRole: 'admin',
+      schema: z.object({ id: clientIdSchema }),
+      handler: ({ id }) => {
+        requireClient(id);
+        context.bus.emit(
+          'auth:rejected',
+          { id },
+        );
+      },
+    });
+
+    context.commands.register({
+      name: 'auth:revoke',
+      description: 'Revoke an approved client (its token stops authenticating)',
+      requiredRole: 'admin',
+      schema: z.object({ id: clientIdSchema }),
+      handler: ({ id }) => {
+        requireClient(id);
+        context.bus.emit(
+          'auth:revoked',
+          { id },
+        );
+      },
+    });
+
+    function requireClient(id: string): DeepReadonly<AccessClient> {
+      const client = slice.get()[id];
+      if (client === undefined) {
+        throw context.createError({
+          name: 'AccessClientNotFoundError',
+          message: `Access client '${id}' not found`,
+          metadata: { id },
+        });
+      }
+      return client;
+    }
+  },
+};

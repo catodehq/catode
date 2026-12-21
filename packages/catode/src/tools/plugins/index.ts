@@ -1,0 +1,1 @@
+export { pluginsTool } from './PluginsTool';

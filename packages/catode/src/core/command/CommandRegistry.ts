@@ -1,0 +1,140 @@
+import { hasRole } from '@/core/auth';
+import type { Role } from '@/core/auth';
+import {
+  describeValue,
+  isPlainObject,
+} from '@/core/utils';
+import { createError } from '@/lib/errors';
+import type { CommandMap } from '@catode/catode';
+import type {
+  Command,
+  CommandDefinition,
+  ExecuteOptions,
+} from './types';
+
+export function cmd<K extends keyof CommandMap>(
+  name: K,
+  args: CommandMap[K],
+): Record<K, CommandMap[K]>;
+export function cmd(name: string, args: Record<string, unknown>): Command;
+export function cmd(
+  name: string,
+  args: unknown,
+): Record<string, unknown> {
+  return { [name]: args };
+}
+
+export class CommandRegistry {
+  private readonly definitions = new Map<string, CommandDefinition>();
+
+  register<S extends CommandDefinition['schema']>(definition: CommandDefinition<S>): void {
+    if (this.definitions.has(definition.name)) {
+      throw createError({
+        name: 'CommandAlreadyRegisteredError',
+        component: 'command',
+        message: `Command '${definition.name}' already registered`,
+        metadata: { command: definition.name },
+      });
+    }
+    this.definitions.set(
+      definition.name,
+      definition as CommandDefinition,
+    );
+  }
+
+  async execute<K extends keyof CommandMap>(
+    command: Record<K, CommandMap[K]>,
+    options?: ExecuteOptions,
+  ): Promise<void>;
+  async execute(
+    command: Command,
+    options?: ExecuteOptions,
+  ): Promise<void>;
+  async execute(
+    command: Command,
+    options?: ExecuteOptions,
+  ): Promise<void> {
+    const {
+      name,
+      args,
+    } = parseCommand(command);
+    const definition = this.definitions.get(name);
+    if (!definition) {
+      throw createError({
+        name: 'UnknownCommandError',
+        component: 'command',
+        message: `Unknown command: '${name}'`,
+        metadata: { command: name },
+      });
+    }
+    if (
+      options?.maxRole !== undefined
+      && !hasRole(
+        options.maxRole,
+        this.getRequiredRole(name),
+      )
+    ) {
+      throw createError({
+        name: 'CommandRoleExceededError',
+        component: 'command',
+        message:
+          `Command '${name}' requires role '${this.getRequiredRole(name)}', above the '${options.maxRole}' `
+          + 'ceiling for indirect execution — admin-only commands cannot run from a script, cron, or webhook.',
+        metadata: {
+          command: name,
+          maxRole: options.maxRole,
+          requiredRole: this.getRequiredRole(name),
+        },
+      });
+    }
+    const result = definition.schema.safeParse(args);
+    if (!result.success) {
+      throw createError({
+        name: 'InvalidCommandArgsError',
+        component: 'command',
+        message: `Invalid args for command '${name}': ${result.error.message}`,
+        cause: result.error,
+        metadata: { command: name },
+      });
+    }
+    await definition.handler(result.data);
+  }
+
+  getDefinitions(): CommandDefinition[] {
+    return [...this.definitions.values()];
+  }
+
+  // Unknown command → operator default, not open: dispatch fails with UnknownCommandError, not an auth bypass.
+  getRequiredRole(name: string): Role {
+    return this.definitions.get(name)?.requiredRole ?? 'operator';
+  }
+}
+
+function parseCommand(command: Command): {
+  name: string;
+  args: Record<string, unknown>;
+} {
+  const keys = Object.keys(command);
+  if (keys.length !== 1) {
+    throw createError({
+      name: 'MalformedCommandError',
+      component: 'command',
+      message: `Command must have exactly one top-level key; got ${keys.length}`,
+      metadata: { keys },
+    });
+  }
+  const name = keys[0]!;
+  const value = command[name];
+  if (!isPlainObject(value)) {
+    throw createError({
+      name: 'MalformedCommandError',
+      component: 'command',
+      message: `Command '${name}' value must be a plain object; got ${describeValue(value)}`,
+      metadata: { command: name },
+    });
+  }
+  return {
+    name,
+    args: value,
+  };
+}

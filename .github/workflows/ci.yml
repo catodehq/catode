@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag the package versions must match
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - name: Versions are in step
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: node scripts/check-release.mjs "$RELEASE_TAG"
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm test
+      - name: Committed build output is current
+        run: git diff --exit-code
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Pack
+        run: npm pack --workspace=@catode/catode --workspace=@catode/catode-webui --pack-destination "$RUNNER_TEMP"
+      - name: Install from the tarballs
+        run: sh scripts/smoke-install.sh "$RUNNER_TEMP"/catode-catode-[0-9]*.tgz "$RUNNER_TEMP"/catode-catode-webui-[0-9]*.tgz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages
+          path: ${{ runner.temp }}/catode-catode-*.tgz
+          if-no-files-found: error
+          retention-days: 7

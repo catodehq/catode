@@ -1,0 +1,36 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  background: #000;
+  color: #fff;
+  font-family: system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+}
+
+webview {
+  /*
+   * `display: flex` (not `block`) is load-bearing here: the webview's
+   * shadow-root iframe is the actual guest container, and as a block child
+   * of an inline-block-ish webview it doesn't reliably fill — pages render
+   * shorter than the container. Making the webview a flex parent forces
+   * the iframe (its only child) to stretch to 100% × 100%.
+   */
+  display: flex;
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+
+.root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}

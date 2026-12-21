@@ -1,0 +1,29 @@
+import type { z } from '@/core/zod';
+import type {
+  cleanupSchema,
+  screenshotEntrySchema,
+} from './screenshotsPlugin';
+
+export type ScreenshotEntry = z.infer<typeof screenshotEntrySchema>;
+
+export type ScreenshotsState = Record<string, ScreenshotEntry[]>;
+
+declare module '@catode/catode' {
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
+  interface EventMap {
+    'screenshots:loaded': { byRenderer: ScreenshotsState };
+    'screenshots:saved': { entry: ScreenshotEntry };
+    'screenshots:pruned': {
+      renderer: string;
+      kept: ScreenshotEntry[];
+    };
+  }
+}
+
+declare module '@catode/catode' {
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
+  interface CommandMap {
+    'screenshots:capture': Record<string, never>;
+    'screenshots:cleanup': z.input<typeof cleanupSchema>;
+  }
+}
