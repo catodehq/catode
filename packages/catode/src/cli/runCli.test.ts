@@ -8,6 +8,7 @@ import {
 } from 'vitest';
 import type { Plugin } from '@/core/plugin';
 import { isAppError } from '@/lib/errors';
+import manifest from '../../package.json';
 import { BUILTIN_TOOL_NAMES } from './builtinToolNames';
 import {
   BUILTIN_TOOLS,
@@ -334,6 +335,37 @@ describe(
         });
 
         expect(captured.name).toBe('frobnitz');
+      },
+    );
+
+    it(
+      'prints the catode version for --version and runs no tool',
+      async () => {
+        const stdoutSpy = vi.spyOn(
+          console,
+          'log',
+        ).mockImplementation(() => undefined);
+        let ran = false;
+
+        await runCli({
+          argv: ['--version'],
+          plugins: [],
+          tools: [
+            {
+              name: 'probe',
+              description: 'must not run',
+              run() {
+                ran = true;
+                return Promise.resolve();
+              },
+            },
+          ],
+        });
+
+        expect(stdoutSpy.mock.calls).toEqual([[manifest.version]]);
+        expect(process.exitCode).toBeUndefined();
+        expect(ran).toBe(false);
+        stdoutSpy.mockRestore();
       },
     );
 

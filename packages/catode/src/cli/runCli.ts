@@ -11,6 +11,7 @@ import { gatewayTool } from '@/tools/gateway';
 import { pluginsTool } from '@/tools/plugins';
 import { replTool } from '@/tools/repl';
 import { updateTool } from '@/tools/update';
+import { version } from '../../package.json';
 import { addServiceCommands } from './serviceCommands';
 import type {
   RunCliOptions,
@@ -42,7 +43,7 @@ export async function runCli(options: RunCliOptions): Promise<void> {
       'Specify a tool to run. See --help for the list.',
     )
     .help()
-    .version(false)
+    .version(version)
     .exitProcess(false)
     .fail((
       msg,

@@ -15,6 +15,7 @@ export CATODE_HOME="$home/catode"
 CATODE_PACKAGE="$catode_package" sh "$repo/install.sh"
 catode="$CATODE_HOME/bin/catode"
 
+"$catode" --version
 "$catode" doctor
 "$catode" plugins install "$webui_package"
 "$catode" plugins list

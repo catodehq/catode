@@ -28,6 +28,7 @@ catode runs on Linux only: x64, arm64 and 32-bit ARM, with glibc.
 catode gateway      # run the service in the foreground
 catode doctor       # validate the config and list the plugins
 catode update       # move to the newest version
+catode --version    # which version is installed
 catode --help       # everything else
 ```
 
