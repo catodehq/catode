@@ -1,0 +1,55 @@
+{
+  "name": "@catode/plugin-renderer",
+  "version": "0.0.3",
+  "description": "Electron renderer for catode: paints the layouts a gateway tells it to on this machine's display",
+  "license": "MIT",
+  "homepage": "https://github.com/catodehq/catode#readme",
+  "bugs": {
+    "url": "https://github.com/catodehq/catode/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/catodehq/catode.git",
+    "directory": "packages/plugin-renderer"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "main": "./dist/plugin.js",
+  "exports": {
+    ".": "./dist/plugin.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "npm run clean && npm run build:node && npm run build:renderer",
+    "build:node": "tsup",
+    "build:renderer": "vite build",
+    "dev": "vite",
+    "start": "npm run build && electron dist/main.cjs",
+    "typecheck": "tsc && tsc -p tsconfig.plugin.json",
+    "clean": "rm -rf dist",
+    "postinstall": "node -e \"process.env.ELECTRON_SKIP_BINARY_DOWNLOAD||require('electron')\""
+  },
+  "dependencies": {
+    "electron": "42.11.18",
+    "ws": "^8.20.0"
+  },
+  "peerDependencies": {
+    "@catode/catode": "~0.0.1"
+  },
+  "devDependencies": {
+    "@catode/catode": "*",
+    "@types/node": "^22.7.0",
+    "@types/ws": "^8.5.12",
+    "chromium-net-errors": "^113.0.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-prettier": "^5.5.5",
+    "solid-js": "^1.9.0",
+    "solid-styled-components": "^0.28.5",
+    "vite": "^7.1.0",
+    "vite-plugin-solid": "^2.11.0"
+  }
+}

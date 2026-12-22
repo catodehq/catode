@@ -36,6 +36,8 @@ jobs:
             tarball: catode-catode
           - package: '@catode/plugin-webui'
             tarball: catode-plugin-webui
+          - package: '@catode/plugin-renderer'
+            tarball: catode-plugin-renderer
     steps:
       - uses: actions/setup-node@v7
         with:
@@ -59,7 +61,7 @@ jobs:
           fi
 
   # The GitHub release carries install.sh, which installs whatever npm serves as latest,
-  # so it is created only once both versions are approved and installable.
+  # so it is created only once every version is approved and installable.
   release:
     needs: stage
     runs-on: ubuntu-latest
@@ -70,17 +72,19 @@ jobs:
       - name: Wait for approval on npm
         run: |
           version="${GITHUB_REF_NAME#v}"
-          published() {
-            npm view "$1@$version" version --prefer-online >/dev/null 2>&1
+          all_published() {
+            for package in @catode/catode @catode/plugin-webui @catode/plugin-renderer; do
+              npm view "$package@$version" version --prefer-online >/dev/null 2>&1 || return 1
+            done
           }
-          echo "::notice::Approve @catode/catode@$version and @catode/plugin-webui@$version under Staged Packages on npmjs.com"
+          echo "::notice::Approve version $version of every @catode package under Staged Packages on npmjs.com"
           for attempt in $(seq 1 240); do
-            if published @catode/catode && published @catode/plugin-webui; then
+            if all_published; then
               exit 0
             fi
             sleep 30
           done
-          echo "::error::Not approved within 2 hours. Approve both versions on npmjs.com, then re-run this job."
+          echo "::error::Not approved within 2 hours. Approve every staged version on npmjs.com, then re-run this job."
           exit 1
       - name: Create the GitHub release
         env:

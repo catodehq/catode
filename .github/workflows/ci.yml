@@ -14,6 +14,10 @@ on:
 permissions:
   contents: read
 
+# Nothing here starts Electron, so its 100 MB binary is not fetched.
+env:
+  ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -54,14 +58,19 @@ jobs:
       - run: npm ci
       - run: npm run build
       - name: Pack
-        run: npm pack --workspace=@catode/catode --workspace=@catode/plugin-webui --pack-destination "$RUNNER_TEMP"
+        run: >
+          npm pack --workspace=@catode/catode --workspace=@catode/plugin-webui --workspace=@catode/plugin-renderer
+          --pack-destination "$RUNNER_TEMP"
       - name: Install from the tarballs
-        run: sh scripts/smoke-install.sh "$RUNNER_TEMP"/catode-catode-[0-9]*.tgz "$RUNNER_TEMP"/catode-plugin-webui-[0-9]*.tgz
+        run: >
+          sh scripts/smoke-install.sh "$RUNNER_TEMP"/catode-catode-[0-9]*.tgz
+          "$RUNNER_TEMP"/catode-plugin-webui-[0-9]*.tgz "$RUNNER_TEMP"/catode-plugin-renderer-[0-9]*.tgz
       - uses: actions/upload-artifact@v7
         with:
           name: packages
           path: |
             ${{ runner.temp }}/catode-catode-*.tgz
             ${{ runner.temp }}/catode-plugin-webui-*.tgz
+            ${{ runner.temp }}/catode-plugin-renderer-*.tgz
           if-no-files-found: error
           retention-days: 7

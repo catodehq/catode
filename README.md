@@ -65,12 +65,20 @@ catode webui install    # or as a service, like the gateway
 
 ## Renderer
 
-The Electron renderer that drives a display is not part of the installer yet.
-Run it from a checkout:
+The renderer paints a display. It is a plugin too, an Electron window that
+connects to a gateway and shows what it is told to:
 
 ```sh
-npm start --workspace=@catode/renderer -- --bridge-url ws://<gateway>:5100/
+catode plugins install @catode/plugin-renderer
+catode renderer            # fullscreen on this machine's display
+catode renderer install    # or as a service, like the gateway
 ```
+
+Installing it downloads Electron for this machine (about 100 MB, from GitHub). It
+needs a running desktop session, X11 or Wayland, and connects to the gateway on
+the same machine unless `renderer.bridge-url` in `~/.catode/config.json` says
+otherwise. A machine that only drives a display needs catode and this plugin,
+not a running gateway.
 
 ## Development
 
