@@ -5,6 +5,7 @@ export {
 } from './doctor';
 export type {
   DoctorCheck,
+  DoctorOptions,
   DoctorResult,
   DoctorStatus,
 } from './doctor';

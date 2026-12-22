@@ -100,6 +100,7 @@ export type {
   RunCliOptions,
   Tool,
   ToolContext,
+  ToolService,
 } from './cli';
 export {
   createApp,
@@ -121,9 +122,14 @@ export {
 } from './tools';
 export type {
   DoctorCheck,
+  DoctorOptions,
   DoctorResult,
   DoctorStatus,
 } from './tools';
+export type {
+  ServiceHost,
+  Systemd,
+} from './core/service';
 export { Config } from './core/config';
 export type { ConfigOptions } from './core/config';
 export { loadConfigRaw } from './core/config';

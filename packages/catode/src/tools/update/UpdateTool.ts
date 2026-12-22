@@ -1,8 +1,5 @@
 import { spawn } from 'node:child_process';
-import {
-  readFile,
-  realpath,
-} from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Tool } from '@/cli';
 import {
@@ -10,22 +7,21 @@ import {
   HOME_ENV,
 } from '@/core/config';
 import {
+  appPrefix,
+  installedAppRoot,
+  isInstallation,
+} from '@/core/installation';
+import {
   findHostRoot,
   HOST_PACKAGE,
   runNpmIn,
 } from '@/core/installedPlugins';
+import {
+  runningServices,
+  serviceHostFor,
+  unitName,
+} from '@/core/service';
 import { createError } from '@/lib/errors';
-
-const appPrefix = (home: string): string => join(
-  home,
-  'app',
-);
-
-const installedAppRoot = (home: string): string => join(
-  appPrefix(home),
-  'node_modules',
-  HOST_PACKAGE,
-);
 
 async function readVersion(packageRoot: string): Promise<string> {
   const manifest = JSON.parse(await readFile(
@@ -37,17 +33,6 @@ async function readVersion(packageRoot: string): Promise<string> {
   )) as { version: string };
   return manifest.version;
 }
-
-const samePath = async (
-  a: string,
-  b: string,
-): Promise<boolean> => {
-  try {
-    return await realpath(a) === await realpath(b);
-  } catch {
-    return false;
-  }
-};
 
 export type UpdateOptions = {
   /** `CATODE_HOME`, if set. */
@@ -72,8 +57,8 @@ export async function updateInstallation(options: UpdateOptions): Promise<{
     hostRoot,
     spec,
   } = options;
-  if (home === undefined || !await samePath(
-    installedAppRoot(home),
+  if (home === undefined || !await isInstallation(
+    home,
     hostRoot,
   )) {
     throw createError({
@@ -127,6 +112,17 @@ function listPluginsWithNewVersion(home: string): Promise<void> {
   });
 }
 
+async function restartNote(home: string): Promise<string> {
+  const running = await runningServices(serviceHostFor(home)).catch(() => []);
+  if (running.length === 0) {
+    return 'A gateway that is already running keeps the old version until it is restarted.';
+  }
+  return [
+    'Still running the old version:',
+    ...running.map((tool) => `  ${unitName(tool)}  restart with: catode ${tool} restart`),
+  ].join('\n');
+}
+
 export const updateTool: Tool = {
   name: 'update',
   description: 'Update an installer-made catode installation to the latest (or a given) version',
@@ -154,8 +150,9 @@ export const updateTool: Tool = {
         process.stdout.write(`catode ${to} is already installed.\n`);
         return 0;
       }
-      process.stdout.write(`catode ${from} -> ${to}. Restart the gateway to run the new version.\n`);
+      process.stdout.write(`catode ${from} -> ${to}.\n`);
       if (home !== undefined) {
+        process.stdout.write(`${await restartNote(home)}\n`);
         process.stdout.write('\nInstalled plugins under the new version:\n');
         await listPluginsWithNewVersion(home);
       }

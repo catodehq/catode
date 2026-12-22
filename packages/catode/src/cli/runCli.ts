@@ -11,6 +11,7 @@ import { gatewayTool } from '@/tools/gateway';
 import { pluginsTool } from '@/tools/plugins';
 import { replTool } from '@/tools/repl';
 import { updateTool } from '@/tools/update';
+import { addServiceCommands } from './serviceCommands';
 import type {
   RunCliOptions,
   Tool,
@@ -60,11 +61,16 @@ export async function runCli(options: RunCliOptions): Promise<void> {
       process.exitCode = 1;
     });
 
+  const ctx = buildToolContext(
+    options.plugins,
+    options.argv,
+    [...registry.values()],
+  );
   for (const tool of registry.values()) {
     parser = registerToolCommand(
       parser,
       tool,
-      options,
+      ctx,
       failureState,
     );
   }
@@ -75,22 +81,30 @@ export async function runCli(options: RunCliOptions): Promise<void> {
 function registerToolCommand(
   parser: ReturnType<typeof yargs>,
   tool: Tool,
-  options: RunCliOptions,
+  ctx: ToolContext,
   failureState: { failed: boolean },
 ): ReturnType<typeof yargs> {
-  const ctx = buildToolContext(
-    options.plugins,
-    options.argv,
-  );
+  const { service } = tool;
   return parser.command(
     tool.name,
     tool.description,
-    (sub) => (tool.builder
-      ? tool.builder(
-          sub,
-          ctx,
-        )
-      : sub),
+    (sub) => {
+      const built = tool.builder
+        ? tool.builder(
+            sub,
+            ctx,
+          )
+        : sub;
+      return service === undefined
+        ? built
+        : addServiceCommands(
+            built,
+            {
+              ...tool,
+              service,
+            },
+          );
+    },
     async (argv) => {
       if (failureState.failed) {
         return;
@@ -171,9 +185,11 @@ function collectTools(
 function buildToolContext(
   plugins: Plugin[],
   rawArgv: string[],
+  tools: readonly Tool[],
 ): ToolContext {
   return {
     plugins,
+    tools,
     argv: rawArgv,
     buildApp: (overrides?: Partial<CreateAppOptions>): Promise<App> => createApp({
       argv: rawArgv,

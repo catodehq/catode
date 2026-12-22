@@ -3,6 +3,7 @@ export type {
   RunCliOptions,
   Tool,
   ToolContext,
+  ToolService,
 } from './types';
 export type {
   Arguments,

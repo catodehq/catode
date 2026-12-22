@@ -9,11 +9,20 @@ import type {
   ToolContext,
 } from '@/cli';
 import { assertTrustProxyDisjoint } from '@/core/config';
+import { currentInstallation } from '@/core/installation';
 import {
   inspectInstalledPlugins,
   pluginsDirFor,
 } from '@/core/installedPlugins';
 import { createLogger } from '@/core/logger';
+import {
+  installedServices,
+  isLingering,
+  lingerCommand,
+  serviceHostFor,
+  unitName,
+} from '@/core/service';
+import type { ServiceHost } from '@/core/service';
 import type { App } from '@/createApp';
 import { isAppError } from '@/lib/errors';
 
@@ -33,7 +42,46 @@ export type DoctorResult = {
   exitCode: number;
 };
 
-export async function runDoctor(ctx: ToolContext): Promise<DoctorResult> {
+export type DoctorOptions = {
+  /** Where to look for installed services. Defaults to this installation; `null` skips the check. */
+  serviceHost?: ServiceHost | null;
+};
+
+async function installationServiceHost(): Promise<ServiceHost | null> {
+  const home = await currentInstallation();
+  return home === undefined ? null : serviceHostFor(home);
+}
+
+async function serviceChecks(
+  host: ServiceHost,
+  ctx: ToolContext,
+): Promise<DoctorCheck[]> {
+  const installed = await installedServices(host);
+  const serviceTools = new Set(ctx.tools.filter((tool) => tool.service !== undefined).map((tool) => tool.name));
+  const checks: DoctorCheck[] = installed
+    .filter((tool) => !serviceTools.has(tool))
+    .map((tool) => ({
+      name: `service:${tool}`,
+      status: 'warn',
+      message: `${unitName(tool)} is installed, but this catode has no '${tool}' tool to run `
+        + '(its plugin is missing or does not load). Reinstall the plugin, or remove the service: '
+        + `systemctl --user disable --now ${unitName(tool)}`,
+    }));
+  if (installed.length > 0 && !await isLingering(host)) {
+    checks.push({
+      name: 'service:lingering',
+      status: 'warn',
+      message: `Services are installed but lingering is off for ${host.user}: they only run while `
+        + `${host.user} is logged in. Turn it on with: ${lingerCommand(host)}`,
+    });
+  }
+  return checks;
+}
+
+export async function runDoctor(
+  ctx: ToolContext,
+  options: DoctorOptions = {},
+): Promise<DoctorResult> {
   const checks: DoctorCheck[] = [];
   let exitCode = 0;
 
@@ -160,6 +208,22 @@ export async function runDoctor(ctx: ToolContext): Promise<DoctorResult> {
       name: 'installed-plugins',
       status: 'warn',
       message: `Installed plugins could not be inspected: ${formatError(error)}`,
+    });
+  }
+
+  try {
+    const host = options.serviceHost === undefined ? await installationServiceHost() : options.serviceHost;
+    if (host !== null) {
+      checks.push(...await serviceChecks(
+        host,
+        ctx,
+      ));
+    }
+  } catch (error) {
+    checks.push({
+      name: 'services',
+      status: 'warn',
+      message: `Installed services could not be inspected: ${formatError(error)}`,
     });
   }
 

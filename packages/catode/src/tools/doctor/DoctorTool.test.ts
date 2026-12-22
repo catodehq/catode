@@ -1,7 +1,9 @@
 import {
   chmod,
+  mkdir,
   mkdtemp,
   rm,
+  writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,6 +22,14 @@ import type {
 import { writeRegistry } from '@/core/installedPlugins/registry';
 import { createLogger } from '@/core/logger';
 import type { Plugin } from '@/core/plugin';
+import {
+  renderUnit,
+  unitName,
+} from '@/core/service';
+import type {
+  CommandResult,
+  ServiceHost,
+} from '@/core/service';
 import { createApp } from '@/createApp';
 import {
   formatDoctor,
@@ -33,6 +43,7 @@ const buildCtx = (
   configRaw: Record<string, unknown>,
 ): ToolContext => ({
   plugins,
+  tools: plugins.flatMap((plugin) => plugin.tools ?? []),
   argv: [],
   buildApp: (overrides) => createApp({
     plugins,
@@ -295,6 +306,110 @@ describe(
         const fail = result.checks.find((c) => c.name === 'security:trust-proxy');
         expect(fail?.status).toBe('fail');
         expect(fail?.message).toContain('overlaps');
+      },
+    );
+
+    describe(
+      'installed services',
+      () => {
+        const serviceHost = async (lingering: boolean): Promise<ServiceHost> => {
+          const home = join(
+            dataDir,
+            'home',
+          );
+          const unitDir = join(
+            dataDir,
+            'units',
+          );
+          await mkdir(
+            unitDir,
+            { recursive: true },
+          );
+          for (const tool of [
+            'gateway',
+            'webui',
+          ]) {
+            await writeFile(
+              join(
+                unitDir,
+                unitName(tool),
+              ),
+              renderUnit({
+                home,
+                tool,
+                description: tool,
+              }),
+            );
+          }
+          const answer = (stdout: string): Promise<CommandResult> => Promise.resolve({
+            code: 0,
+            stdout,
+            stderr: '',
+          });
+          return {
+            home,
+            unitDir,
+            user: 'sign',
+            settleMs: 0,
+            systemd: {
+              systemctl: () => answer(''),
+              loginctl: () => answer(lingering ? 'yes\n' : 'no\n'),
+              journalctl: () => Promise.resolve(0),
+            },
+          };
+        };
+        const ctxWith = (tools: Tool[]): ToolContext => ({
+          ...buildCtx(
+            [],
+            { 'data-dir': dataDir },
+          ),
+          tools,
+        });
+        const gateway: Tool = {
+          name: 'gateway',
+          description: 'runs',
+          service: { description: 'gateway' },
+        };
+
+        it(
+          'warns about a service whose tool is gone and about lingering being off',
+          async () => {
+            const result = await runDoctor(
+              ctxWith([gateway]),
+              { serviceHost: await serviceHost(false) },
+            );
+
+            expect(result.exitCode).toBe(0);
+            expect(result.checks.find((c) => c.name === 'service:gateway')).toBeUndefined();
+            expect(result.checks.find((c) => c.name === 'service:webui')).toMatchObject({
+              status: 'warn',
+              message: expect.stringContaining('systemctl --user disable --now catode-webui.service') as string,
+            });
+            expect(result.checks.find((c) => c.name === 'service:lingering')).toMatchObject({
+              status: 'warn',
+              message: expect.stringContaining('sudo loginctl enable-linger sign') as string,
+            });
+          },
+        );
+
+        it(
+          'says nothing when every service has its tool and lingering is on',
+          async () => {
+            const result = await runDoctor(
+              ctxWith([
+                gateway,
+                {
+                  name: 'webui',
+                  description: 'serves',
+                  service: { description: 'web UI' },
+                },
+              ]),
+              { serviceHost: await serviceHost(true) },
+            );
+
+            expect(result.checks.filter((c) => c.name.startsWith('service'))).toEqual([]);
+          },
+        );
       },
     );
   },

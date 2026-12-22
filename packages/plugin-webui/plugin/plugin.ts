@@ -37,6 +37,7 @@ const isLoopback = (host: string): boolean => host === 'localhost' || host === '
 const webuiTool: Tool = {
   name: 'webui',
   description: 'Serve the web admin UI (a separate process; the UI talks to the gateway\'s REST API directly)',
+  service: { description: 'catode web UI' },
   async run(
     _argv,
     ctx,

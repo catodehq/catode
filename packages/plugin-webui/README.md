@@ -9,8 +9,12 @@ It is a catode plugin. On a machine with catode installed:
 
 ```sh
 catode plugins install @catode/plugin-webui
-catode webui        # http://127.0.0.1:5041
+catode webui            # http://127.0.0.1:5041, in the foreground
+catode webui install    # or as a systemd user service that starts at boot
 ```
+
+`catode webui status|logs|start|stop|restart|uninstall` manage that service.
+Disabling or removing the plugin removes it.
 
 `webui.host` / `webui.port` in the catode config (or `--webui.host` /
 `--webui.port`) change the bind address. The server only serves files: the

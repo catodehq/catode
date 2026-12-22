@@ -5,6 +5,7 @@ export {
 } from './DoctorTool';
 export type {
   DoctorCheck,
+  DoctorOptions,
   DoctorResult,
   DoctorStatus,
 } from './DoctorTool';

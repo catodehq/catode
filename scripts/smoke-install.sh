@@ -19,4 +19,6 @@ catode="$CATODE_HOME/bin/catode"
 "$catode" plugins install "$webui_package"
 "$catode" plugins list
 "$catode" webui --help >/dev/null
+"$catode" gateway status
+"$catode" webui status
 "$catode" doctor

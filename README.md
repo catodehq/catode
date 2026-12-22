@@ -32,8 +32,25 @@ catode --help       # everything else
 ```
 
 `~/.catode/config.json` is read automatically when it exists. State lives in
-`~/.catode/data`. To remove catode, delete `~/.catode` and the
-`~/.local/bin/catode` link.
+`~/.catode/data`. To remove catode, uninstall its services, then delete `~/.catode`
+and the `~/.local/bin/catode` link.
+
+## Run at boot
+
+```sh
+catode gateway install     # start at boot, restart on failure, start now
+catode gateway status
+catode gateway logs
+catode gateway restart     # also: start, stop, uninstall
+```
+
+`install` writes a systemd user unit, `~/.config/systemd/user/catode-gateway.service`,
+with the path of this installation in it. Run `install` again to rewrite it. The
+service takes its settings from `~/.catode/config.json`.
+
+A user service only runs without a login when lingering is on for the user. That
+is the administrator's setting, catode does not change it: `sudo loginctl
+enable-linger <user>`. `install` and `status` say whether it is on.
 
 ## Web UI
 
@@ -41,7 +58,8 @@ The admin interface is a plugin:
 
 ```sh
 catode plugins install @catode/plugin-webui
-catode webui        # http://127.0.0.1:5041
+catode webui            # http://127.0.0.1:5041, in the foreground
+catode webui install    # or as a service, like the gateway
 ```
 
 ## Renderer

@@ -24,6 +24,7 @@ export function exitAfter(
 export const gatewayTool: Tool = {
   name: 'gateway',
   description: 'Run the catode service (the long-running display gateway)',
+  service: { description: 'catode gateway' },
   builder: (yargs) => yargs
     .option(
       'config',

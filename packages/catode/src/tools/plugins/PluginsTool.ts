@@ -4,6 +4,7 @@ import type {
   Tool,
   ToolContext,
 } from '@/cli';
+import { currentInstallation } from '@/core/installation';
 import {
   inspectInstalledPlugins,
   installPlugin,
@@ -12,6 +13,11 @@ import {
   setPluginEnabled,
 } from '@/core/installedPlugins';
 import type { InstalledPlugin } from '@/core/installedPlugins';
+import {
+  serviceHostFor,
+  uninstallService,
+  unitName,
+} from '@/core/service';
 
 const RESTART_NOTE = 'Restart the gateway to apply.';
 
@@ -29,6 +35,42 @@ function status(entry: InstalledPlugin): string {
     return 'disabled';
   }
   return entry.error === undefined ? `enabled  plugin '${entry.plugin?.name ?? ''}'` : `FAILED  ${entry.error}`;
+}
+
+type ServiceCleanup = () => Promise<void>;
+
+/**
+ * Call before a plugin stops being loaded, run the result afterwards: it removes
+ * the services of that plugin's tools, which would otherwise restart forever
+ * with no `catode <tool> uninstall` left to remove them.
+ */
+async function servicesOf(
+  packageName: string,
+  pluginsDir: string,
+  ctx: ToolContext,
+): Promise<ServiceCleanup> {
+  const home = await currentInstallation();
+  if (home === undefined) {
+    return () => Promise.resolve();
+  }
+  const installed = await inspectInstalledPlugins(
+    pluginsDir,
+    ctx.plugins,
+  );
+  const tools = (installed.find((entry) => entry.packageName === packageName)?.plugin?.tools ?? [])
+    .filter((tool) => tool.service !== undefined)
+    .map((tool) => tool.name);
+  return async () => {
+    const host = serviceHostFor(home);
+    for (const tool of tools) {
+      if (await uninstallService(
+        host,
+        tool,
+      )) {
+        process.stdout.write(`removed ${unitName(tool)}: the plugin that provides '${tool}' is no longer loaded.\n`);
+      }
+    }
+  };
 }
 
 // A sub-command reports its own failure: the CLI spine only knows about top-level tools.
@@ -145,11 +187,17 @@ export const pluginsTool: Tool = {
           argv,
           pluginsDir,
         ) => {
+          const removeServices = await servicesOf(
+            String(argv['package']),
+            pluginsDir,
+            ctx,
+          );
           await setPluginEnabled(
             pluginsDir,
             String(argv['package']),
             false,
           );
+          await removeServices();
           process.stdout.write(`disabled ${String(argv['package'])}. ${RESTART_NOTE}\n`);
         },
         ctx,
@@ -164,10 +212,16 @@ export const pluginsTool: Tool = {
           argv,
           pluginsDir,
         ) => {
+          const removeServices = await servicesOf(
+            String(argv['package']),
+            pluginsDir,
+            ctx,
+          );
           await removePlugin(
             pluginsDir,
             String(argv['package']),
           );
+          await removeServices();
           process.stdout.write(`removed ${String(argv['package'])}. ${RESTART_NOTE}\n`);
         },
         ctx,

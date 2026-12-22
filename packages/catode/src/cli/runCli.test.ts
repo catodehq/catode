@@ -336,5 +336,156 @@ describe(
         expect(captured.name).toBe('frobnitz');
       },
     );
+
+    describe(
+      'a tool that declares a service',
+      () => {
+        let ran: string[];
+        let daemon: Tool;
+
+        beforeEach(() => {
+          ran = [];
+          daemon = {
+            name: 'daemon',
+            description: 'runs until stopped',
+            service: { description: 'catode daemon' },
+            builder: (y) => y.option(
+              'flag',
+              { type: 'string' },
+            ),
+            run() {
+              ran.push('foreground');
+              return Promise.resolve();
+            },
+          };
+        });
+
+        it(
+          'still runs in the foreground when called bare',
+          async () => {
+            await runCli({
+              argv: ['daemon'],
+              plugins: [],
+              tools: [daemon],
+            });
+
+            expect(ran).toEqual(['foreground']);
+            expect(process.exitCode).toBeUndefined();
+          },
+        );
+
+        it(
+          'gets service sub-commands that do not run the tool itself',
+          async () => {
+            for (const verb of [
+              'install',
+              'uninstall',
+              'start',
+              'stop',
+              'restart',
+              'status',
+              'logs',
+            ]) {
+              process.exitCode = undefined;
+              stderrSpy.mockClear();
+
+              await runCli({
+                argv: [
+                  'daemon',
+                  verb,
+                ],
+                plugins: [],
+                tools: [daemon],
+              });
+
+              // No CATODE_HOME under vitest: every verb gets as far as the installation check and stops there.
+              expect(process.exitCode).toBe(1);
+              expect(stderrSpy.mock.calls.flat().join('')).toContain('needs a catode installation made by the installer');
+            }
+            expect(ran).toEqual([]);
+          },
+        );
+
+        it(
+          'rejects an unknown sub-command instead of starting the tool',
+          async () => {
+            await runCli({
+              argv: [
+                'daemon',
+                'instal',
+              ],
+              plugins: [],
+              tools: [daemon],
+            });
+
+            expect(process.exitCode).toBe(1);
+            expect(ran).toEqual([]);
+          },
+        );
+
+        it(
+          'is what the built-in gateway declares, and tools without it get no sub-commands',
+          async () => {
+            expect(BUILTIN_TOOLS.filter((tool) => tool.service !== undefined).map((tool) => tool.name))
+              .toEqual(['gateway']);
+
+            const plain: Tool = {
+              name: 'plain',
+              description: 'no service',
+              run() {
+                ran.push('plain');
+                return Promise.resolve();
+              },
+            };
+            await runCli({
+              argv: [
+                'plain',
+                'install',
+              ],
+              plugins: [],
+              tools: [plain],
+            });
+
+            expect(process.exitCode).toBe(1);
+            expect(ran).toEqual([]);
+          },
+        );
+
+        it(
+          'lists every tool of the invocation in the context',
+          async () => {
+            let names: string[] = [];
+            const probe: Tool = {
+              name: 'probe',
+              description: 'reads the context',
+              run(
+                _argv,
+                ctx,
+              ) {
+                names = ctx.tools.map((tool) => tool.name);
+                return Promise.resolve();
+              },
+            };
+
+            await runCli({
+              argv: ['probe'],
+              plugins: [
+                {
+                  name: 'owner',
+                  tools: [daemon],
+                },
+              ],
+              tools: [probe],
+            });
+
+            expect(names).toEqual([
+              ...BUILTIN_TOOL_NAMES,
+              'daemon',
+              'probe',
+            ]);
+          },
+        );
+      },
+    );
   },
 );
