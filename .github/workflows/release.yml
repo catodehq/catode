@@ -55,7 +55,7 @@ jobs:
           if npm view "$PACKAGE@$version" version --prefer-online >/dev/null 2>&1; then
             echo "$PACKAGE@$version is already published"
           else
-            npm stage publish "artifacts/$TARBALL-$version.tgz"
+            npm stage publish "./artifacts/$TARBALL-$version.tgz"
           fi
 
   # The GitHub release carries install.sh, which installs whatever npm serves as latest,
