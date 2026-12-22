@@ -1,6 +1,8 @@
 import { useNavigate } from '@solidjs/router';
 import { createSignal } from 'solid-js';
 import type { JSX } from 'solid-js';
+import { servedGatewayUrl } from '@/api/runtimeConfig';
+import { GatewayNotice } from '@/components/GatewayNotice';
 import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
 import { Form } from '@/components/ui/flow';
@@ -57,6 +59,7 @@ export function Login(): JSX.Element {
             the box (loopback is trusted).
           </Muted>
         </div>
+        <GatewayNotice isBoxed />
         <Form onSubmit={submit}>
           <Field
             label="API token"
@@ -69,7 +72,7 @@ export function Login(): JSX.Element {
           <Field
             label="Gateway URL"
             type="url"
-            placeholder="http://127.0.0.1:5040"
+            placeholder={servedGatewayUrl() ?? 'http://127.0.0.1:5040'}
             value={urlInput()}
             onInput={(e) => setUrlInput(e.currentTarget.value)}
           />

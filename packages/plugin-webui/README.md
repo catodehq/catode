@@ -16,10 +16,22 @@ catode webui install    # or as a systemd user service that starts at boot
 `catode webui status|logs|start|stop|restart|uninstall` manage that service.
 Disabling or removing the plugin removes it.
 
-`webui.host` / `webui.port` in the catode config (or `--webui.host` /
-`--webui.port`) change the bind address. The server only serves files: the
-browser calls the gateway's REST API directly, on the hostname the UI was loaded
-from, so `rest-api.host` has to be reachable from the browser too.
+The server only serves files: the browser calls the gateway's REST API directly,
+on the hostname the UI was loaded from. The two therefore have to be reachable
+together, and `webui.host` follows `rest-api.host` unless you set it. To use the
+UI from another machine, expose the gateway and turn on auth:
+
+```json
+{
+  "rest-api": { "host": "0.0.0.0" },
+  "auth": { "enabled": true }
+}
+```
+
+Restart both (`catode gateway restart`, `catode webui restart`) and mint a token
+on the box (see [Auth](#auth)). `webui.port` (default 5041) changes the port. A
+UI loaded from another machine while the gateway listens on loopback only says
+so, with the setting to change.
 
 ## What it does
 
@@ -98,11 +110,8 @@ npm start --workspace=@catode/catode -- plugins install packages/plugin-webui --
 npm start --workspace=@catode/catode -- webui --data-dir ./data     # http://127.0.0.1:5041
 ```
 
-`--webui.host` / `--webui.port` change the bind address. The server only serves
-files; the browser calls the gateway's REST API directly, on the hostname the UI
-was loaded from. To use it from another machine, `rest-api.host` has to be
-reachable from there too. Rebuild, then run `plugins install` again to update
-the installed copy (or install with `--link` once).
+Rebuild, then run `plugins install` again to update the installed copy (or
+install with `--link` once).
 
 ## Auth
 

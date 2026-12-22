@@ -63,6 +63,20 @@ catode webui            # http://127.0.0.1:5041, in the foreground
 catode webui install    # or as a service, like the gateway
 ```
 
+The browser talks to the gateway directly, so the web UI listens wherever the
+gateway does. Both are local-only by default. To use the UI from another
+machine, put this in `~/.catode/config.json` and restart both services:
+
+```json
+{
+  "rest-api": { "host": "0.0.0.0" },
+  "auth": { "enabled": true }
+}
+```
+
+`catode access request --name laptop --role admin --approve`, run on the box,
+prints the token the login screen asks for.
+
 ## Renderer
 
 The renderer paints a display. It is a plugin too, an Electron window that

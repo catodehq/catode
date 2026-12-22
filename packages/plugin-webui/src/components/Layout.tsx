@@ -5,6 +5,7 @@ import {
 } from 'solid-js';
 import type { JSX } from 'solid-js';
 import { changeStreamLost } from '@/api/changeStream';
+import { GatewayNotice } from '@/components/GatewayNotice';
 import {
   AppShell,
   ContentHeader,
@@ -147,6 +148,7 @@ export function Layout(props: { children?: JSX.Element }): JSX.Element {
             </Show>
           </ContentHeaderActions>
         </ContentHeader>
+        <GatewayNotice />
         <MainArea>{props.children}</MainArea>
       </ContentRegion>
     </AppShell>

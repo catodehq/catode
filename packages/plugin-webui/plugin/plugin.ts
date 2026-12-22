@@ -9,12 +9,19 @@ import type {
   Plugin,
   Tool,
 } from '@catode/catode';
+import {
+  bindHost,
+  runtimeConfig,
+  unreachableApiWarning,
+  urlHost,
+} from './serve';
+import type { RestApiAddress } from './serve';
 
 const configSchema = z.object({
-  host: z.string().default('127.0.0.1').meta({
+  host: z.string().optional().meta({
     title: 'Bind host',
-    description: 'Interface the web UI server listens on. Set `0.0.0.0` to reach it from other machines; '
-      + 'the browser then calls the REST API on that same hostname, so `rest-api.host` must be reachable too.',
+    description: 'Interface the web UI server listens on. Unset, it follows `rest-api.host`: the browser calls '
+      + 'the REST API directly on the hostname it loaded the UI from, so the two have to be reachable together.',
   }),
   port: z.number().int().min(0).max(65_535).default(5041).meta({
     title: 'Port',
@@ -32,8 +39,6 @@ const APP_DIR = fileURLToPath(new URL(
 // What the browser needs to find the gateway: it combines this port with the hostname it loaded the UI from.
 const RUNTIME_CONFIG_PATH = '/config.json';
 
-const isLoopback = (host: string): boolean => host === 'localhost' || host === '::1' || host.startsWith('127.');
-
 const webuiTool: Tool = {
   name: 'webui',
   description: 'Serve the web admin UI (a separate process; the UI talks to the gateway\'s REST API directly)',
@@ -45,14 +50,19 @@ const webuiTool: Tool = {
     const app = await ctx.buildApp({ logger: createLogger({ level: 'silent' }) });
     app.config.finalize(app.logger);
     const config = app.config.getPluginValue('webui') as WebuiConfig;
-    const restApi = app.config.getPluginValue('rest-api') as {
-      host: string;
-      port: number;
-    };
-    if (!isLoopback(config.host) && isLoopback(restApi.host)) {
-      process.stderr.write(`warning: the web UI listens on ${config.host} but rest-api.host is ${restApi.host}; `
-        + 'browsers on other machines will load the UI and then fail to reach the API.\n');
+    const restApi = app.config.getPluginValue('rest-api') as RestApiAddress;
+    const host = bindHost(
+      config,
+      restApi,
+    );
+    const warning = unreachableApiWarning(
+      host,
+      restApi,
+    );
+    if (warning !== null) {
+      process.stderr.write(`${warning}\n`);
     }
+    const served = JSON.stringify(runtimeConfig(restApi));
 
     const serveApp = sirv(
       APP_DIR,
@@ -70,7 +80,7 @@ const webuiTool: Tool = {
             'cache-control': 'no-store',
           },
         );
-        response.end(JSON.stringify({ apiPort: restApi.port }));
+        response.end(served);
         return;
       }
       serveApp(
@@ -89,11 +99,11 @@ const webuiTool: Tool = {
       );
       server.listen(
         config.port,
-        config.host,
+        host,
         listening,
       );
     });
-    process.stdout.write(`catode web UI on http://${config.host}:${String(config.port)}/ (REST API on port ${String(restApi.port)})\n`);
+    process.stdout.write(`catode web UI on http://${urlHost(host)}:${String(config.port)}/ (REST API on port ${String(restApi.port)})\n`);
 
     await new Promise<void>((stopped) => {
       const stop = (): void => {
