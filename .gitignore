@@ -17,4 +17,4 @@ coverage/
 /.editorconfig
 /.nvmrc
 /scripts/layouts-demo.sh
-/packages/catode-webui/.env.example
+/packages/plugin-webui/.env.example

@@ -48,7 +48,7 @@ jobs:
             fi
           }
           publish @catode/catode "artifacts/catode-catode-$version.tgz"
-          publish @catode/catode-webui "artifacts/catode-catode-webui-$version.tgz"
+          publish @catode/plugin-webui "artifacts/catode-plugin-webui-$version.tgz"
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}

@@ -54,12 +54,14 @@ jobs:
       - run: npm ci
       - run: npm run build
       - name: Pack
-        run: npm pack --workspace=@catode/catode --workspace=@catode/catode-webui --pack-destination "$RUNNER_TEMP"
+        run: npm pack --workspace=@catode/catode --workspace=@catode/plugin-webui --pack-destination "$RUNNER_TEMP"
       - name: Install from the tarballs
-        run: sh scripts/smoke-install.sh "$RUNNER_TEMP"/catode-catode-[0-9]*.tgz "$RUNNER_TEMP"/catode-catode-webui-[0-9]*.tgz
+        run: sh scripts/smoke-install.sh "$RUNNER_TEMP"/catode-catode-[0-9]*.tgz "$RUNNER_TEMP"/catode-plugin-webui-[0-9]*.tgz
       - uses: actions/upload-artifact@v7
         with:
           name: packages
-          path: ${{ runner.temp }}/catode-catode-*.tgz
+          path: |
+            ${{ runner.temp }}/catode-catode-*.tgz
+            ${{ runner.temp }}/catode-plugin-webui-*.tgz
           if-no-files-found: error
           retention-days: 7

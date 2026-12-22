@@ -1,4 +1,4 @@
-# @catode/catode-webui
+# @catode/plugin-webui
 
 Web admin/operator interface for catode. A standalone Vite + SolidJS single-page
 app that drives the gateway entirely through its REST API (`/api/v1`).
@@ -8,7 +8,7 @@ app that drives the gateway entirely through its REST API (`/api/v1`).
 It is a catode plugin. On a machine with catode installed:
 
 ```sh
-catode plugins install @catode/catode-webui
+catode plugins install @catode/plugin-webui
 catode webui        # http://127.0.0.1:5041
 ```
 
@@ -71,7 +71,7 @@ gateway separately:
 npm start --workspace=@catode/catode -- gateway --logger.pretty --data-dir ./data
 
 # Terminal B — the UI dev server (http://localhost:5173)
-npm run dev --workspace=@catode/catode-webui
+npm run dev --workspace=@catode/plugin-webui
 ```
 
 Point the UI at a different gateway with `VITE_CATODE_API_URL` (for example
@@ -81,8 +81,8 @@ Point the UI at a different gateway with `VITE_CATODE_API_URL` (for example
 ## Build
 
 ```bash
-npm run build --workspace=@catode/catode-webui     # → dist/app (the UI) + dist/plugin.js (the catode plugin)
-npm run preview --workspace=@catode/catode-webui   # serve the built bundle
+npm run build --workspace=@catode/plugin-webui     # → dist/app (the UI) + dist/plugin.js (the catode plugin)
+npm run preview --workspace=@catode/plugin-webui   # serve the built bundle
 ```
 
 ## Serving it from the repo
@@ -90,7 +90,7 @@ npm run preview --workspace=@catode/catode-webui   # serve the built bundle
 Install the built package into a gateway's data dir:
 
 ```bash
-npm start --workspace=@catode/catode -- plugins install packages/catode-webui --data-dir ./data
+npm start --workspace=@catode/catode -- plugins install packages/plugin-webui --data-dir ./data
 npm start --workspace=@catode/catode -- webui --data-dir ./data     # http://127.0.0.1:5041
 ```
 

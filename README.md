@@ -37,7 +37,7 @@ catode --help       # everything else
 The admin interface is a plugin:
 
 ```sh
-catode plugins install @catode/catode-webui
+catode plugins install @catode/plugin-webui
 catode webui        # http://127.0.0.1:5041
 ```
 
@@ -47,7 +47,7 @@ The Electron renderer that drives a display is not part of the installer yet.
 Run it from a checkout:
 
 ```sh
-npm start --workspace=@catode/catode-renderer -- --bridge-url ws://<gateway>:5100/
+npm start --workspace=@catode/renderer -- --bridge-url ws://<gateway>:5100/
 ```
 
 ## Development

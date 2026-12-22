@@ -2,7 +2,7 @@
 # Installs the given package tarballs with install.sh into a throwaway home and checks the result runs.
 set -eu
 
-[ "$#" -eq 2 ] || { echo "usage: smoke-install.sh <catode.tgz> <catode-webui.tgz>" >&2; exit 2; }
+[ "$#" -eq 2 ] || { echo "usage: smoke-install.sh <catode.tgz> <plugin-webui.tgz>" >&2; exit 2; }
 catode_package="$1"
 webui_package="$2"
 repo="$(cd "$(dirname "$0")/.." && pwd)"

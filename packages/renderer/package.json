@@ -1,5 +1,5 @@
 {
-  "name": "@catode/catode-renderer",
+  "name": "@catode/renderer",
   "version": "0.0.1",
   "private": true,
   "description": "Electron renderer for catode",
@@ -11,7 +11,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/catodehq/catode.git",
-    "directory": "packages/catode-renderer"
+    "directory": "packages/renderer"
   },
   "type": "module",
   "main": "dist/main.cjs",
