@@ -429,6 +429,31 @@ describe(
         );
 
         it(
+          'a rejected lock leaves the pending auto-unlock in place',
+          async () => {
+            vi.useFakeTimers();
+            try {
+              const { harness } = await setup();
+              dataDir = harness.dataDir;
+
+              await harness.commands.execute({
+                lock: { duration: '1h' },
+              });
+
+              await expect(harness.commands.execute({
+                lock: { until: 'not a time' },
+              })).rejects.toThrow();
+
+              expect(harness.scheduler.has('lock:auto-unlock')).toBe(true);
+              await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+              expect(getLockState(harness).locked).toBe(false);
+            } finally {
+              vi.useRealTimers();
+            }
+          },
+        );
+
+        it(
           'a second lock without duration/until cancels the prior auto-unlock',
           async () => {
             vi.useFakeTimers();

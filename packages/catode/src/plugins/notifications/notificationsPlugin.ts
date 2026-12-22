@@ -89,14 +89,16 @@ export const notificationsPlugin: Plugin = {
         until,
       }) => {
         const resolvedId = id ?? randomUUID();
+        const delayMs = duration != null || until != null
+          ? resolveDelayMs({
+              duration,
+              until,
+            })
+          : undefined;
 
         context.scheduler.cancel(autoCancelTimerId(resolvedId));
 
-        if (duration != null || until != null) {
-          const delayMs = resolveDelayMs({
-            duration,
-            until,
-          });
+        if (delayMs !== undefined) {
           context.scheduler.scheduleOnce({
             id: autoCancelTimerId(resolvedId),
             delayMs,

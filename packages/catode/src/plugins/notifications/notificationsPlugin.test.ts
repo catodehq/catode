@@ -297,6 +297,33 @@ describe(
         );
 
         it(
+          'a rejected re-show leaves the prior timer in place',
+          async () => {
+            vi.useFakeTimers();
+            const { harness } = await setup();
+            dataDir = harness.dataDir;
+
+            await harness.commands.execute({
+              'notifications:show': {
+                id: 'job',
+                duration: '1h',
+              },
+            });
+
+            await expect(harness.commands.execute({
+              'notifications:show': {
+                id: 'job',
+                until: 'not a time',
+              },
+            })).rejects.toThrow();
+
+            expect(harness.scheduler.has(`${AUTO_CANCEL_PREFIX}job`)).toBe(true);
+            await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+            expect(getNotifications(harness).job).toBeUndefined();
+          },
+        );
+
+        it(
           'generates an internal id when none is provided and a delay is set',
           async () => {
             const { harness } = await setup();

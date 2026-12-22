@@ -94,13 +94,16 @@ export const lockPlugin: Plugin = {
         duration,
         until,
       }) => {
+        const delayMs = duration != null || until != null
+          ? resolveDelayMs({
+              duration,
+              until,
+            })
+          : undefined;
+
         context.scheduler.cancel(AUTO_UNLOCK_ID);
 
-        if (duration != null || until != null) {
-          const delayMs = resolveDelayMs({
-            duration,
-            until,
-          });
+        if (delayMs !== undefined) {
           context.scheduler.scheduleOnce({
             id: AUTO_UNLOCK_ID,
             delayMs,
