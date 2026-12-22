@@ -26,6 +26,9 @@ export const devHttpPlugin: Plugin<DevHttpConfig> = {
     }
 
     const app = buildServer(context);
+    context.onCleanup(async () => {
+      await app.close();
+    });
     await app.listen({
       host: config.host,
       port: config.port,
@@ -37,10 +40,6 @@ export const devHttpPlugin: Plugin<DevHttpConfig> = {
       },
       'dev-http listening',
     );
-
-    context.onCleanup(async () => {
-      await app.close();
-    });
   },
 };
 

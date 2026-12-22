@@ -132,6 +132,12 @@ export const rendererBridgePlugin: Plugin<RendererBridgeConfig> = {
       send,
     );
 
+    // LIFO order: app.close() runs first (kills sockets), then cleanupListeners.
+    context.onCleanup(cleanupListeners);
+    context.onCleanup(async () => {
+      await app.close();
+    });
+
     await app.listen({
       host,
       port,
@@ -143,12 +149,6 @@ export const rendererBridgePlugin: Plugin<RendererBridgeConfig> = {
       },
       'renderer-bridge listening',
     );
-
-    // LIFO order: app.close() runs first (kills sockets), then cleanupListeners.
-    context.onCleanup(cleanupListeners);
-    context.onCleanup(async () => {
-      await app.close();
-    });
   },
 };
 

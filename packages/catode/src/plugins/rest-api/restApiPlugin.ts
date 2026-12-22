@@ -50,6 +50,10 @@ export const restApiPlugin: Plugin<RestApiConfig> = {
       context,
       config,
     );
+    // Registered before listening: a failed listen must still close what buildServer started.
+    context.onCleanup(async () => {
+      await app.close();
+    });
     await app.listen({
       host: config.host,
       port: config.port,
@@ -68,10 +72,6 @@ export const restApiPlugin: Plugin<RestApiConfig> = {
         port: config.port,
       },
     );
-
-    context.onCleanup(async () => {
-      await app.close();
-    });
   },
 };
 

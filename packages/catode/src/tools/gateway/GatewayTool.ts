@@ -1,6 +1,26 @@
 import type { Tool } from '@/cli';
 import { ensureAppError } from '@/lib/errors';
 
+const EXIT_DEADLINE_MS = 5000;
+
+/**
+ * A stopped gateway must end its process: a handle some plugin left open would
+ * keep it alive, and a service manager would go on reporting it as running.
+ * The timer is unreferenced, so it only ever fires in that case.
+ */
+export function exitAfter(
+  deadlineMs: number,
+  onStuck: () => void,
+): void {
+  setTimeout(
+    () => {
+      onStuck();
+      process.exit();
+    },
+    deadlineMs,
+  ).unref();
+}
+
 export const gatewayTool: Tool = {
   name: 'gateway',
   description: 'Run the catode service (the long-running display gateway)',
@@ -57,10 +77,19 @@ export const gatewayTool: Tool = {
     ctx,
   ) {
     const app = await ctx.buildApp();
+    const exitIfStuck = (): void => {
+      exitAfter(
+        EXIT_DEADLINE_MS,
+        () => {
+          app.logger.error('gateway is stopped but something keeps the process alive; exiting');
+        },
+      );
+    };
 
     try {
       await app.start();
     } catch {
+      exitIfStuck();
       return 1;
     }
 
@@ -71,6 +100,7 @@ export const gatewayTool: Tool = {
       }
       shuttingDown = true;
       process.exitCode = await app.stop(signal);
+      exitIfStuck();
     };
 
     process.on(
