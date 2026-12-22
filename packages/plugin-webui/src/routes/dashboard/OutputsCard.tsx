@@ -3,10 +3,10 @@ import {
   Show,
 } from 'solid-js';
 import type { JSX } from 'solid-js';
-import { screens } from '@/api/resources';
+import { outputs } from '@/api/resources';
 import type {
   Channel,
-  ScreenEntry,
+  OutputEntry,
 } from '@/api/types';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -31,47 +31,47 @@ import {
 import {
   findFlash,
   isFlashEntry,
-} from '@/routes/screens/context';
+} from '@/routes/outputs/context';
 
 type Props = {
-  list: ScreenEntry[] | undefined;
+  list: OutputEntry[] | undefined;
   channels: Channel[] | undefined;
 };
 
-export function ScreensCard(props: Props): JSX.Element {
+export function OutputsCard(props: Props): JSX.Element {
   const actions = createActionRunner();
   const displaying = () => (props.list ?? []).filter((entry) => !isFlashEntry(entry));
   const options = () => (props.channels ?? []).map((channel) => ({ value: channel.name }));
 
   const switchChannel = (
-    screen: string,
+    output: string,
     channel: string,
   ) => actions.run(
-    `switch:${screen}`,
+    `switch:${output}`,
     async () => {
-      await screens.setChannel(
-        screen,
+      await outputs.setChannel(
+        output,
         { channel },
       );
     },
   );
-  const refresh = (screen: string) => actions.run(
-    `refresh:${screen}`,
-    () => screens.refresh(screen),
+  const refresh = (output: string) => actions.run(
+    `refresh:${output}`,
+    () => outputs.refresh(output),
   );
-  const clear = (screen: string) => actions.run(
-    `clear:${screen}`,
+  const clear = (output: string) => actions.run(
+    `clear:${output}`,
     async () => {
-      await screens.setChannel(
-        screen,
+      await outputs.setChannel(
+        output,
         { channel: null },
       );
     },
   );
-  const cancelFlash = (screen: string) => actions.run(
-    `cancel-flash:${screen}`,
+  const cancelFlash = (output: string) => actions.run(
+    `cancel-flash:${output}`,
     async () => {
-      await screens.cancelFlash(screen);
+      await outputs.cancelFlash(output);
     },
   );
 
@@ -83,16 +83,16 @@ export function ScreensCard(props: Props): JSX.Element {
             size={16}
             symbol="cast"
           />
-          Screens
+          Outputs
         </PanelTitle>
         <PanelActions>
           <Button
             renderAs="link"
             layout="ghost"
             size="md"
-            label="Display on a new screen"
+            label="Display on a new output"
             msIcon="add"
-            href="/screens/new"
+            href="/outputs/new"
           />
         </PanelActions>
       </PanelHeader>
@@ -102,21 +102,21 @@ export function ScreensCard(props: Props): JSX.Element {
         </Show>
         <Show
           when={displaying().length > 0}
-          fallback={<PanelEmpty>Nothing is displayed. Pick a channel for a screen to get started.</PanelEmpty>}
+          fallback={<PanelEmpty>Nothing is displayed. Pick a channel for an output to get started.</PanelEmpty>}
         >
           <RowList>
             <For each={displaying()}>
-              {(screen) => {
+              {(output) => {
                 const flash = () => findFlash(
                   props.list,
-                  screen.name,
+                  output.name,
                 );
                 return (
                   <RowItem>
                     <RowMain>
-                      <RowTitle href={`/screens/${encodeURIComponent(screen.name)}`}>{screen.name}</RowTitle>
+                      <RowTitle href={`/outputs/${encodeURIComponent(output.name)}`}>{output.name}</RowTitle>
                       <RowMeta>
-                        {`showing ${screen.channel}`}
+                        {`showing ${output.channel}`}
                         <Show when={flash()}>
                           {(active) => (
                             <>
@@ -129,10 +129,10 @@ export function ScreensCard(props: Props): JSX.Element {
                     </RowMain>
                     <RowControls>
                       <Select
-                        value={screen.channel}
+                        value={output.channel}
                         options={options()}
                         onChange={(channel) => void switchChannel(
-                          screen.name,
+                          output.name,
                           channel,
                         )()}
                       />
@@ -143,8 +143,8 @@ export function ScreensCard(props: Props): JSX.Element {
                           size="md"
                           msIcon="flash_off"
                           title="Cancel flash"
-                          status={actions.status(`cancel-flash:${screen.name}`)}
-                          onClick={() => void cancelFlash(screen.name)()}
+                          status={actions.status(`cancel-flash:${output.name}`)}
+                          onClick={() => void cancelFlash(output.name)()}
                         />
                       </Show>
                       <Button
@@ -152,18 +152,18 @@ export function ScreensCard(props: Props): JSX.Element {
                         layout="ghost"
                         size="md"
                         msIcon="refresh"
-                        title="Reload this screen"
-                        status={actions.status(`refresh:${screen.name}`)}
-                        onClick={() => void refresh(screen.name)()}
+                        title="Reload this output"
+                        status={actions.status(`refresh:${output.name}`)}
+                        onClick={() => void refresh(output.name)()}
                       />
                       <Button
                         renderAs="button"
                         layout="ghost"
                         size="md"
                         msIcon="cancel_presentation"
-                        title="Clear this screen"
-                        status={actions.status(`clear:${screen.name}`)}
-                        onClick={() => void clear(screen.name)()}
+                        title="Clear this output"
+                        status={actions.status(`clear:${output.name}`)}
+                        onClick={() => void clear(output.name)()}
                       />
                     </RowControls>
                   </RowItem>

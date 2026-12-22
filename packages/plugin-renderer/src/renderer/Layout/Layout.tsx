@@ -4,14 +4,14 @@ import {
 } from 'solid-js';
 import { styled } from 'solid-styled-components';
 import { state } from '@/renderer/store';
-import { zMainScreen } from '@/renderer/styles';
+import { zLayout } from '@/renderer/styles';
 import { Area } from './Area';
 
 const Container = styled.div<{ $rank: number }>`
   position: fixed;
   inset: 0;
   pointer-events: none;
-  ${({ $rank }) => zMainScreen($rank)}
+  ${({ $rank }) => zLayout($rank)}
 `;
 
 type Props = {

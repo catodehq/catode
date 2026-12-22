@@ -5,7 +5,7 @@ import { z } from '@/core/zod';
 import {
   areaNameSchema,
   layoutNameSchema,
-  screenNameSchema,
+  outputNameSchema,
 } from '@/schemas';
 import type {
   Area,
@@ -21,12 +21,12 @@ export const areaSchema = z.object({
   y: positionSchema,
   width: sizeSchema,
   height: sizeSchema,
-  screen: screenNameSchema,
+  output: outputNameSchema,
 });
 
-// `screen` defaults to the area key at the handler boundary (not as a Zod
+// `output` defaults to the area key at the handler boundary (not as a Zod
 // default — it depends on the key the area is stored under).
-const areaInputSchema = areaSchema.extend({ screen: screenNameSchema.optional() });
+const areaInputSchema = areaSchema.extend({ output: outputNameSchema.optional() });
 
 export const layoutSchema = z.object({
   name: layoutNameSchema,
@@ -66,7 +66,7 @@ export const DEFAULT_LAYOUTS: LayoutsState = {
         y: 0,
         width: 100,
         height: 100,
-        screen: 'main',
+        output: 'main',
       },
     },
   },
@@ -83,7 +83,7 @@ function resolveArea(
     y: input.y,
     width: input.width,
     height: input.height,
-    screen: input.screen ?? key,
+    output: input.output ?? key,
   };
 }
 
@@ -104,7 +104,7 @@ export const layoutsResource: ResourceDescriptor = {
   name: 'layouts',
   slice: 'layouts',
   key: 'name',
-  description: 'Stackable full-viewport layouts of positioned areas, each showing a screen',
+  description: 'Stackable full-viewport layouts of positioned areas, each showing an output',
   keySchema: layoutNameSchema,
   commands: {
     create: 'layouts:create',

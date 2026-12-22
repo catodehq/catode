@@ -6,7 +6,7 @@ import {
   cron,
   layouts,
   lock,
-  screens,
+  outputs,
   screenshots,
   system,
   webhooks,
@@ -21,6 +21,7 @@ import { DeviceCard } from '@/routes/dashboard/DeviceCard';
 import { LayoutsCard } from '@/routes/dashboard/LayoutsCard';
 import { LockCard } from '@/routes/dashboard/LockCard';
 import { NotifyCard } from '@/routes/dashboard/NotifyCard';
+import { OutputsCard } from '@/routes/dashboard/OutputsCard';
 import {
   Dot,
   Grid,
@@ -31,9 +32,8 @@ import {
   Pill,
   Pills,
 } from '@/routes/dashboard/parts';
-import { ScreensCard } from '@/routes/dashboard/ScreensCard';
 import { ScreenshotCard } from '@/routes/dashboard/ScreenshotCard';
-import { isFlashEntry } from '@/routes/screens/context';
+import { isFlashEntry } from '@/routes/outputs/context';
 
 const UPTIME_MS = 5_000;
 
@@ -42,9 +42,9 @@ export function Dashboard(): JSX.Element {
     system.info,
     UPTIME_MS,
   );
-  const screenList = createLiveResource(
-    screens.list,
-    ['screens'],
+  const outputList = createLiveResource(
+    outputs.list,
+    ['outputs'],
   );
   const layoutList = createLiveResource(
     layouts.list,
@@ -72,8 +72,8 @@ export function Dashboard(): JSX.Element {
   );
 
   const visibleLayouts = () => (layoutList() ?? []).filter((layout) => layout.visible).length;
-  const displayingCount = () => (screenList() ?? []).filter((entry) => !isFlashEntry(entry)).length;
-  const flashingCount = () => (screenList() ?? []).filter(isFlashEntry).length;
+  const displayingCount = () => (outputList() ?? []).filter((entry) => !isFlashEntry(entry)).length;
+  const flashingCount = () => (outputList() ?? []).filter(isFlashEntry).length;
 
   return (
     <ContentColumn>
@@ -110,7 +110,7 @@ export function Dashboard(): JSX.Element {
             >
               <Pill tone="warn">Locked</Pill>
             </Show>
-            <Pill>{`${displayingCount().toString()} screen(s) live`}</Pill>
+            <Pill>{`${displayingCount().toString()} output(s) live`}</Pill>
             <Show when={flashingCount() > 0}>
               <Pill tone="warn">{`${flashingCount().toString()} flashing`}</Pill>
             </Show>
@@ -121,8 +121,8 @@ export function Dashboard(): JSX.Element {
         <Grid>
           <ScreenshotCard list={shotList()} />
           <DeviceCard info={info()} />
-          <ScreensCard
-            list={screenList()}
+          <OutputsCard
+            list={outputList()}
             channels={channelList()}
           />
           <LayoutsCard list={layoutList()} />

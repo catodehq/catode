@@ -86,7 +86,7 @@ export function LayoutsCard(props: Props): JSX.Element {
                   <RowMain>
                     <RowTitle href={`/layouts/${encodeURIComponent(layout.name)}`}>{layout.name}</RowTitle>
                     <RowMeta>
-                      {`${Object.keys(layout.areas).length.toString()} area(s) · order ${layout.order.toString()} · ${Object.values(layout.areas).map((area) => area.screen).join(', ')}`}
+                      {`${Object.keys(layout.areas).length.toString()} area(s) · order ${layout.order.toString()} · ${Object.values(layout.areas).map((area) => area.output).join(', ')}`}
                     </RowMeta>
                   </RowMain>
                   <RowControls>

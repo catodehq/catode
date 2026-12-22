@@ -19,10 +19,10 @@ import { LayoutDetail } from '@/routes/layouts/LayoutDetail';
 import { LayoutsIndex } from '@/routes/layouts/LayoutsIndex';
 import { LayoutsLayout } from '@/routes/layouts/LayoutsLayout';
 import { Login } from '@/routes/Login';
-import { ScreenCreate } from '@/routes/screens/ScreenCreate';
-import { ScreenDetail } from '@/routes/screens/ScreenDetail';
-import { ScreensIndex } from '@/routes/screens/ScreensIndex';
-import { ScreensLayout } from '@/routes/screens/ScreensLayout';
+import { OutputCreate } from '@/routes/outputs/OutputCreate';
+import { OutputDetail } from '@/routes/outputs/OutputDetail';
+import { OutputsIndex } from '@/routes/outputs/OutputsIndex';
+import { OutputsLayout } from '@/routes/outputs/OutputsLayout';
 import { PluginSettingsDetail } from '@/routes/settings/PluginSettingsDetail';
 import { SettingsIndex } from '@/routes/settings/SettingsIndex';
 import { SettingsLayout } from '@/routes/settings/SettingsLayout';
@@ -68,20 +68,20 @@ export function App(): JSX.Element {
           />
         </Route>
         <Route
-          path="/screens"
-          component={ScreensLayout}
+          path="/outputs"
+          component={OutputsLayout}
         >
           <Route
             path="/"
-            component={ScreensIndex}
+            component={OutputsIndex}
           />
           <Route
             path="/new"
-            component={ScreenCreate}
+            component={OutputCreate}
           />
           <Route
             path="/:name"
-            component={ScreenDetail}
+            component={OutputDetail}
           />
         </Route>
         <Route

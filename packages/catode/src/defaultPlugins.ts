@@ -11,16 +11,16 @@ import { plugin as lockPlugin } from '@/plugins/lock';
 import { plugin as mockRendererPlugin } from '@/plugins/mock-renderer';
 import { plugin as mqttPlugin } from '@/plugins/mqtt';
 import { plugin as notificationsPlugin } from '@/plugins/notifications';
+import { plugin as outputsPlugin } from '@/plugins/outputs';
 import { plugin as rendererBridgePlugin } from '@/plugins/renderer-bridge';
 import { plugin as restApiPlugin } from '@/plugins/rest-api';
-import { plugin as screensPlugin } from '@/plugins/screens';
 import { plugin as screenshotsPlugin } from '@/plugins/screenshots';
 import { plugin as scriptsPlugin } from '@/plugins/scripts';
 import { plugin as webhooksPlugin } from '@/plugins/webhooks';
 
 export const defaultPlugins: readonly Plugin[] = [
   channelsPlugin,
-  screensPlugin,
+  outputsPlugin,
   layoutsPlugin,
   lockPlugin,
   notificationsPlugin,

@@ -15,8 +15,8 @@ import { plugin as cronPlugin } from '@/plugins/cron';
 import { plugin as layoutsPlugin } from '@/plugins/layouts';
 import { plugin as lockPlugin } from '@/plugins/lock';
 import { plugin as notificationsPlugin } from '@/plugins/notifications';
+import { plugin as outputsPlugin } from '@/plugins/outputs';
 import { plugin as rendererBridgePlugin } from '@/plugins/renderer-bridge';
-import { plugin as screensPlugin } from '@/plugins/screens';
 import { mockRendererPlugin } from './mockRendererPlugin';
 import { handleMessage } from './runtime';
 import type { MockRendererState } from './types';
@@ -90,7 +90,7 @@ describe(
                   type: 'state_sync',
                   payload: {
                     channels: {},
-                    screens: {},
+                    outputs: {},
                     layouts: {},
                   },
                 }),
@@ -102,7 +102,7 @@ describe(
                   name: 'mock-renderer:state-synced',
                   payload: {
                     channels: {},
-                    screens: {},
+                    outputs: {},
                     layouts: {},
                   },
                 },
@@ -128,7 +128,7 @@ describe(
                 harness.bus,
                 JSON.stringify({
                   type: 'refresh',
-                  payload: { screen: 'main' },
+                  payload: { output: 'main' },
                 }),
                 harness.logger,
               );
@@ -136,7 +136,7 @@ describe(
               expect(events).toEqual([
                 {
                   name: 'mock-renderer:refresh-received',
-                  payload: { screen: 'main' },
+                  payload: { output: 'main' },
                 },
               ]);
               stop();
@@ -263,7 +263,7 @@ describe(
               'mock-renderer:state-synced',
               {
                 channels: {},
-                screens: {},
+                outputs: {},
                 layouts: {},
               },
             );
@@ -276,7 +276,7 @@ describe(
                     url: 'https://example.com',
                   },
                 },
-                screens: {},
+                outputs: {},
                 layouts: {},
               },
             );
@@ -288,22 +288,22 @@ describe(
         );
 
         it(
-          'counts refresh signals and stores the latest screen',
+          'counts refresh signals and stores the latest output',
           () => {
             const slice = harness.store.slice<MockRendererState>('mock-renderer');
 
             harness.bus.emit(
               'mock-renderer:refresh-received',
-              { screen: 'main' },
+              { output: 'main' },
             );
             harness.bus.emit(
               'mock-renderer:refresh-received',
-              { screen: 'kitchen' },
+              { output: 'kitchen' },
             );
 
             const state = slice.get();
             expect(state.refreshCount).toBe(2);
-            expect(state.lastRefreshScreen).toBe('kitchen');
+            expect(state.lastRefreshOutput).toBe('kitchen');
           },
         );
       },
@@ -331,7 +331,7 @@ describe(
           });
           manager = new PluginManager(harness.managerContext);
           manager.register(channelsPlugin);
-          manager.register(screensPlugin);
+          manager.register(outputsPlugin);
           manager.register(layoutsPlugin);
           manager.register(lockPlugin);
           manager.register(notificationsPlugin);
@@ -382,7 +382,7 @@ describe(
         );
 
         it(
-          'receives a refresh signal when screens:refresh fires',
+          'receives a refresh signal when outputs:refresh fires',
           async () => {
             const slice = harness.store.slice<MockRendererState>('mock-renderer');
 
@@ -393,19 +393,19 @@ describe(
               },
             });
             await harness.commands.execute({
-              'screens:display': {
-                screen: 'main',
+              'outputs:display': {
+                output: 'main',
                 channel: 'news',
               },
             });
             const before = slice.get().refreshCount;
 
             await harness.commands.execute({
-              'screens:refresh': { screen: 'main' },
+              'outputs:refresh': { output: 'main' },
             });
 
             await waitFor(() => (slice.get().refreshCount > before ? true : undefined));
-            expect(slice.get().lastRefreshScreen).toBe('main');
+            expect(slice.get().lastRefreshOutput).toBe('main');
           },
         );
       },

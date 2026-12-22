@@ -14,14 +14,14 @@ export const channelNameSchema = z
     'channel name must be alphanumeric, optionally with `-` or `_` in the middle',
   );
 
-/** Allows `:` in addition to channel-name chars — flash screens use `flash:<base>`. */
-export const screenNameSchema = z
+/** Allows `:` in addition to channel-name chars — flash outputs use `flash:<base>`. */
+export const outputNameSchema = z
   .string()
   .min(1)
   .max(NAME_MAX_LENGTH)
   .regex(
     /^[a-zA-Z0-9](?:[a-zA-Z0-9_:-]*[a-zA-Z0-9])?$/,
-    'screen name must be alphanumeric, with `-`, `_`, or `:` allowed in the middle',
+    'output name must be alphanumeric, with `-`, `_`, or `:` allowed in the middle',
   );
 
 export const layoutNameSchema = z
@@ -42,7 +42,7 @@ export const areaNameSchema = z
     'area name must be alphanumeric, with `-` or `_` allowed in the middle',
   );
 
-/** Identifies a renderer process instance, not a screen slot. */
+/** Identifies a renderer process instance, not an output. */
 export const rendererNameSchema = z
   .string()
   .min(1)

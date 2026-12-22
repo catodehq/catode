@@ -6,7 +6,7 @@ import type { JSX } from 'solid-js';
 import { describeError } from '@/api/client';
 import type {
   Channel,
-  ScreenChannelBody,
+  OutputChannelBody,
 } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -24,15 +24,15 @@ import {
 } from '@/lib/yaml';
 
 export type DisplayFormValues = {
-  screen: string;
-  body: ScreenChannelBody;
+  output: string;
+  body: OutputChannelBody;
 };
 
 type Props = {
   mode: 'display' | 'flash';
   channels: Channel[];
-  initialScreen?: string;
-  screenDisabled?: boolean;
+  initialOutput?: string;
+  outputDisabled?: boolean;
   initialChannel?: string | undefined;
   initialEnv?: Record<string, unknown> | undefined;
   onSubmit: (values: DisplayFormValues) => Promise<void>;
@@ -40,9 +40,9 @@ type Props = {
 
 export function DisplayForm(props: Props): JSX.Element {
   const [
-    screen,
-    setScreen,
-  ] = createSignal(props.initialScreen ?? '');
+    output,
+    setOutput,
+  ] = createSignal(props.initialOutput ?? '');
   const [
     channel,
     setChannel,
@@ -87,7 +87,7 @@ export function DisplayForm(props: Props): JSX.Element {
       channel: channel(),
       ...(env.value !== undefined ? { env: env.value } : {}),
     };
-    let body: ScreenChannelBody = base;
+    let body: OutputChannelBody = base;
     if (props.mode === 'flash') {
       const value = delay().trim();
       if (value === '') {
@@ -107,7 +107,7 @@ export function DisplayForm(props: Props): JSX.Element {
     setBusy(true);
     try {
       await props.onSubmit({
-        screen: screen().trim(),
+        output: output().trim(),
         body,
       });
     } catch (err) {
@@ -120,11 +120,11 @@ export function DisplayForm(props: Props): JSX.Element {
   return (
     <Form onSubmit={submit}>
       <Field
-        label="Screen"
+        label="Output"
         placeholder="main"
-        value={screen()}
-        disabled={props.screenDisabled ?? false}
-        onInput={(e) => setScreen(e.currentTarget.value)}
+        value={output()}
+        disabled={props.outputDisabled ?? false}
+        onInput={(e) => setOutput(e.currentTarget.value)}
       />
       <Select
         label="Channel"

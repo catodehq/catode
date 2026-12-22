@@ -10,24 +10,24 @@ import {
   channelNameSchema,
   envSchema,
   resolveDelayMs,
-  screenNameSchema,
+  outputNameSchema,
   withDelay,
 } from '@/schemas';
-import { registerScreensRestRoutes } from './restRoutes';
-import type { ScreensState } from './types';
+import { registerOutputsRestRoutes } from './restRoutes';
+import type { OutputsState } from './types';
 
 const FLASH_PREFIX = 'flash:';
 
-export const screenStateSchema = z.object({
+export const outputStateSchema = z.object({
   channel: channelNameSchema,
   env: envSchema.optional(),
 });
 
-export const screensPlugin: Plugin = {
-  name: 'screens',
+export const outputsPlugin: Plugin = {
+  name: 'outputs',
   dependencies: ['channels'],
-  httpRoutes: registerScreensRestRoutes,
-  rendererSlices: ['screens'],
+  httpRoutes: registerOutputsRestRoutes,
+  rendererSlices: ['outputs'],
 
   onRegister(context) {
     const requireChannel = (name: string) => {
@@ -45,58 +45,58 @@ export const screensPlugin: Plugin = {
       return channel;
     };
 
-    const slice = context.store.register<ScreensState>({
-      name: 'screens',
+    const slice = context.store.register<OutputsState>({
+      name: 'outputs',
       initialState: {},
       persistent: true,
       stateSchema: z.record(
         z.string(),
-        screenStateSchema,
+        outputStateSchema,
       ),
-      reducer: createReducer<ScreensState>({
-        'screens:displayed': (
+      reducer: createReducer<OutputsState>({
+        'outputs:displayed': (
           state,
           {
-            screen,
+            output,
             channel,
             env,
           },
         ) => {
           if (channel === null) {
-            delete state[screen];
+            delete state[output];
             return;
           }
-          state[screen] = { channel };
+          state[output] = { channel };
           if (env !== undefined) {
-            state[screen].env = env;
+            state[output].env = env;
           }
         },
       }),
     });
 
-    const flashTimerId = (flashScreen: string): string => `screens:flash:${flashScreen}`;
+    const flashTimerId = (flashOutput: string): string => `outputs:flash:${flashOutput}`;
 
     context.commands.register({
-      name: 'screens:display',
-      description: 'Assign a channel to a screen, or clear it (channel=null)',
+      name: 'outputs:display',
+      description: 'Assign a channel to an output, or clear it (channel=null)',
       schema: z.object({
-        screen: screenNameSchema,
+        output: outputNameSchema,
         channel: channelNameSchema.nullable(),
         env: envSchema.optional(),
       }),
       handler: ({
-        screen,
+        output,
         channel,
         env,
       }) => {
-        if (screen.startsWith(FLASH_PREFIX)) {
-          context.scheduler.cancel(flashTimerId(screen));
+        if (output.startsWith(FLASH_PREFIX)) {
+          context.scheduler.cancel(flashTimerId(output));
         }
         if (channel === null) {
           context.bus.emit(
-            'screens:displayed',
+            'outputs:displayed',
             {
-              screen,
+              output,
               channel: null,
             },
           );
@@ -108,9 +108,9 @@ export const screensPlugin: Plugin = {
           env,
         );
         context.bus.emit(
-          'screens:displayed',
+          'outputs:displayed',
           {
-            screen,
+            output,
             channel,
             env: mergedEnv,
           },
@@ -119,15 +119,15 @@ export const screensPlugin: Plugin = {
     });
 
     context.commands.register({
-      name: 'screens:flash',
-      description: 'Display a channel on the flash:<screen> sibling until a `duration` (e.g. "1h", "90s") elapses or `until` (e.g. "16:00", "midnight") is reached',
+      name: 'outputs:flash',
+      description: 'Display a channel on the flash:<output> sibling until a `duration` (e.g. "1h", "90s") elapses or `until` (e.g. "16:00", "midnight") is reached',
       schema: withDelay({
-        screen: screenNameSchema,
+        output: outputNameSchema,
         channel: channelNameSchema,
         env: envSchema.optional(),
       }),
       handler: ({
-        screen,
+        output,
         channel,
         env,
         duration,
@@ -138,13 +138,13 @@ export const screensPlugin: Plugin = {
           until,
         });
         const channelDefinition = requireChannel(channel);
-        const flashScreen = `${FLASH_PREFIX}${screen}`;
-        context.scheduler.cancel(flashTimerId(flashScreen));
+        const flashOutput = `${FLASH_PREFIX}${output}`;
+        context.scheduler.cancel(flashTimerId(flashOutput));
 
         context.bus.emit(
-          'screens:displayed',
+          'outputs:displayed',
           {
-            screen: flashScreen,
+            output: flashOutput,
             channel,
             env: mergeEnv(
               channelDefinition.env,
@@ -154,11 +154,11 @@ export const screensPlugin: Plugin = {
         );
 
         context.scheduler.scheduleOnce({
-          id: flashTimerId(flashScreen),
+          id: flashTimerId(flashOutput),
           delayMs,
           command: cmd(
-            'screens:cancel-flash',
-            { screen },
+            'outputs:cancel-flash',
+            { output },
           ),
           persistence: 'memory',
         });
@@ -166,17 +166,17 @@ export const screensPlugin: Plugin = {
     });
 
     context.commands.register({
-      name: 'screens:cancel-flash',
-      description: 'Cancel an active flash on a screen',
-      schema: z.object({ screen: screenNameSchema }),
-      handler: ({ screen }) => {
-        const flashScreen = `${FLASH_PREFIX}${screen}`;
-        context.scheduler.cancel(flashTimerId(flashScreen));
-        if (slice.get()[flashScreen] !== undefined) {
+      name: 'outputs:cancel-flash',
+      description: 'Cancel an active flash on an output',
+      schema: z.object({ output: outputNameSchema }),
+      handler: ({ output }) => {
+        const flashOutput = `${FLASH_PREFIX}${output}`;
+        context.scheduler.cancel(flashTimerId(flashOutput));
+        if (slice.get()[flashOutput] !== undefined) {
           context.bus.emit(
-            'screens:displayed',
+            'outputs:displayed',
             {
-              screen: flashScreen,
+              output: flashOutput,
               channel: null,
             },
           );
@@ -185,20 +185,20 @@ export const screensPlugin: Plugin = {
     });
 
     context.commands.register({
-      name: 'screens:refresh',
-      description: 'Reload the renderer\'s webview for a screen (same channel and env)',
-      schema: z.object({ screen: screenNameSchema }),
-      handler: ({ screen }) => {
-        if (slice.get()[screen] === undefined) {
+      name: 'outputs:refresh',
+      description: 'Reload the renderer\'s webview for an output (same channel and env)',
+      schema: z.object({ output: outputNameSchema }),
+      handler: ({ output }) => {
+        if (slice.get()[output] === undefined) {
           throw context.createError({
-            name: 'ScreenNotDisplayingError',
-            message: `No channel displayed on '${screen}' to refresh`,
-            metadata: { screen },
+            name: 'OutputNotDisplayingError',
+            message: `No channel displayed on '${output}' to refresh`,
+            metadata: { output },
           });
         }
         context.bus.emit(
-          'screens:refreshed',
-          { screen },
+          'outputs:refreshed',
+          { output },
         );
       },
     });
@@ -206,13 +206,13 @@ export const screensPlugin: Plugin = {
 
   // Clear persisted flash entries: the scheduler timer that would have cleared them is gone after restart.
   onStart(context) {
-    const state = context.store.slice<ScreensState>('screens').get();
-    for (const screen of Object.keys(state)) {
-      if (screen.startsWith(FLASH_PREFIX)) {
+    const state = context.store.slice<OutputsState>('outputs').get();
+    for (const output of Object.keys(state)) {
+      if (output.startsWith(FLASH_PREFIX)) {
         context.bus.emit(
-          'screens:displayed',
+          'outputs:displayed',
           {
-            screen,
+            output,
             channel: null,
           },
         );

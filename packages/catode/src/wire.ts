@@ -36,9 +36,9 @@ export type {
 export type { WSClientMessage } from '@/plugins/renderer-bridge';
 export type { ScreenshotEntry } from '@/plugins/screenshots';
 export type {
-  ScreenState,
-  ScreensState,
-} from '@/plugins/screens';
+  OutputState,
+  OutputsState,
+} from '@/plugins/outputs';
 export type {
   Webhook,
   WebhookInput,

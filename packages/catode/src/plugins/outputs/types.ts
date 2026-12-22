@@ -1,45 +1,45 @@
 import type { z } from '@/core/zod';
-import type { screenStateSchema } from './screensPlugin';
+import type { outputStateSchema } from './outputsPlugin';
 
-export type ScreenState = z.infer<typeof screenStateSchema>;
+export type OutputState = z.infer<typeof outputStateSchema>;
 
-export type ScreensState = Record<string, ScreenState>;
+export type OutputsState = Record<string, OutputState>;
 
 declare module '@catode/catode' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface EventMap {
-    'screens:displayed': {
-      screen: string;
+    'outputs:displayed': {
+      output: string;
       channel: string | null;
       env?: Record<string, unknown>;
     };
-    'screens:refreshed': { screen: string };
+    'outputs:refreshed': { output: string };
   }
 }
 
 declare module '@catode/catode' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface CommandMap {
-    'screens:display': {
-      screen: string;
+    'outputs:display': {
+      output: string;
       channel: string | null;
       env?: Record<string, unknown>;
     };
-    'screens:flash': {
-      screen: string;
+    'outputs:flash': {
+      output: string;
       channel: string;
       env?: Record<string, unknown>;
       duration?: string;
       until?: string;
     };
-    'screens:cancel-flash': { screen: string };
-    'screens:refresh': { screen: string };
+    'outputs:cancel-flash': { output: string };
+    'outputs:refresh': { output: string };
   }
 }
 
 declare module '@catode/catode/wire' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface RendererStateMap {
-    screens: ScreensState;
+    outputs: OutputsState;
   }
 }

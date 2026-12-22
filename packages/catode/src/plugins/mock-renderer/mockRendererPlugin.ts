@@ -21,7 +21,7 @@ export const mockRendererPlugin: Plugin<MockRendererConfig> = {
         stateSyncCount: 0,
         refreshCount: 0,
         lastStateSync: null,
-        lastRefreshScreen: null,
+        lastRefreshOutput: null,
       },
       persistent: false,
       reducer: createReducer<MockRendererState>({
@@ -40,10 +40,10 @@ export const mockRendererPlugin: Plugin<MockRendererConfig> = {
         },
         'mock-renderer:refresh-received': (
           state,
-          { screen },
+          { output },
         ) => {
           state.refreshCount += 1;
-          state.lastRefreshScreen = screen;
+          state.lastRefreshOutput = output;
         },
       }),
     });

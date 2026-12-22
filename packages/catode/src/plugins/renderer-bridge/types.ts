@@ -10,7 +10,7 @@ export type WSMessage<P = StateSyncPayload>
   = | { type: 'state_sync';
     payload: P; }
     | { type: 'refresh';
-      payload: { screen: string }; }
+      payload: { output: string }; }
       | { type: 'screenshot:capture' };
 
 export type WSClientMessage = {

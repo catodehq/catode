@@ -162,7 +162,7 @@ export {
   layoutNameSchema,
   rendererNameSchema,
   resolveDelayMs,
-  screenNameSchema,
+  outputNameSchema,
   withDelay,
   withOptionalDelay,
 } from './schemas';

@@ -217,14 +217,14 @@ export function setupBridgeListeners(
       onAnyChange,
     ));
 
-  const refreshHandler = (payload: { screen: string }): void => {
+  const refreshHandler = (payload: { output: string }): void => {
     send({
       type: 'refresh',
       payload,
     });
   };
   context.bus.on(
-    'screens:refreshed',
+    'outputs:refreshed',
     refreshHandler,
   );
 
@@ -241,7 +241,7 @@ export function setupBridgeListeners(
       unsubscribe();
     }
     context.bus.off(
-      'screens:refreshed',
+      'outputs:refreshed',
       refreshHandler,
     );
     context.bus.off(

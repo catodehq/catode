@@ -13,8 +13,8 @@ import {
 } from '@/core/testing';
 import { plugin as channelsPlugin } from '@/plugins/channels';
 import type { Channel } from '@/plugins/channels';
-import { screensPlugin } from './screensPlugin';
-import type { ScreensState } from './types';
+import { outputsPlugin } from './outputsPlugin';
+import type { OutputsState } from './types';
 
 const newsChannel: Channel = {
   name: 'news',
@@ -33,10 +33,10 @@ const setupHarness = async (): Promise<{
   harness: Awaited<ReturnType<typeof createTestHarness>>;
   manager: PluginManager;
 }> => {
-  const harness = await createTestHarness({ prefix: 'catode-screens-' });
+  const harness = await createTestHarness({ prefix: 'catode-outputs-' });
   const manager = new PluginManager(harness.managerContext);
   manager.register(channelsPlugin);
-  manager.register(screensPlugin);
+  manager.register(outputsPlugin);
   await manager.startAll();
   await harness.commands.execute({ 'channels:create': newsChannel });
   await harness.commands.execute({ 'channels:create': cookingChannel });
@@ -47,7 +47,7 @@ const setupHarness = async (): Promise<{
 };
 
 describe(
-  'ScreensPlugin',
+  'OutputsPlugin',
   () => {
     let dataDir: string;
 
@@ -64,43 +64,43 @@ describe(
     });
 
     it(
-      'display puts a channel on a screen',
+      'display puts a channel on an output',
       async () => {
         const { harness } = await setupHarness();
         dataDir = harness.dataDir;
 
         await harness.commands.execute({
-          'screens:display': {
-            screen: 'main',
+          'outputs:display': {
+            output: 'main',
             channel: 'news',
           },
         });
 
-        const state = harness.store.slice<ScreensState>('screens').get();
+        const state = harness.store.slice<OutputsState>('outputs').get();
         expect(state.main).toEqual({ channel: 'news' });
       },
     );
 
     it(
-      'display with channel=null clears the screen',
+      'display with channel=null clears the output',
       async () => {
         const { harness } = await setupHarness();
         dataDir = harness.dataDir;
 
         await harness.commands.execute({
-          'screens:display': {
-            screen: 'main',
+          'outputs:display': {
+            output: 'main',
             channel: 'news',
           },
         });
         await harness.commands.execute({
-          'screens:display': {
-            screen: 'main',
+          'outputs:display': {
+            output: 'main',
             channel: null,
           },
         });
 
-        const state = harness.store.slice<ScreensState>('screens').get();
+        const state = harness.store.slice<OutputsState>('outputs').get();
         expect(state.main).toBeUndefined();
       },
     );
@@ -112,8 +112,8 @@ describe(
         dataDir = harness.dataDir;
 
         await expect(harness.commands.execute({
-          'screens:display': {
-            screen: 'main',
+          'outputs:display': {
+            output: 'main',
             channel: 'ghost',
           },
         })).rejects.toThrow(/Channel 'ghost' not found/);
@@ -121,14 +121,14 @@ describe(
     );
 
     it(
-      'display passes env through to the screen entry',
+      'display passes env through to the output entry',
       async () => {
         const { harness } = await setupHarness();
         dataDir = harness.dataDir;
 
         await harness.commands.execute({
-          'screens:display': {
-            screen: 'main',
+          'outputs:display': {
+            output: 'main',
             channel: 'news',
             env: {
               resumesAt: '2026-05-10T15:00:00Z',
@@ -137,7 +137,7 @@ describe(
           },
         });
 
-        const state = harness.store.slice<ScreensState>('screens').get();
+        const state = harness.store.slice<OutputsState>('outputs').get();
         expect(state.main).toEqual({
           channel: 'news',
           env: {
@@ -155,40 +155,40 @@ describe(
         dataDir = harness.dataDir;
 
         await harness.commands.execute({
-          'screens:display': {
-            screen: 'main',
+          'outputs:display': {
+            output: 'main',
             channel: 'news',
             env: { foo: 'bar' },
           },
         });
         await harness.commands.execute({
-          'screens:display': {
-            screen: 'main',
+          'outputs:display': {
+            output: 'main',
             channel: 'cooking',
           },
         });
 
-        const state = harness.store.slice<ScreensState>('screens').get();
+        const state = harness.store.slice<OutputsState>('outputs').get();
         expect(state.main).toEqual({ channel: 'cooking' });
       },
     );
 
     it(
-      'flash carries env through to the flash:<screen> entry',
+      'flash carries env through to the flash:<output> entry',
       async () => {
         const { harness } = await setupHarness();
         dataDir = harness.dataDir;
 
         await harness.commands.execute({
-          'screens:flash': {
-            screen: 'main',
+          'outputs:flash': {
+            output: 'main',
             channel: 'news',
             duration: '1m',
             env: { headline: 'Breaking' },
           },
         });
 
-        const state = harness.store.slice<ScreensState>('screens').get();
+        const state = harness.store.slice<OutputsState>('outputs').get();
         expect(state['flash:main']).toEqual({
           channel: 'news',
           env: { headline: 'Breaking' },
@@ -199,11 +199,11 @@ describe(
     it(
       'display merges channel.env (defaults) with the per-display env (overrides)',
       async () => {
-        const harness = await createTestHarness({ prefix: 'catode-screens-' });
+        const harness = await createTestHarness({ prefix: 'catode-outputs-' });
         dataDir = harness.dataDir;
         const manager = new PluginManager(harness.managerContext);
         manager.register(channelsPlugin);
-        manager.register(screensPlugin);
+        manager.register(outputsPlugin);
         await manager.startAll();
         await harness.commands.execute({
           'channels:create': {
@@ -217,19 +217,19 @@ describe(
         });
 
         await harness.commands.execute({
-          'screens:display': {
-            screen: 'main',
+          'outputs:display': {
+            output: 'main',
             channel: 'countdown',
           },
         });
-        expect(harness.store.slice<ScreensState>('screens').get().main?.env).toEqual({
+        expect(harness.store.slice<OutputsState>('outputs').get().main?.env).toEqual({
           theme: 'dark',
           durationSeconds: 60,
         });
 
         await harness.commands.execute({
-          'screens:display': {
-            screen: 'main',
+          'outputs:display': {
+            output: 'main',
             channel: 'countdown',
             env: {
               durationSeconds: 300,
@@ -237,7 +237,7 @@ describe(
             },
           },
         });
-        expect(harness.store.slice<ScreensState>('screens').get().main?.env).toEqual({
+        expect(harness.store.slice<OutputsState>('outputs').get().main?.env).toEqual({
           theme: 'dark',
           durationSeconds: 300,
           resumesAt: '2026-05-10T15:00:00Z',
@@ -248,11 +248,11 @@ describe(
     it(
       'flash also merges channel.env with the per-flash env',
       async () => {
-        const harness = await createTestHarness({ prefix: 'catode-screens-' });
+        const harness = await createTestHarness({ prefix: 'catode-outputs-' });
         dataDir = harness.dataDir;
         const manager = new PluginManager(harness.managerContext);
         manager.register(channelsPlugin);
-        manager.register(screensPlugin);
+        manager.register(outputsPlugin);
         await manager.startAll();
         await harness.commands.execute({
           'channels:create': {
@@ -263,15 +263,15 @@ describe(
         });
 
         await harness.commands.execute({
-          'screens:flash': {
-            screen: 'main',
+          'outputs:flash': {
+            output: 'main',
             channel: 'breaking',
             duration: '1m',
             env: { headline: 'Earthquake' },
           },
         });
 
-        expect(harness.store.slice<ScreensState>('screens').get()['flash:main']?.env).toEqual({
+        expect(harness.store.slice<OutputsState>('outputs').get()['flash:main']?.env).toEqual({
           color: 'red',
           headline: 'Earthquake',
         });
@@ -285,82 +285,82 @@ describe(
         dataDir = harness.dataDir;
 
         await harness.commands.execute({
-          'screens:display': {
-            screen: 'main',
+          'outputs:display': {
+            output: 'main',
             channel: 'news',
           },
         });
 
-        expect(harness.store.slice<ScreensState>('screens').get().main).toEqual({
+        expect(harness.store.slice<OutputsState>('outputs').get().main).toEqual({
           channel: 'news',
         });
       },
     );
 
     it(
-      'refresh emits screens:refreshed without changing state',
+      'refresh emits outputs:refreshed without changing state',
       async () => {
         const { harness } = await setupHarness();
         dataDir = harness.dataDir;
 
         await harness.commands.execute({
-          'screens:display': {
-            screen: 'main',
+          'outputs:display': {
+            output: 'main',
             channel: 'news',
           },
         });
-        const before = harness.store.slice<ScreensState>('screens').get().main;
+        const before = harness.store.slice<OutputsState>('outputs').get().main;
 
-        const refreshes: Array<{ screen: string }> = [];
+        const refreshes: Array<{ output: string }> = [];
         harness.bus.on(
-          'screens:refreshed',
+          'outputs:refreshed',
           (payload) => {
             refreshes.push(payload);
           },
         );
 
         await harness.commands.execute({
-          'screens:refresh': { screen: 'main' },
+          'outputs:refresh': { output: 'main' },
         });
 
-        expect(refreshes).toEqual([{ screen: 'main' }]);
-        expect(harness.store.slice<ScreensState>('screens').get().main).toBe(before);
+        expect(refreshes).toEqual([{ output: 'main' }]);
+        expect(harness.store.slice<OutputsState>('outputs').get().main).toBe(before);
       },
     );
 
     it(
-      'refresh on a screen with no channel throws',
+      'refresh on an output with no channel throws',
       async () => {
         const { harness } = await setupHarness();
         dataDir = harness.dataDir;
 
         await expect(harness.commands.execute({
-          'screens:refresh': { screen: 'main' },
+          'outputs:refresh': { output: 'main' },
         })).rejects.toThrow(/No channel displayed on 'main' to refresh/);
       },
     );
 
     it(
-      'flash displays on flash:<screen> without touching the base screen',
+      'flash displays on flash:<output> without touching the base output',
       async () => {
         const { harness } = await setupHarness();
         dataDir = harness.dataDir;
 
         await harness.commands.execute({
-          'screens:display': {
-            screen: 'main',
+          'outputs:display': {
+            output: 'main',
             channel: 'cooking',
           },
         });
         await harness.commands.execute({
-          'screens:flash': {
-            screen: 'main',
+          'outputs:flash': {
+            output: 'main',
             channel: 'news',
             duration: '1m',
           },
         });
 
-        const state = harness.store.slice<ScreensState>('screens').get();
+        const state = harness.store.slice<OutputsState>('outputs').get();
         expect(state.main?.channel).toBe('cooking');
         expect(state['flash:main']?.channel).toBe('news');
       },
@@ -374,16 +374,16 @@ describe(
         dataDir = harness.dataDir;
 
         await harness.commands.execute({
-          'screens:flash': {
-            screen: 'main',
+          'outputs:flash': {
+            output: 'main',
             channel: 'news',
             duration: '5s',
           },
         });
-        expect(harness.store.slice<ScreensState>('screens').get()['flash:main']).toBeDefined();
+        expect(harness.store.slice<OutputsState>('outputs').get()['flash:main']).toBeDefined();
 
         await vi.advanceTimersByTimeAsync(5000);
-        expect(harness.store.slice<ScreensState>('screens').get()['flash:main']).toBeUndefined();
+        expect(harness.store.slice<OutputsState>('outputs').get()['flash:main']).toBeUndefined();
       },
     );
 
@@ -404,49 +404,49 @@ describe(
         dataDir = harness.dataDir;
 
         await harness.commands.execute({
-          'screens:flash': {
-            screen: 'main',
+          'outputs:flash': {
+            output: 'main',
             channel: 'news',
             until: '16:00',
           },
         });
-        expect(harness.store.slice<ScreensState>('screens').get()['flash:main']).toBeDefined();
+        expect(harness.store.slice<OutputsState>('outputs').get()['flash:main']).toBeDefined();
 
         await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000);
-        expect(harness.store.slice<ScreensState>('screens').get()['flash:main']).toBeUndefined();
+        expect(harness.store.slice<OutputsState>('outputs').get()['flash:main']).toBeUndefined();
       },
     );
 
     it(
-      'a second flash on the same screen replaces the first and resets the timer',
+      'a second flash on the same output replaces the first and resets the timer',
       async () => {
         vi.useFakeTimers();
         const { harness } = await setupHarness();
         dataDir = harness.dataDir;
 
         await harness.commands.execute({
-          'screens:flash': {
-            screen: 'main',
+          'outputs:flash': {
+            output: 'main',
             channel: 'news',
             duration: '5s',
           },
         });
         await vi.advanceTimersByTimeAsync(2000);
         await harness.commands.execute({
-          'screens:flash': {
-            screen: 'main',
+          'outputs:flash': {
+            output: 'main',
             channel: 'cooking',
             duration: '5s',
           },
         });
 
-        expect(harness.store.slice<ScreensState>('screens').get()['flash:main']?.channel).toBe('cooking');
+        expect(harness.store.slice<OutputsState>('outputs').get()['flash:main']?.channel).toBe('cooking');
 
         await vi.advanceTimersByTimeAsync(3000);
-        expect(harness.store.slice<ScreensState>('screens').get()['flash:main']?.channel).toBe('cooking');
+        expect(harness.store.slice<OutputsState>('outputs').get()['flash:main']?.channel).toBe('cooking');
 
         await vi.advanceTimersByTimeAsync(3000);
-        expect(harness.store.slice<ScreensState>('screens').get()['flash:main']).toBeUndefined();
+        expect(harness.store.slice<OutputsState>('outputs').get()['flash:main']).toBeUndefined();
       },
     );
 
@@ -458,17 +458,17 @@ describe(
         dataDir = harness.dataDir;
 
         await harness.commands.execute({
-          'screens:flash': {
-            screen: 'main',
+          'outputs:flash': {
+            output: 'main',
             channel: 'news',
             duration: '1m',
           },
         });
         await harness.commands.execute({
-          'screens:cancel-flash': { screen: 'main' },
+          'outputs:cancel-flash': { output: 'main' },
         });
 
-        expect(harness.store.slice<ScreensState>('screens').get()['flash:main']).toBeUndefined();
+        expect(harness.store.slice<OutputsState>('outputs').get()['flash:main']).toBeUndefined();
 
         const observed = vi.fn();
         harness.bus.observe(observed);
@@ -478,7 +478,7 @@ describe(
     );
 
     it(
-      'cancel-flash on a screen with no flash is a no-op',
+      'cancel-flash on an output with no flash is a no-op',
       async () => {
         const { harness } = await setupHarness();
         dataDir = harness.dataDir;
@@ -486,29 +486,29 @@ describe(
         const observed = vi.fn();
         harness.bus.observe(observed);
         await harness.commands.execute({
-          'screens:cancel-flash': { screen: 'main' },
+          'outputs:cancel-flash': { output: 'main' },
         });
         expect(observed).not.toHaveBeenCalled();
       },
     );
 
     it(
-      'directly displaying null on flash:<screen> also cancels the timer',
+      'directly displaying null on flash:<output> also cancels the timer',
       async () => {
         vi.useFakeTimers();
         const { harness } = await setupHarness();
         dataDir = harness.dataDir;
 
         await harness.commands.execute({
-          'screens:flash': {
-            screen: 'main',
+          'outputs:flash': {
+            output: 'main',
             channel: 'news',
             duration: '1m',
           },
         });
         await harness.commands.execute({
-          'screens:display': {
-            screen: 'flash:main',
+          'outputs:display': {
+            output: 'flash:main',
             channel: null,
           },
         });
@@ -527,8 +527,8 @@ describe(
         dataDir = harness.dataDir;
 
         await expect(harness.commands.execute({
-          'screens:flash': {
-            screen: 'main',
+          'outputs:flash': {
+            output: 'main',
             channel: 'ghost',
             duration: '1s',
           },
@@ -543,8 +543,8 @@ describe(
         dataDir = harness.dataDir;
 
         await expect(harness.commands.execute({
-          'screens:flash': {
-            screen: 'main',
+          'outputs:flash': {
+            output: 'main',
             channel: 'news',
             duration: '1s',
             until: '5pm',
@@ -560,8 +560,8 @@ describe(
         dataDir = harness.dataDir;
 
         await expect(harness.commands.execute({
-          'screens:flash': {
-            screen: 'main',
+          'outputs:flash': {
+            output: 'main',
             channel: 'news',
           },
         })).rejects.toThrow(/Invalid args/);
@@ -575,8 +575,8 @@ describe(
         dataDir = harness.dataDir;
 
         await expect(harness.commands.execute({
-          'screens:flash': {
-            screen: 'main',
+          'outputs:flash': {
+            output: 'main',
             channel: 'news',
             duration: 'whenever',
           },
@@ -585,31 +585,31 @@ describe(
     );
 
     it(
-      'persists screen assignments across restart',
+      'persists output assignments across restart',
       async () => {
         const { harness } = await setupHarness();
         dataDir = harness.dataDir;
 
         await harness.commands.execute({
-          'screens:display': {
-            screen: 'main',
+          'outputs:display': {
+            output: 'main',
             channel: 'cooking',
           },
         });
         await harness.store.flush();
 
         const second = await createTestHarness({
-          prefix: 'catode-screens-',
+          prefix: 'catode-outputs-',
           dataDir,
         });
         const restarted = new PluginManager(second.managerContext);
         restarted.register(channelsPlugin);
-        restarted.register(screensPlugin);
+        restarted.register(outputsPlugin);
         await restarted.setupAll();
         await second.store.rehydrate();
         await restarted.startAll();
 
-        expect(second.store.slice<ScreensState>('screens').get().main?.channel).toBe('cooking');
+        expect(second.store.slice<OutputsState>('outputs').get().main?.channel).toBe('cooking');
       },
     );
 
@@ -620,14 +620,14 @@ describe(
         dataDir = harness.dataDir;
 
         await harness.commands.execute({
-          'screens:display': {
-            screen: 'main',
+          'outputs:display': {
+            output: 'main',
             channel: 'cooking',
           },
         });
         await harness.commands.execute({
-          'screens:flash': {
-            screen: 'main',
+          'outputs:flash': {
+            output: 'main',
             channel: 'news',
             duration: '1m',
           },
@@ -635,17 +635,17 @@ describe(
         await harness.store.flush();
 
         const second = await createTestHarness({
-          prefix: 'catode-screens-',
+          prefix: 'catode-outputs-',
           dataDir,
         });
         const restarted = new PluginManager(second.managerContext);
         restarted.register(channelsPlugin);
-        restarted.register(screensPlugin);
+        restarted.register(outputsPlugin);
         await restarted.setupAll();
         await second.store.rehydrate();
         await restarted.startAll();
 
-        const state = second.store.slice<ScreensState>('screens').get();
+        const state = second.store.slice<OutputsState>('outputs').get();
         expect(state.main?.channel).toBe('cooking');
         expect(state['flash:main']).toBeUndefined();
       },
@@ -662,8 +662,8 @@ describe(
         dataDir = harness.dataDir;
 
         await harness.commands.execute({
-          'screens:flash': {
-            screen: 'main',
+          'outputs:flash': {
+            output: 'main',
             channel: 'news',
             duration: '1m',
           },

@@ -7,10 +7,10 @@ import {
 import {
   largeBoldTypography,
 } from '@/renderer/styles/typography';
-import { ScreenOverlay } from './ScreenOverlay';
+import { OutputOverlay } from './OutputOverlay';
 import { Spinner } from './Spinner';
 
-const Container = styled(ScreenOverlay)`
+const Container = styled(OutputOverlay)`
   background-color: ${blueColor};
   color: ${whiteColor};
 `;

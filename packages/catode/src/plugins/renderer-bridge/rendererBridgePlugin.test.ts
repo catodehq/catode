@@ -19,7 +19,7 @@ import { plugin as channelsPlugin } from '@/plugins/channels';
 import { plugin as layoutsPlugin } from '@/plugins/layouts';
 import { plugin as lockPlugin } from '@/plugins/lock';
 import { plugin as notificationsPlugin } from '@/plugins/notifications';
-import { plugin as screensPlugin } from '@/plugins/screens';
+import { plugin as outputsPlugin } from '@/plugins/outputs';
 import type { WSMessage } from '@/wire';
 import { rendererBridgePlugin } from './rendererBridgePlugin';
 import {
@@ -141,7 +141,7 @@ const fakeSocket = (): FakeSocket => {
 
 const RENDERER_FACING_PLUGINS = [
   channelsPlugin,
-  screensPlugin,
+  outputsPlugin,
   layoutsPlugin,
   lockPlugin,
   notificationsPlugin,
@@ -192,14 +192,14 @@ describe(
       'buildStateSync',
       () => {
         it(
-          'captures the current channels, screens, and layouts slices',
+          'captures the current channels, outputs, and layouts slices',
           async () => {
             const { harness } = await setupHarness();
             dataDir = harness.dataDir;
             const context = harness.pluginContextFor('renderer-bridge');
             await harness.commands.execute({
-              'screens:display': {
-                screen: 'main',
+              'outputs:display': {
+                output: 'main',
                 channel: 'news',
               },
             });
@@ -233,7 +233,7 @@ describe(
               throw new Error('unreachable');
             }
             expect(message.payload.channels.news?.url).toBe('https://example.com/news');
-            expect(message.payload.screens.main?.channel).toBe('news');
+            expect(message.payload.outputs.main?.channel).toBe('news');
             expect(message.payload.layouts.banner?.areas.header?.width).toBe(100);
             expect(message.payload.notifications.hello?.title).toBe('Hi');
           },
@@ -253,7 +253,7 @@ describe(
 
             expect(collectRendererSlices(context)).toEqual([
               'channels',
-              'screens',
+              'outputs',
               'layouts',
               'lock',
               'notifications',
@@ -365,7 +365,7 @@ describe(
         );
 
         it(
-          'pushes state_sync when the screens slice changes (display)',
+          'pushes state_sync when the outputs slice changes (display)',
           async () => {
             const { harness } = await setupHarness();
             dataDir = harness.dataDir;
@@ -380,19 +380,19 @@ describe(
             );
 
             await harness.commands.execute({
-              'screens:display': {
-                screen: 'main',
+              'outputs:display': {
+                output: 'main',
                 channel: 'news',
               },
             });
 
-            const screenSyncs = sent.filter((message) => message.type === 'state_sync');
-            expect(screenSyncs).toHaveLength(1);
-            const last = screenSyncs[screenSyncs.length - 1]!;
+            const outputSyncs = sent.filter((message) => message.type === 'state_sync');
+            expect(outputSyncs).toHaveLength(1);
+            const last = outputSyncs[outputSyncs.length - 1]!;
             if (last.type !== 'state_sync') {
               throw new Error('unreachable');
             }
-            expect(last.payload.screens.main?.channel).toBe('news');
+            expect(last.payload.outputs.main?.channel).toBe('news');
 
             cleanup();
           },
@@ -472,14 +472,14 @@ describe(
         );
 
         it(
-          'emits a refresh message on screens:refreshed (no state_sync, since state did not change)',
+          'emits a refresh message on outputs:refreshed (no state_sync, since state did not change)',
           async () => {
             const { harness } = await setupHarness();
             dataDir = harness.dataDir;
             const context = harness.pluginContextFor('renderer-bridge');
             await harness.commands.execute({
-              'screens:display': {
-                screen: 'main',
+              'outputs:display': {
+                output: 'main',
                 channel: 'news',
               },
             });
@@ -494,13 +494,13 @@ describe(
             );
 
             await harness.commands.execute({
-              'screens:refresh': { screen: 'main' },
+              'outputs:refresh': { output: 'main' },
             });
 
             expect(sent).toEqual([
               {
                 type: 'refresh',
-                payload: { screen: 'main' },
+                payload: { output: 'main' },
               },
             ]);
 
@@ -526,13 +526,13 @@ describe(
             cleanup();
 
             await harness.commands.execute({
-              'screens:display': {
-                screen: 'main',
+              'outputs:display': {
+                output: 'main',
                 channel: 'news',
               },
             });
             await harness.commands.execute({
-              'screens:refresh': { screen: 'main' },
+              'outputs:refresh': { output: 'main' },
             });
 
             expect(sent).toEqual([]);
@@ -649,7 +649,7 @@ describe(
           });
           manager = new PluginManager(harness.managerContext);
           manager.register(channelsPlugin);
-          manager.register(screensPlugin);
+          manager.register(outputsPlugin);
           manager.register(layoutsPlugin);
           manager.register(lockPlugin);
           manager.register(notificationsPlugin);

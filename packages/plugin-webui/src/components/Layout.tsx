@@ -43,8 +43,8 @@ const navItems: NavItem[] = [
     icon: 'live_tv',
   },
   {
-    href: '/screens',
-    label: 'Screens',
+    href: '/outputs',
+    label: 'Outputs',
     icon: 'cast',
   },
   {

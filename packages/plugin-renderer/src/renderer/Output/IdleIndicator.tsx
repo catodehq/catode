@@ -9,9 +9,9 @@ import {
   largeBoldTypography,
   mediumBoldTypography,
 } from '@/renderer/styles/typography';
-import { ScreenOverlay } from './ScreenOverlay';
+import { OutputOverlay } from './OutputOverlay';
 
-const Container = styled(ScreenOverlay)`
+const Container = styled(OutputOverlay)`
   background-color: ${blueColor};
   color: ${whiteColor};
 `;
@@ -22,7 +22,7 @@ const Content = styled.div`
   align-items: center;
 `;
 
-const IdleScreenName = styled(TextBlock)`
+const IdleName = styled(TextBlock)`
   ${largeBoldTypography()}
   color: ${whiteColor};
   white-space: nowrap;
@@ -36,19 +36,19 @@ const IdleMessage = styled(TextBlock)`
 
 type Props = {
   name: string;
-  screen: string;
+  output: string;
 };
 
 export function IdleOverlay(props: Props) {
   return (
     <Container isActive>
       <Content>
-        <IdleScreenName>{props.name}</IdleScreenName>
-        <Show when={props.screen !== props.name}>
+        <IdleName>{props.name}</IdleName>
+        <Show when={props.output !== props.name}>
           <IdleMessage>
-            Screen:
+            Output:
             {' '}
-            {props.screen}
+            {props.output}
           </IdleMessage>
         </Show>
         <IdleMessage>No channel selected</IdleMessage>

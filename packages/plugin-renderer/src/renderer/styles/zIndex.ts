@@ -1,5 +1,5 @@
-const MAIN_SCREEN = 1;
-const FLASH_SCREEN = 2;
+const LAYOUT = 1;
+const FLASH = 2;
 const NOTIFICATIONS = 3;
 const LOCK_SCREEN = 4;
 const EMERGENCY_NOTIFICATIONS = 5;
@@ -15,16 +15,16 @@ function getIndex(
   )}`;
 }
 
-export const zMainScreen = (subIndex: number): string => `
+export const zLayout = (subIndex: number): string => `
   z-index: ${getIndex(
-    MAIN_SCREEN,
+    LAYOUT,
     subIndex,
   )};
 `;
 
-export const zFlashScreen = (subIndex: number): string => `
+export const zFlash = (subIndex: number): string => `
   z-index: ${getIndex(
-    FLASH_SCREEN,
+    FLASH,
     subIndex,
   )};
 `;

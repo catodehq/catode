@@ -9,7 +9,7 @@ import {
 import type { JSX } from 'solid-js';
 import {
   channels,
-  screens,
+  outputs,
 } from '@/api/resources';
 import {
   DetailBody,
@@ -35,22 +35,22 @@ import { createLiveResource } from '@/lib/createLiveResource';
 import { mappingToYaml } from '@/lib/yaml';
 import {
   findFlash,
-  useScreens,
-} from '@/routes/screens/context';
-import { DisplayForm } from '@/routes/screens/DisplayForm';
-import type { DisplayFormValues } from '@/routes/screens/DisplayForm';
+  useOutputs,
+} from '@/routes/outputs/context';
+import { DisplayForm } from '@/routes/outputs/DisplayForm';
+import type { DisplayFormValues } from '@/routes/outputs/DisplayForm';
 
-export function ScreenDetail(): JSX.Element {
+export function OutputDetail(): JSX.Element {
   const params = useParams();
   const navigate = useNavigate();
-  const { list } = useScreens();
+  const { list } = useOutputs();
   const channelList = createLiveResource(
     channels.list,
     ['channels'],
   );
   const actions = createActionRunner();
 
-  const screen = () => list()?.find((entry) => entry.name === params.name);
+  const output = () => list()?.find((entry) => entry.name === params.name);
   const flash = () => findFlash(
     list(),
     params.name ?? '',
@@ -62,10 +62,10 @@ export function ScreenDetail(): JSX.Element {
   ] = createSignal<'display' | 'flash'>('display');
 
   const submit = async ({
-    screen: name,
+    output: name,
     body,
   }: DisplayFormValues): Promise<void> => {
-    await screens.setChannel(
+    await outputs.setChannel(
       name,
       body,
     );
@@ -74,21 +74,21 @@ export function ScreenDetail(): JSX.Element {
   const clear = (name: string) => actions.run(
     'clear',
     async () => {
-      await screens.setChannel(
+      await outputs.setChannel(
         name,
         { channel: null },
       );
-      navigate('/screens');
+      navigate('/outputs');
     },
   );
   const refresh = (name: string) => actions.run(
     'refresh',
-    () => screens.refresh(name),
+    () => outputs.refresh(name),
   );
   const cancelFlash = (name: string) => actions.run(
     'cancel-flash',
     async () => {
-      await screens.cancelFlash(name);
+      await outputs.cancelFlash(name);
     },
   );
 
@@ -98,8 +98,8 @@ export function ScreenDetail(): JSX.Element {
       fallback={<EmptyState>Loading…</EmptyState>}
     >
       <Show
-        when={screen()}
-        fallback={<EmptyState>This screen isn't displaying anything.</EmptyState>}
+        when={output()}
+        fallback={<EmptyState>This output isn't displaying anything.</EmptyState>}
         keyed
       >
         {(current) => (
@@ -208,8 +208,8 @@ export function ScreenDetail(): JSX.Element {
                         <DisplayForm
                           mode={kind}
                           channels={available()}
-                          initialScreen={current.name}
-                          screenDisabled
+                          initialOutput={current.name}
+                          outputDisabled
                           initialChannel={kind === 'display' ? current.channel : undefined}
                           initialEnv={kind === 'display' ? current.env : undefined}
                           onSubmit={submit}

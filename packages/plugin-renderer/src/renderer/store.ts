@@ -7,7 +7,7 @@ import type {
   LayoutsState,
   LockState,
   NotificationsState,
-  ScreensState,
+  OutputsState,
   StateSyncPayload,
 } from '@catode/catode/wire';
 
@@ -15,7 +15,7 @@ export type AppState = {
   connected: boolean;
   lock: LockState;
   channels: ChannelsState;
-  screens: ScreensState;
+  outputs: OutputsState;
   layouts: LayoutsState;
   notifications: NotificationsState;
   refreshTicks: Record<string, number>;
@@ -25,7 +25,7 @@ const initial: AppState = {
   connected: false,
   lock: { locked: false },
   channels: {},
-  screens: {},
+  outputs: {},
   layouts: {},
   notifications: {},
   refreshTicks: {},
@@ -56,8 +56,8 @@ export function applyStateSync(payload: StateSyncPayload): void {
       payload.channels,
     );
     syncRecord(
-      draft.screens,
-      payload.screens,
+      draft.outputs,
+      payload.outputs,
     );
     syncLayouts(
       draft.layouts,
@@ -70,11 +70,11 @@ export function applyStateSync(payload: StateSyncPayload): void {
   }));
 }
 
-export function bumpRefresh(screen: string): void {
+export function bumpRefresh(output: string): void {
   setState(
     'refreshTicks',
     produce((ticks) => {
-      ticks[screen] = (ticks[screen] ?? 0) + 1;
+      ticks[output] = (ticks[output] ?? 0) + 1;
     }),
   );
 }

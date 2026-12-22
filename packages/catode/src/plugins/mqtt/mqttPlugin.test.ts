@@ -78,8 +78,8 @@ describe(
         expect(commandResultTopic(root)).toBe('catode/lobby-pi/command/result');
         expect(stateTopic(
           root,
-          'screens',
-        )).toBe('catode/lobby-pi/state/screens');
+          'outputs',
+        )).toBe('catode/lobby-pi/state/outputs');
       },
     );
 
@@ -111,10 +111,10 @@ describe(
           onResult,
         } = dispatchStub();
         await handleCommandMessage(
-          JSON.stringify({ 'screens:refresh': { screen: 'main' } }),
+          JSON.stringify({ 'outputs:refresh': { output: 'main' } }),
           dispatch,
         );
-        expect(execute).toHaveBeenCalledWith({ 'screens:refresh': { screen: 'main' } });
+        expect(execute).toHaveBeenCalledWith({ 'outputs:refresh': { output: 'main' } });
         expect(onResult).not.toHaveBeenCalled();
       },
     );
@@ -142,9 +142,9 @@ describe(
         const {
           dispatch,
           execute,
-        } = dispatchStub({ allow: ['screens:refresh'] });
+        } = dispatchStub({ allow: ['outputs:refresh'] });
         await handleCommandMessage(
-          JSON.stringify({ 'screens:refresh': {} }),
+          JSON.stringify({ 'outputs:refresh': {} }),
           dispatch,
         );
         expect(execute).toHaveBeenCalledOnce();
@@ -158,7 +158,7 @@ describe(
           dispatch,
           execute,
           onResult,
-        } = dispatchStub({ allow: ['screens:refresh'] });
+        } = dispatchStub({ allow: ['outputs:refresh'] });
         await handleCommandMessage(
           JSON.stringify({ 'lock:unlock': {} }),
           dispatch,
@@ -179,7 +179,7 @@ describe(
           execute,
         } = dispatchStub({ allow: [] });
         await handleCommandMessage(
-          JSON.stringify({ 'screens:refresh': {} }),
+          JSON.stringify({ 'outputs:refresh': {} }),
           dispatch,
         );
         expect(execute).not.toHaveBeenCalled();

@@ -64,7 +64,7 @@ export function App() {
         if (message.type === 'state_sync') {
           applyStateSync(message.payload);
         } else if (message.type === 'refresh') {
-          bumpRefresh(message.payload.screen);
+          bumpRefresh(message.payload.output);
         }
       },
       onConnect: () => setConnected(true),

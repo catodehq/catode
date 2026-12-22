@@ -49,7 +49,7 @@ type AreaRow = {
   y: string;
   width: string;
   height: string;
-  screen: string;
+  output: string;
 };
 
 const NEW_AREA: AreaRow = {
@@ -58,7 +58,7 @@ const NEW_AREA: AreaRow = {
   y: '0',
   width: '100',
   height: '100',
-  screen: '',
+  output: '',
 };
 
 const rowsFrom = (layout: Partial<Layout> | undefined): AreaRow[] => Object.entries(layout?.areas ?? {}).map(([
@@ -70,7 +70,7 @@ const rowsFrom = (layout: Partial<Layout> | undefined): AreaRow[] => Object.entr
   y: area.y.toString(),
   width: area.width.toString(),
   height: area.height.toString(),
-  screen: area.screen === key ? '' : area.screen,
+  output: area.output === key ? '' : area.output,
 }));
 
 type Props = {
@@ -120,13 +120,13 @@ function buildAreas(rows: AreaRow[]): Built {
       width,
       height,
     ] = numbers as [number, number, number, number];
-    const screen = row.screen.trim();
+    const output = row.output.trim();
     areas[key] = {
       x,
       y,
       width,
       height,
-      ...(screen !== '' ? { screen } : {}),
+      ...(output !== '' ? { output } : {}),
     };
   }
   return {
@@ -239,7 +239,7 @@ export function LayoutForm(props: Props): JSX.Element {
             <AreaHeading>Y %</AreaHeading>
             <AreaHeading>W %</AreaHeading>
             <AreaHeading>H %</AreaHeading>
-            <AreaHeading>Screen (defaults to the area name)</AreaHeading>
+            <AreaHeading>Output (defaults to the area name)</AreaHeading>
             <span />
             <For each={rows}>
               {(
@@ -307,11 +307,11 @@ export function LayoutForm(props: Props): JSX.Element {
                   />
                   <Field
                     label=""
-                    placeholder={row.key || 'screen'}
-                    value={row.screen}
+                    placeholder={row.key || 'output'}
+                    value={row.output}
                     onInput={(e) => setRows(
                       index(),
-                      'screen',
+                      'output',
                       e.currentTarget.value,
                     )}
                   />

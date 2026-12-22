@@ -9,9 +9,9 @@ import {
 import {
   channelNameSchema,
   envSchema,
-  screenNameSchema,
+  outputNameSchema,
 } from '@/schemas';
-import type { ScreensState } from './types';
+import type { OutputsState } from './types';
 
 const channelBodySchema = z.object({
   channel: channelNameSchema.nullable(),
@@ -23,82 +23,82 @@ const channelBodySchema = z.object({
   { message: 'Provide at most one of `duration` or `until`' },
 ).refine(
   (value) => value.channel !== null || (value.duration === undefined && value.until === undefined),
-  { message: '`channel: null` is only valid without `duration`/`until` (clearing a screen)' },
+  { message: '`channel: null` is only valid without `duration`/`until` (clearing an output)' },
 );
 
-export function registerScreensRestRoutes(
+export function registerOutputsRestRoutes(
   app: HttpServer,
   context: PluginContext,
 ): void {
-  const getScreen = (name: string): ScreensState[string] | undefined =>
-    context.store.slice<ScreensState>('screens').get()[name];
+  const getOutput = (name: string): OutputsState[string] | undefined =>
+    context.store.slice<OutputsState>('outputs').get()[name];
 
   app.get(
-    `${API_PREFIX}/screens`,
+    `${API_PREFIX}/outputs`,
     async () => {
-      const state = context.store.slice<ScreensState>('screens').get();
+      const state = context.store.slice<OutputsState>('outputs').get();
       return Object.entries(state).map(([
         name,
-        screen,
+        output,
       ]) => ({
         name,
-        ...screen,
+        ...output,
       }));
     },
   );
 
   app.get(
-    `${API_PREFIX}/screens/:name`,
+    `${API_PREFIX}/outputs/:name`,
     {
       schema: {
-        params: z.object({ name: screenNameSchema }),
+        params: z.object({ name: outputNameSchema }),
       },
     },
     async (
       request,
       reply,
     ) => {
-      const screen = getScreen(request.params.name);
-      if (screen === undefined) {
+      const output = getOutput(request.params.name);
+      if (output === undefined) {
         return notFound(
           reply,
-          `Screen '${request.params.name}' not displaying anything`,
+          `Output '${request.params.name}' not displaying anything`,
         );
       }
       return {
         name: request.params.name,
-        ...screen,
+        ...output,
       };
     },
   );
 
   app.get(
-    `${API_PREFIX}/screens/:name/channel`,
+    `${API_PREFIX}/outputs/:name/channel`,
     {
       schema: {
-        params: z.object({ name: screenNameSchema }),
+        params: z.object({ name: outputNameSchema }),
       },
     },
     async (
       request,
       reply,
     ) => {
-      const screen = getScreen(request.params.name);
-      if (screen === undefined) {
+      const output = getOutput(request.params.name);
+      if (output === undefined) {
         return notFound(
           reply,
-          `Screen '${request.params.name}' not displaying anything`,
+          `Output '${request.params.name}' not displaying anything`,
         );
       }
-      return screen;
+      return output;
     },
   );
 
   app.put(
-    `${API_PREFIX}/screens/:name/channel`,
+    `${API_PREFIX}/outputs/:name/channel`,
     {
       schema: {
-        params: z.object({ name: screenNameSchema }),
+        params: z.object({ name: outputNameSchema }),
         body: channelBodySchema,
       },
     },
@@ -116,9 +116,9 @@ export function registerScreensRestRoutes(
       if (isFlash) {
         // channel is non-null here: the schema refine above rejects null+delay combos
         await context.commands.execute(cmd(
-          'screens:flash',
+          'outputs:flash',
           {
-            screen: request.params.name,
+            output: request.params.name,
             channel: channel!,
             env,
             duration,
@@ -127,9 +127,9 @@ export function registerScreensRestRoutes(
         ));
       } else {
         await context.commands.execute(cmd(
-          'screens:display',
+          'outputs:display',
           {
-            screen: request.params.name,
+            output: request.params.name,
             channel,
             env,
           },

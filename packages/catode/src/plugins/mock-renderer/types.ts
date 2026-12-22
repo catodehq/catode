@@ -9,7 +9,7 @@ export type MockRendererState = {
   stateSyncCount: number;
   refreshCount: number;
   lastStateSync: StateSyncPayload | null;
-  lastRefreshScreen: string | null;
+  lastRefreshOutput: string | null;
 };
 
 declare module '@catode/catode' {
@@ -18,6 +18,6 @@ declare module '@catode/catode' {
     'mock-renderer:connected': void;
     'mock-renderer:disconnected': void;
     'mock-renderer:state-synced': StateSyncPayload;
-    'mock-renderer:refresh-received': { screen: string };
+    'mock-renderer:refresh-received': { output: string };
   }
 }

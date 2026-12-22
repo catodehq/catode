@@ -25,7 +25,7 @@ import { WebView } from './WebView';
 export type Props = {
   channel: Channel;
   env?: Record<string, unknown> | undefined;
-  sourceScreen: string;
+  sourceOutput: string;
   onStartedLoading?: (channelName: string) => void;
   /** `error` set means load failed and we reverted to the previous channel. */
   onFinishedLoading?: (channelName: string, error?: ChannelError) => void;
@@ -261,7 +261,7 @@ export function ChannelView(props: Props) {
   ));
 
   createEffect(on(
-    () => state.refreshTicks[props.sourceScreen] ?? 0,
+    () => state.refreshTicks[props.sourceOutput] ?? 0,
     () => {
       const webview = webviews.get(currentName);
       if (webview !== undefined) {

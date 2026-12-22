@@ -5,7 +5,7 @@ import {
 import type { JSX } from 'solid-js';
 import {
   channels,
-  screens,
+  outputs,
 } from '@/api/resources';
 import {
   DetailBody,
@@ -14,10 +14,10 @@ import {
   EmptyState,
 } from '@/components/detailView';
 import { createLiveResource } from '@/lib/createLiveResource';
-import { DisplayForm } from '@/routes/screens/DisplayForm';
-import type { DisplayFormValues } from '@/routes/screens/DisplayForm';
+import { DisplayForm } from '@/routes/outputs/DisplayForm';
+import type { DisplayFormValues } from '@/routes/outputs/DisplayForm';
 
-export function ScreenCreate(): JSX.Element {
+export function OutputCreate(): JSX.Element {
   const navigate = useNavigate();
   const channelList = createLiveResource(
     channels.list,
@@ -25,14 +25,14 @@ export function ScreenCreate(): JSX.Element {
   );
 
   const display = async ({
-    screen,
+    output,
     body,
   }: DisplayFormValues): Promise<void> => {
-    await screens.setChannel(
-      screen,
+    await outputs.setChannel(
+      output,
       body,
     );
-    navigate(`/screens/${encodeURIComponent(screen)}`);
+    navigate(`/outputs/${encodeURIComponent(output)}`);
   };
 
   return (

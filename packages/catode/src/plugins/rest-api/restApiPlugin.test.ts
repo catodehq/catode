@@ -19,7 +19,7 @@ import { plugin as cronPlugin } from '@/plugins/cron';
 import { plugin as hostInfoPlugin } from '@/plugins/host-info';
 import { plugin as layoutsPlugin } from '@/plugins/layouts';
 import { plugin as lockPlugin } from '@/plugins/lock';
-import { plugin as screensPlugin } from '@/plugins/screens';
+import { plugin as outputsPlugin } from '@/plugins/outputs';
 import { plugin as screenshotsPlugin } from '@/plugins/screenshots';
 import { buildServer } from './runtime';
 
@@ -33,7 +33,7 @@ async function setupHarness(cors = false): Promise<{
 }> {
   const dataPlugins = [
     channelsPlugin,
-    screensPlugin,
+    outputsPlugin,
     layoutsPlugin,
     screenshotsPlugin,
     hostInfoPlugin,
@@ -330,7 +330,7 @@ describe(
     );
 
     describe(
-      'screens',
+      'outputs',
       () => {
         const baseChannel = {
           name: 'channel-a',
@@ -346,7 +346,7 @@ describe(
         }
 
         it(
-          'PUT /screens/main/channel assigns a channel (display)',
+          'PUT /outputs/main/channel assigns a channel (display)',
           async () => {
             const setup = await setupHarness();
             harness = setup.harness;
@@ -354,14 +354,14 @@ describe(
             await seed(setup);
             const response = await api.inject({
               method: 'PUT',
-              url: '/api/v1/screens/main/channel',
+              url: '/api/v1/outputs/main/channel',
               payload: { channel: 'channel-a' },
             });
             expect(response.statusCode).toBe(204);
 
             const get = await api.inject({
               method: 'GET',
-              url: '/api/v1/screens/main',
+              url: '/api/v1/outputs/main',
             });
             expect(get.statusCode).toBe(200);
             expect(get.json()).toMatchObject({
@@ -372,7 +372,7 @@ describe(
         );
 
         it(
-          'PUT with duration routes to screens:flash',
+          'PUT with duration routes to outputs:flash',
           async () => {
             const setup = await setupHarness();
             harness = setup.harness;
@@ -380,7 +380,7 @@ describe(
             await seed(setup);
             const response = await api.inject({
               method: 'PUT',
-              url: '/api/v1/screens/main/channel',
+              url: '/api/v1/outputs/main/channel',
               payload: {
                 channel: 'channel-a',
                 duration: '10s',
@@ -389,10 +389,10 @@ describe(
             expect(response.statusCode).toBe(204);
             const list = await api.inject({
               method: 'GET',
-              url: '/api/v1/screens',
+              url: '/api/v1/outputs',
             });
-            const screens = list.json() as Array<{ name: string }>;
-            expect(screens.find((s) => s.name === 'flash:main')).toBeDefined();
+            const outputs = list.json() as Array<{ name: string }>;
+            expect(outputs.find((s) => s.name === 'flash:main')).toBeDefined();
           },
         );
 
@@ -405,18 +405,18 @@ describe(
             await seed(setup);
             await api.inject({
               method: 'PUT',
-              url: '/api/v1/screens/main/channel',
+              url: '/api/v1/outputs/main/channel',
               payload: { channel: 'channel-a' },
             });
             const clear = await api.inject({
               method: 'PUT',
-              url: '/api/v1/screens/main/channel',
+              url: '/api/v1/outputs/main/channel',
               payload: { channel: null },
             });
             expect(clear.statusCode).toBe(204);
             const get = await api.inject({
               method: 'GET',
-              url: '/api/v1/screens/main',
+              url: '/api/v1/outputs/main',
             });
             expect(get.statusCode).toBe(404);
           },
@@ -431,7 +431,7 @@ describe(
             await seed(setup);
             const response = await api.inject({
               method: 'PUT',
-              url: '/api/v1/screens/main/channel',
+              url: '/api/v1/outputs/main/channel',
               payload: {
                 channel: null,
                 duration: '10s',
@@ -442,7 +442,7 @@ describe(
         );
 
         it(
-          'GET /screens/:name/channel matches GET /screens/:name minus name field',
+          'GET /outputs/:name/channel matches GET /outputs/:name minus name field',
           async () => {
             const setup = await setupHarness();
             harness = setup.harness;
@@ -450,12 +450,12 @@ describe(
             await seed(setup);
             await api.inject({
               method: 'PUT',
-              url: '/api/v1/screens/main/channel',
+              url: '/api/v1/outputs/main/channel',
               payload: { channel: 'channel-a' },
             });
             const channel = await api.inject({
               method: 'GET',
-              url: '/api/v1/screens/main/channel',
+              url: '/api/v1/outputs/main/channel',
             });
             expect(channel.statusCode).toBe(200);
             expect(channel.json()).toEqual({ channel: 'channel-a' });
@@ -479,14 +479,14 @@ describe(
               payload: {
                 name: 'nightly',
                 schedule: '0 3 * * *',
-                command: { 'screens:refresh': { screen: 'main' } },
+                command: { 'outputs:refresh': { output: 'main' } },
               },
             });
             expect(created.statusCode).toBe(201);
             expect(created.json()).toEqual({
               name: 'nightly',
               schedule: '0 3 * * *',
-              command: { 'screens:refresh': { screen: 'main' } },
+              command: { 'outputs:refresh': { output: 'main' } },
               enabled: true,
             });
 
@@ -524,7 +524,7 @@ describe(
               payload: {
                 name: 'broken',
                 schedule: 'not a cron',
-                command: { 'screens:refresh': { screen: 'main' } },
+                command: { 'outputs:refresh': { output: 'main' } },
               },
             });
             expect(response.statusCode).toBe(400);
@@ -599,7 +599,7 @@ describe(
               areas: {
                 corner: {
                   ...corner,
-                  screen: 'corner',
+                  output: 'corner',
                 },
               },
             });
@@ -624,7 +624,7 @@ describe(
                     y: 0,
                     width: 100,
                     height: 100,
-                    screen: 'main',
+                    output: 'main',
                   },
                 },
               },
@@ -635,7 +635,7 @@ describe(
               areas: {
                 full: {
                   width: 100,
-                  screen: 'main',
+                  output: 'main',
                 },
               },
             });
@@ -786,7 +786,7 @@ describe(
               prefix: 'catode-restapi-shots-',
               plugins: [
                 channelsPlugin,
-                screensPlugin,
+                outputsPlugin,
                 layoutsPlugin,
                 screenshotsPlugin,
               ],
@@ -826,7 +826,7 @@ describe(
             fresh.settings.registerCommands(fresh.commands);
             for (const plugin of [
               channelsPlugin,
-              screensPlugin,
+              outputsPlugin,
               layoutsPlugin,
               screenshotsPlugin,
             ]) {
@@ -903,7 +903,7 @@ describe(
               prefix: 'catode-restapi-latest-',
               plugins: [
                 channelsPlugin,
-                screensPlugin,
+                outputsPlugin,
                 layoutsPlugin,
                 screenshotsPlugin,
               ],
@@ -949,7 +949,7 @@ describe(
             fresh.settings.registerCommands(fresh.commands);
             for (const plugin of [
               channelsPlugin,
-              screensPlugin,
+              outputsPlugin,
               layoutsPlugin,
               screenshotsPlugin,
             ]) {
@@ -1019,7 +1019,7 @@ describe(
               prefix: 'catode-restapi-latest-named-',
               plugins: [
                 channelsPlugin,
-                screensPlugin,
+                outputsPlugin,
                 layoutsPlugin,
                 screenshotsPlugin,
               ],
@@ -1059,7 +1059,7 @@ describe(
             fresh.settings.registerCommands(fresh.commands);
             for (const plugin of [
               channelsPlugin,
-              screensPlugin,
+              outputsPlugin,
               layoutsPlugin,
               screenshotsPlugin,
             ]) {

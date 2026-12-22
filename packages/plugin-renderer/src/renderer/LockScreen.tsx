@@ -90,7 +90,7 @@ export function LockScreen() {
           <StyledChannelView
             channel={activeChannel()}
             env={env()}
-            sourceScreen="internal:lock"
+            sourceOutput="internal:lock"
             onStartedLoading={handleStartedLoading}
             onFinishedLoading={handleFinishedLoading}
             onCrashed={handleCrashed}

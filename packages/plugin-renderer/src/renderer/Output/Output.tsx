@@ -30,21 +30,21 @@ const ClickBarrier = styled.div`
 `;
 
 type Props = {
-  screen: string;
+  output: string;
   idleName: string;
   flash?: boolean;
 };
 
-export function Screen(props: Props) {
-  const screenEntry = createMemo(() => state.screens[props.screen]);
+export function Output(props: Props) {
+  const outputEntry = createMemo(() => state.outputs[props.output]);
   const channel = createMemo(() => {
-    const entry = screenEntry();
+    const entry = outputEntry();
     if (entry === undefined) {
       return undefined;
     }
     return state.channels[entry.channel];
   });
-  const env = createMemo(() => screenEntry()?.env);
+  const env = createMemo(() => outputEntry()?.env);
 
   const [
     isLoading,
@@ -93,7 +93,7 @@ export function Screen(props: Props) {
     return (
       <IdleOverlay
         name={props.idleName}
-        screen={props.screen}
+        output={props.output}
       />
     );
   };
@@ -108,7 +108,7 @@ export function Screen(props: Props) {
           <StyledChannelView
             channel={activeChannel()}
             env={env()}
-            sourceScreen={props.screen}
+            sourceOutput={props.output}
             onStartedLoading={handleStartedLoading}
             onFinishedLoading={handleFinishedLoading}
             onCrashed={handleCrashed}

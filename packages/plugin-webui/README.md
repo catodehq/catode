@@ -37,13 +37,13 @@ so, with the setting to change.
 
 Build tooling, routing, a typed REST client, browser auth (token +
 loopback-tokenless), the styling foundation (`twc` + Tailwind v4), a layout shell,
-and one screen per operator-facing resource:
+and one page per operator-facing resource:
 
 | Section   | Backing REST surface                                              | What you can do                                                                 |
 |-----------|-------------------------------------------------------------------|---------------------------------------------------------------------------------|
-| Dashboard | `GET /`, `/host-info`, `/screens`, `/layouts`, `/lock`, `/screenshots`, `/cron`, `/webhooks`, `POST /commands` | Live overview (pushed over `GET /changes`): latest renderer screenshot + capture, per-screen channel switcher with refresh/clear/cancel-flash, layout visibility toggles, lock/unlock, send a notification, fire crons / trigger webhooks |
+| Dashboard | `GET /`, `/host-info`, `/outputs`, `/layouts`, `/lock`, `/screenshots`, `/cron`, `/webhooks`, `POST /commands` | Live overview (pushed over `GET /changes`): latest renderer screenshot + capture, per-output channel switcher with refresh/clear/cancel-flash, layout visibility toggles, lock/unlock, send a notification, fire crons / trigger webhooks |
 | Channels  | `/channels` CRUD                                                  | Create / edit / delete; script, CSS, env (YAML)                                 |
-| Screens   | `/screens` reads, `PUT /screens/:name/channel`, `POST /commands`  | Display or flash a channel on a screen (with env override), clear, refresh, cancel flash |
+| Outputs   | `/outputs` reads, `PUT /outputs/:name/channel`, `POST /commands`  | Display or flash a channel on an output (with env override), clear, refresh, cancel flash |
 | Layouts   | `/layouts` CRUD                                                   | Create / edit / delete; row editor for areas with a live percent-box preview; show/hide |
 | Cron      | `/cron` CRUD, `POST /commands` → `cron:fire`                      | Create / edit / delete; enable/disable; fire now                                |
 | Webhooks  | `/webhooks` CRUD, `POST /webhooks/:name/trigger`                  | Create / edit / delete; enable/disable; trigger; shows the trigger URL          |

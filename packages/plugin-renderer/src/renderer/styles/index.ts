@@ -6,8 +6,8 @@ export {
   disabledStyle,
 } from './styleHelpers';
 export {
-  zMainScreen,
-  zFlashScreen,
+  zLayout,
+  zFlash,
   zNotifications,
   zLockScreen,
   zEmergencyNotifications,

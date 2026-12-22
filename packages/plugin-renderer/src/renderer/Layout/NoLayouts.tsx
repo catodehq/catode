@@ -1,13 +1,13 @@
 import { styled } from 'solid-styled-components';
 import { TextBlock } from '@/renderer/components/TextBlock';
-import { ScreenOverlay } from '@/renderer/Screen/ScreenOverlay';
+import { OutputOverlay } from '@/renderer/Output/OutputOverlay';
 import {
   blueColor,
   whiteColor,
 } from '@/renderer/styles/color';
 import { largeBoldTypography } from '@/renderer/styles/typography';
 
-const Container = styled(ScreenOverlay)`
+const Container = styled(OutputOverlay)`
   background-color: ${blueColor};
   color: ${whiteColor};
 `;

@@ -19,8 +19,8 @@ import type {
   LockState,
   NotificationInput,
   PluginSettings,
-  ScreenChannelBody,
-  ScreenEntry,
+  OutputChannelBody,
+  OutputEntry,
   Screenshot,
   SettingsResponse,
   Webhook,
@@ -80,21 +80,21 @@ export const channels = {
   ),
 };
 
-export const screens = {
-  list: (): Promise<ScreenEntry[]> => request(
+export const outputs = {
+  list: (): Promise<OutputEntry[]> => request(
     'GET',
-    '/screens',
+    '/outputs',
   ),
   setChannel: (
     name: string,
-    body: ScreenChannelBody,
+    body: OutputChannelBody,
   ): Promise<void> => request(
     'PUT',
-    `/screens/${encode(name)}/channel`,
+    `/outputs/${encode(name)}/channel`,
     body,
   ),
-  refresh: (name: string): Promise<unknown> => commands.execute({ 'screens:refresh': { screen: name } }),
-  cancelFlash: (name: string): Promise<unknown> => commands.execute({ 'screens:cancel-flash': { screen: name } }),
+  refresh: (name: string): Promise<unknown> => commands.execute({ 'outputs:refresh': { output: name } }),
+  cancelFlash: (name: string): Promise<unknown> => commands.execute({ 'outputs:cancel-flash': { output: name } }),
 };
 
 export const layouts = {

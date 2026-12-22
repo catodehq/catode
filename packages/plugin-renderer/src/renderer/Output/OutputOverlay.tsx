@@ -10,7 +10,7 @@ import {
   disabledStyle,
   fullsizeStyle,
 } from '@/renderer/styles';
-import { zMainScreen } from '@/renderer/styles/zIndex';
+import { zLayout } from '@/renderer/styles/zIndex';
 
 const Container = styled.div<{
   $isActive: boolean;
@@ -19,7 +19,7 @@ const Container = styled.div<{
   ${fullsizeStyle()}
   ${centeredStyle()}
   ${disabledStyle()}
-  ${zMainScreen(2)}
+  ${zLayout(2)}
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.3s ease-in;
@@ -38,7 +38,7 @@ type Props = {
   class?: string;
 } & ParentProps;
 
-export function ScreenOverlay(props: Props) {
+export function OutputOverlay(props: Props) {
   let containerRef!: HTMLDivElement;
   const [
     fontSize,

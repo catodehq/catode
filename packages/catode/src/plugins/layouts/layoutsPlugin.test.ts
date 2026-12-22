@@ -68,7 +68,7 @@ describe(
             areas: {
               main: {
                 ...FULL_AREA,
-                screen: 'main',
+                output: 'main',
               },
             },
           },
@@ -93,14 +93,14 @@ describe(
                 y: 0,
                 width: 50,
                 height: 100,
-                screen: 'news',
+                output: 'news',
               },
               right: {
                 x: 50,
                 y: 0,
                 width: 50,
                 height: 100,
-                screen: 'weather',
+                output: 'weather',
               },
             },
           },
@@ -116,14 +116,14 @@ describe(
               y: 0,
               width: 50,
               height: 100,
-              screen: 'news',
+              output: 'news',
             },
             right: {
               x: 50,
               y: 0,
               width: 50,
               height: 100,
-              screen: 'weather',
+              output: 'weather',
             },
           },
         });
@@ -131,7 +131,7 @@ describe(
     );
 
     it(
-      'applies defaults: visible=true, order=0, areas={}, area screen=area key',
+      'applies defaults: visible=true, order=0, areas={}, area output=area key',
       async () => {
         const harness = await startHarness();
         dataDir = harness.dataDir;
@@ -157,7 +157,7 @@ describe(
             },
           },
         });
-        expect(layouts(harness).badge?.areas.corner?.screen).toBe('corner');
+        expect(layouts(harness).badge?.areas.corner?.output).toBe('corner');
       },
     );
 
@@ -272,7 +272,7 @@ describe(
           areas: {
             only: {
               ...FULL_AREA,
-              screen: 'only',
+              output: 'only',
             },
           },
         });
@@ -377,14 +377,14 @@ describe(
           left: {
             ...FULL_AREA,
             width: 50,
-            screen: 'left',
+            output: 'left',
           },
           right: {
             x: 50,
             y: 0,
             width: 50,
             height: 100,
-            screen: 'right',
+            output: 'right',
           },
         });
 
@@ -394,15 +394,15 @@ describe(
             area: 'left',
             ...FULL_AREA,
             width: 30,
-            screen: 'news',
+            output: 'news',
           },
         });
         expect(layouts(harness).split?.areas.left).toEqual({
           ...FULL_AREA,
           width: 30,
-          screen: 'news',
+          output: 'news',
         });
-        expect(layouts(harness).split?.areas.right?.screen).toBe('right');
+        expect(layouts(harness).split?.areas.right?.output).toBe('right');
       },
     );
 
@@ -476,7 +476,7 @@ describe(
             areas: {
               left: {
                 ...FULL_AREA,
-                screen: 'left',
+                output: 'left',
               },
             },
           },

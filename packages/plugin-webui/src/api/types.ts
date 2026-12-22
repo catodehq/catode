@@ -1,6 +1,6 @@
 import type {
   ScreenshotEntry,
-  ScreenState,
+  OutputState,
 } from '@catode/catode/wire';
 
 export type {
@@ -40,9 +40,9 @@ export type DeviceInfo = {
   networks: Record<string, NetworkAddress[]>;
 };
 
-export type ScreenEntry = ScreenState & { name: string };
+export type OutputEntry = OutputState & { name: string };
 
-export type ScreenChannelBody
+export type OutputChannelBody
   = | { channel: null }
     | { channel: string;
       env?: Record<string, unknown>; }

@@ -3,12 +3,12 @@ import {
   Show,
 } from 'solid-js';
 import { styled } from 'solid-styled-components';
-import { Screen } from '@/renderer/Screen';
+import { Output } from '@/renderer/Output';
 import { state } from '@/renderer/store';
 import {
   areaStyle,
   fullsizeStyle,
-  zFlashScreen,
+  zFlash,
 } from '@/renderer/styles';
 
 const FLASH_PREFIX = 'flash:';
@@ -37,7 +37,7 @@ const Container = styled.div<{
 
 const FlashLayer = styled.div`
   ${fullsizeStyle()}
-  ${zFlashScreen(0)}
+  ${zFlash(0)}
 `;
 
 type Props = {
@@ -47,13 +47,13 @@ type Props = {
 
 export function Area(props: Props) {
   const area = createMemo(() => state.layouts[props.layout]?.areas[props.area]);
-  const flashScreen = createMemo(() => {
-    const screen = area()?.screen;
-    return screen === undefined ? undefined : `${FLASH_PREFIX}${screen}`;
+  const flashOutput = createMemo(() => {
+    const output = area()?.output;
+    return output === undefined ? undefined : `${FLASH_PREFIX}${output}`;
   });
   const hasFlash = createMemo(() => {
-    const name = flashScreen();
-    return name !== undefined && state.screens[name] !== undefined;
+    const name = flashOutput();
+    return name !== undefined && state.outputs[name] !== undefined;
   });
 
   return (
@@ -65,15 +65,15 @@ export function Area(props: Props) {
           $width={activeArea().width}
           $height={activeArea().height}
         >
-          <Screen
-            screen={activeArea().screen}
+          <Output
+            output={activeArea().output}
             idleName={props.area}
           />
-          <Show when={hasFlash() ? flashScreen() : undefined}>
+          <Show when={hasFlash() ? flashOutput() : undefined}>
             {(flash) => (
               <FlashLayer>
-                <Screen
-                  screen={flash()}
+                <Output
+                  output={flash()}
                   idleName={props.area}
                   flash
                 />

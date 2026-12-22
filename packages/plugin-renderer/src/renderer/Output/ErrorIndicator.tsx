@@ -9,9 +9,9 @@ import {
   mediumBoldMonoTypography,
   mediumBoldTypography,
 } from '@/renderer/styles/typography';
-import { ScreenOverlay } from './ScreenOverlay';
+import { OutputOverlay } from './OutputOverlay';
 
-const Container = styled(ScreenOverlay)`
+const Container = styled(OutputOverlay)`
   background-color: ${redColor};
   color: ${whiteColor};
 `;
