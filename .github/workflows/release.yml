@@ -18,16 +18,25 @@ jobs:
     with:
       tag: ${{ github.ref_name }}
 
-  # Publishes the tarballs verify built and tested. It installs and builds nothing,
-  # so no dependency code runs in the job that can mint an npm credential.
-  publish:
+  # Uploads the tarballs verify built and tested as staged versions: on npm, but not
+  # installable until a maintainer approves them with 2FA. It checks out, installs and
+  # builds nothing, so no repository or dependency code runs where an npm credential
+  # can be minted.
+  stage:
     needs: verify
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
       id-token: write
+    strategy:
+      max-parallel: 1
+      matrix:
+        include:
+          - package: '@catode/catode'
+            tarball: catode-catode
+          - package: '@catode/plugin-webui'
+            tarball: catode-plugin-webui
     steps:
-      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -37,18 +46,42 @@ jobs:
         with:
           name: packages
           path: artifacts
-      - name: Publish to npm
+      - name: Stage on npm
+        env:
+          PACKAGE: ${{ matrix.package }}
+          TARBALL: ${{ matrix.tarball }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          publish() {
-            if npm view "$1@$version" version >/dev/null 2>&1; then
-              echo "$1@$version is already published"
-            else
-              npm publish "$2" --ignore-scripts
-            fi
+          if npm view "$PACKAGE@$version" version --prefer-online >/dev/null 2>&1; then
+            echo "$PACKAGE@$version is already published"
+          else
+            npm stage publish "artifacts/$TARBALL-$version.tgz"
+          fi
+
+  # The GitHub release carries install.sh, which installs whatever npm serves as latest,
+  # so it is created only once both versions are approved and installable.
+  release:
+    needs: stage
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Wait for approval on npm
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          published() {
+            npm view "$1@$version" version --prefer-online >/dev/null 2>&1
           }
-          publish @catode/catode "artifacts/catode-catode-$version.tgz"
-          publish @catode/plugin-webui "artifacts/catode-plugin-webui-$version.tgz"
+          echo "::notice::Approve @catode/catode@$version and @catode/plugin-webui@$version under Staged Packages on npmjs.com"
+          for attempt in $(seq 1 240); do
+            if published @catode/catode && published @catode/plugin-webui; then
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::Not approved within 2 hours. Approve both versions on npmjs.com, then re-run this job."
+          exit 1
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
