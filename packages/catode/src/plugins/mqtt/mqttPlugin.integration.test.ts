@@ -20,8 +20,8 @@ import type { TestHarness } from '@/core/testing';
 import { plugin as counterPlugin } from '@/plugins/counter';
 import type { CounterState } from '@/plugins/counter';
 import { mqttConfigSchema } from './configSchema';
-import { startMqttClient } from './mqttPlugin';
-import type { MqttRuntime } from './mqttPlugin';
+import { startMqttClient } from './runtime';
+import type { MqttRuntime } from './runtime';
 import {
   commandResultTopic,
   commandTopic,

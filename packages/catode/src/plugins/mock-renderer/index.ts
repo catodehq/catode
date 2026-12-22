@@ -1,13 +1,5 @@
 export { mockRendererConfigSchema } from './configSchema';
-export {
-  handleMessage,
-  mockRendererPlugin as plugin,
-  startMockClient,
-} from './mockRendererPlugin';
-export type {
-  MockClient,
-  MockClientOptions,
-} from './mockRendererPlugin';
+export { mockRendererPlugin as plugin } from './mockRendererPlugin';
 export type {
   MockRendererConfig,
   MockRendererState,

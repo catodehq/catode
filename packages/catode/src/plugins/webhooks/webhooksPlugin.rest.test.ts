@@ -11,7 +11,7 @@ import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { plugin as counterPlugin } from '@/plugins/counter';
 import type { CounterState } from '@/plugins/counter';
-import { buildServer } from '@/plugins/rest-api/restApiPlugin';
+import { buildServer } from '@/plugins/rest-api/runtime';
 import { plugin as webhooksPlugin } from './index';
 
 type Built = {

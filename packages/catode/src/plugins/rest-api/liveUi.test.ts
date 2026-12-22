@@ -8,7 +8,7 @@ import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { plugin as authPlugin } from '@/plugins/auth';
 import { plugin as channelsPlugin } from '@/plugins/channels';
-import { buildServer } from './restApiPlugin';
+import { buildServer } from './runtime';
 
 const REMOTE = '203.0.113.5';
 

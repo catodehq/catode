@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { satisfies } from 'semver';
+import satisfies from 'semver/functions/satisfies.js';
 import { BUILTIN_TOOL_NAMES } from '@/cli/builtinToolNames';
 import type { Plugin } from '@/core/plugin';
 import { createError } from '@/lib/errors';

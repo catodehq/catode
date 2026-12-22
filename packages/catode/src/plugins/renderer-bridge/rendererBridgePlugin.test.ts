@@ -21,14 +21,14 @@ import { plugin as lockPlugin } from '@/plugins/lock';
 import { plugin as notificationsPlugin } from '@/plugins/notifications';
 import { plugin as screensPlugin } from '@/plugins/screens';
 import type { WSMessage } from '@/wire';
+import { rendererBridgePlugin } from './rendererBridgePlugin';
 import {
   buildStateSync,
   collectRendererSlices,
-  rendererBridgePlugin,
   setupBridgeListeners,
   setupHeartbeat,
-} from './rendererBridgePlugin';
-import type { HeartbeatSocket } from './rendererBridgePlugin';
+} from './runtime';
+import type { HeartbeatSocket } from './runtime';
 
 declare module '@catode/catode/wire' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface

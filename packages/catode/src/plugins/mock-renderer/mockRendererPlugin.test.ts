@@ -17,10 +17,8 @@ import { plugin as lockPlugin } from '@/plugins/lock';
 import { plugin as notificationsPlugin } from '@/plugins/notifications';
 import { plugin as rendererBridgePlugin } from '@/plugins/renderer-bridge';
 import { plugin as screensPlugin } from '@/plugins/screens';
-import {
-  handleMessage,
-  mockRendererPlugin,
-} from './mockRendererPlugin';
+import { mockRendererPlugin } from './mockRendererPlugin';
+import { handleMessage } from './runtime';
 import type { MockRendererState } from './types';
 
 const TEST_PORT = 51_100;

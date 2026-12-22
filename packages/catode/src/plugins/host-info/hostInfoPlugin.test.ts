@@ -19,17 +19,17 @@ import type { TestHarness } from '@/core/testing';
 import { isAppError } from '@/lib/errors';
 import { hostInfoConfigSchema } from './configSchema';
 import { parseCpuInfo } from './cpu';
-import {
-  gatherHostInfo,
-  hostInfoPlugin,
-  refreshNetwork,
-} from './hostInfoPlugin';
+import { hostInfoPlugin } from './hostInfoPlugin';
 import {
   gatherNetworkInfo,
   parseDefaultRouteInterface,
   pickByNameHeuristic,
 } from './network';
 import type { NetworkInfo } from './network';
+import {
+  gatherHostInfo,
+  refreshNetwork,
+} from './runtime';
 import type {
   HostInfoConfig,
   HostInfoState,

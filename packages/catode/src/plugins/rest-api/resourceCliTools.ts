@@ -2,7 +2,6 @@ import {
   stderr,
   stdout,
 } from 'node:process';
-import { stringify as stringifyYaml } from 'yaml';
 import type {
   Argv,
   Tool,
@@ -193,7 +192,7 @@ async function runRead(
   json: boolean,
 ): Promise<void> {
   const base = await resolveRestBaseUrl(ctx.argv);
-  emit(
+  await emit(
     await restRequest(`${base}/${path}`),
     json,
   );
@@ -211,7 +210,7 @@ async function runWrite(
     return;
   }
   const base = await resolveRestBaseUrl(ctx.argv);
-  emit(
+  await emit(
     await restRequest(
       `${base}/${path}`,
       {
@@ -244,10 +243,10 @@ async function runDelete(
   }
 }
 
-function emit(
+async function emit(
   result: RestResult,
   json: boolean,
-): void {
+): Promise<void> {
   if (!result.ok) {
     fail(result.error);
     return;
@@ -256,16 +255,16 @@ function emit(
     stdout.write('ok\n');
     return;
   }
-  stdout.write(`${formatOutput(
+  stdout.write(`${await formatOutput(
     result.data,
     json,
   )}\n`);
 }
 
-function formatOutput(
+async function formatOutput(
   data: unknown,
   json: boolean,
-): string {
+): Promise<string> {
   if (json) {
     return JSON.stringify(
       data,
@@ -273,7 +272,8 @@ function formatOutput(
       2,
     );
   }
-  return stringifyYaml(data).trimEnd(); // yaml.stringify always appends a trailing newline.
+  const { stringify } = await import('yaml');
+  return stringify(data).trimEnd(); // yaml.stringify always appends a trailing newline.
 }
 
 function parseJsonObject(raw: string): Record<string, unknown> | undefined {

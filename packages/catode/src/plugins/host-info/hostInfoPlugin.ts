@@ -1,21 +1,7 @@
-import { hostname } from 'node:os';
-import { isDeepStrictEqual } from 'node:util';
-import type { Logger } from '@/core/logger';
-import type {
-  Plugin,
-  PluginContext,
-} from '@/core/plugin';
+import type { Plugin } from '@/core/plugin';
 import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
 import { hostInfoConfigSchema } from './configSchema';
-import { getCpuInfo } from './cpu';
-import { gatherNetworkInfo } from './network';
-import type {
-  NetworkReading,
-  NetworkWarning,
-} from './network';
-import { getOsInfo } from './os';
-import { getSdCardInfo } from './sd';
 import type {
   HostInfoConfig,
   HostInfoState,
@@ -36,6 +22,7 @@ export const hostInfoPlugin: Plugin<HostInfoConfig> = {
   resources: [hostInfoResource],
 
   async onRegister(context) {
+    const { gatherHostInfo } = await import('./runtime');
     let info: HostInfoState;
     try {
       info = await gatherHostInfo(
@@ -65,7 +52,8 @@ export const hostInfoPlugin: Plugin<HostInfoConfig> = {
     });
   },
 
-  onStart(context) {
+  async onStart(context) {
+    const { refreshNetwork } = await import('./runtime');
     let failing = false;
     const timer = setInterval(
       () => {
@@ -89,88 +77,3 @@ export const hostInfoPlugin: Plugin<HostInfoConfig> = {
     context.onCleanup(() => clearInterval(timer));
   },
 };
-
-export async function refreshNetwork(
-  context: PluginContext<HostInfoConfig>,
-  read: () => Promise<NetworkReading> = () => gatherNetworkInfo(
-    context.config.network.interface,
-    context.config.paths.route,
-  ),
-): Promise<void> {
-  const {
-    network,
-    warnings,
-  } = await read();
-  if (isDeepStrictEqual(
-    network,
-    context.store.slice<HostInfoState>('host-info').get().network,
-  )) {
-    return;
-  }
-  logWarnings(
-    context.logger,
-    warnings,
-  );
-  context.logger.info(
-    {
-      primary: network.primary,
-      addresses: network.interfaces.flatMap((iface) => iface.addresses.map((entry) => `${iface.name} ${entry.address}`)),
-    },
-    'host-info: network interfaces changed',
-  );
-  context.bus.emit(
-    'host-info:network-changed',
-    { network },
-  );
-}
-
-function logWarnings(
-  logger: Logger,
-  warnings: NetworkWarning[],
-): void {
-  for (const warning of warnings) {
-    logger.warn(
-      warning.details,
-      warning.message,
-    );
-  }
-}
-
-export async function gatherHostInfo(
-  config: HostInfoConfig,
-  deviceName: string,
-  logger: Logger,
-): Promise<HostInfoState> {
-  const [
-    os,
-    cpu,
-    sd,
-    network,
-  ] = await Promise.all([
-    getOsInfo(logger),
-    getCpuInfo(
-      config.paths.cpuinfo,
-      logger,
-    ),
-    getSdCardInfo(
-      config.paths.cid,
-      logger,
-    ),
-    gatherNetworkInfo(
-      config.network.interface,
-      config.paths.route,
-    ),
-  ]);
-  logWarnings(
-    logger,
-    network.warnings,
-  );
-  return {
-    name: deviceName,
-    hostname: hostname(),
-    os,
-    cpu,
-    sd,
-    network: network.network,
-  };
-}

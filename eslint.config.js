@@ -208,9 +208,9 @@ export default tseslint.config(
     // ARE the transport layer. They still route zod / yargs through the
     // framework like every other plugin.
     files: [
-      'packages/catode/src/plugins/rest-api/restApiPlugin.ts',
-      'packages/catode/src/plugins/dev-http/devHttpPlugin.ts',
-      'packages/catode/src/plugins/renderer-bridge/rendererBridgePlugin.ts',
+      'packages/catode/src/plugins/rest-api/runtime.ts',
+      'packages/catode/src/plugins/dev-http/runtime.ts',
+      'packages/catode/src/plugins/renderer-bridge/runtime.ts',
     ],
     rules: {
       'no-restricted-imports': [

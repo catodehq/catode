@@ -10,7 +10,7 @@ describe(
   () => {
     const source = readFileSync(
       new URL(
-        './restApiPlugin.ts',
+        './runtime.ts',
         import.meta.url,
       ),
       'utf8',

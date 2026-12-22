@@ -16,7 +16,7 @@ import {
   createTestHarness,
   removeTestDataDir,
 } from '@/core/testing';
-import { buildServer } from './devHttpPlugin';
+import { buildServer } from './runtime';
 
 declare module '@catode/catode' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface

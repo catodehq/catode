@@ -12,7 +12,7 @@ import type { HttpRequest } from '@/core/http';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { plugin as authPlugin } from '@/plugins/auth';
-import { authorizeBridgeConnection } from './rendererBridgePlugin';
+import { authorizeBridgeConnection } from './runtime';
 
 const REMOTE = '203.0.113.5';
 

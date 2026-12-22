@@ -21,7 +21,7 @@ import { plugin as layoutsPlugin } from '@/plugins/layouts';
 import { plugin as lockPlugin } from '@/plugins/lock';
 import { plugin as screensPlugin } from '@/plugins/screens';
 import { plugin as screenshotsPlugin } from '@/plugins/screenshots';
-import { buildServer } from './restApiPlugin';
+import { buildServer } from './runtime';
 
 // A 1x1 transparent PNG.
 const TINY_PNG_BASE64

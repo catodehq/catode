@@ -1,4 +1,4 @@
-import * as chrono from 'chrono-node';
+import * as chrono from 'chrono-node/en';
 import parseDuration from 'parse-duration';
 import { z } from 'zod';
 import { createError } from '@/lib/errors';

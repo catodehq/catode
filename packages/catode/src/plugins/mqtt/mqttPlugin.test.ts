@@ -12,13 +12,13 @@ import type { TestHarness } from '@/core/testing';
 import { createTestHarness } from '@/core/testing';
 import { isAppError } from '@/lib/errors';
 import { mqttConfigSchema } from './configSchema';
+import { mqttPlugin } from './mqttPlugin';
 import {
   commandAuthorizer,
   handleCommandMessage,
-  mqttPlugin,
   startMqttClient,
-} from './mqttPlugin';
-import type { CommandDispatch } from './mqttPlugin';
+} from './runtime';
+import type { CommandDispatch } from './runtime';
 import {
   commandResultTopic,
   commandTopic,
