@@ -1,6 +1,5 @@
 import { readFile } from 'node:fs/promises';
 import { networkInterfaces } from 'node:os';
-import type { Logger } from '@/core/logger';
 import { createError } from '@/lib/errors';
 
 export const DEFAULT_ROUTE_PATH = '/proc/net/route';
@@ -25,36 +24,53 @@ export type NetworkInfo = {
   primary: string | null;
 };
 
+export type NetworkWarning = {
+  message: string;
+  details: Record<string, unknown>;
+};
+
+// Warnings are returned, not logged: the caller reads repeatedly and decides when one is news.
+export type NetworkReading = {
+  network: NetworkInfo;
+  warnings: NetworkWarning[];
+};
+
+type SystemInterfaces = ReturnType<typeof networkInterfaces>;
+
 export async function gatherNetworkInfo(
   configInterface: string | undefined,
   routePath: string | undefined,
-  logger: Logger,
-): Promise<NetworkInfo> {
-  const raw = listExternalInterfaces();
+  system: SystemInterfaces = networkInterfaces(),
+): Promise<NetworkReading> {
+  const warnings: NetworkWarning[] = [];
+  const raw = listExternalInterfaces(system);
   const primary = await detectPrimaryInterface(
     raw.map((iface) => iface.name),
     configInterface,
     routePath,
-    logger,
+    warnings,
   );
   const interfaces: NetworkInterface[] = raw.map((iface) => ({
     ...iface,
     primary: iface.name === primary,
   }));
   return {
-    interfaces,
-    primary,
+    network: {
+      interfaces,
+      primary,
+    },
+    warnings,
   };
 }
 
-function listExternalInterfaces(): Array<{ name: string;
+function listExternalInterfaces(system: SystemInterfaces): Array<{ name: string;
   addresses: NetworkAddress[]; }> {
   const out: Array<{ name: string;
     addresses: NetworkAddress[]; }> = [];
   for (const [
     name,
     list,
-  ] of Object.entries(networkInterfaces())) {
+  ] of Object.entries(system)) {
     if (!list) {
       continue;
     }
@@ -80,7 +96,7 @@ async function detectPrimaryInterface(
   candidates: string[],
   configInterface: string | undefined,
   routePath: string | undefined,
-  logger: Logger,
+  warnings: NetworkWarning[],
 ): Promise<string | null> {
   if (candidates.length === 0) {
     return null;
@@ -89,17 +105,17 @@ async function detectPrimaryInterface(
     if (candidates.includes(configInterface)) {
       return configInterface;
     }
-    logger.warn(
-      {
+    warnings.push({
+      message: 'host-info: configured primary interface not found; falling back to auto-detection',
+      details: {
         configInterface,
         candidates,
       },
-      'host-info: configured primary interface not found; falling back to auto-detection',
-    );
+    });
   }
   const fromRoute = await readDefaultRouteInterface(
     routePath,
-    logger,
+    warnings,
   );
   if (fromRoute !== null && candidates.includes(fromRoute)) {
     return fromRoute;
@@ -109,7 +125,7 @@ async function detectPrimaryInterface(
 
 async function readDefaultRouteInterface(
   routePath: string | undefined,
-  logger: Logger,
+  warnings: NetworkWarning[],
 ): Promise<string | null> {
   const path = routePath ?? DEFAULT_ROUTE_PATH;
   let content: string;
@@ -130,13 +146,13 @@ async function readDefaultRouteInterface(
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
       return null;
     }
-    logger.warn(
-      {
+    warnings.push({
+      message: 'host-info: failed to read route table source',
+      details: {
         err,
         path,
       },
-      'host-info: failed to read route table source',
-    );
+    });
     return null;
   }
   return parseDefaultRouteInterface(content);

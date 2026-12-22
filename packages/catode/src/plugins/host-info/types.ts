@@ -15,3 +15,10 @@ export type HostInfoState = {
   sd: SdCardInfo | null;
   network: NetworkInfo;
 };
+
+declare module '@catode/catode' {
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
+  interface EventMap {
+    'host-info:network-changed': { network: NetworkInfo };
+  }
+}

@@ -1,7 +1,4 @@
-import {
-  createResource,
-  Show,
-} from 'solid-js';
+import { Show } from 'solid-js';
 import type { JSX } from 'solid-js';
 import { hostInfo } from '@/api/resources';
 import type {
@@ -9,6 +6,7 @@ import type {
   HostInfo,
 } from '@/api/types';
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol';
+import { createLiveResource } from '@/lib/createLiveResource';
 import {
   formatBytes,
   formatUptime,
@@ -40,7 +38,10 @@ const osLabel = (info: HostInfo): string => {
 };
 
 export function DeviceCard(props: { info: DeviceInfo | undefined }): JSX.Element {
-  const [host] = createResource(hostInfo.get);
+  const host = createLiveResource(
+    hostInfo.get,
+    ['host-info'],
+  );
 
   return (
     <Panel>

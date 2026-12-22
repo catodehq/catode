@@ -22,11 +22,14 @@ import { parseCpuInfo } from './cpu';
 import {
   gatherHostInfo,
   hostInfoPlugin,
+  refreshNetwork,
 } from './hostInfoPlugin';
 import {
+  gatherNetworkInfo,
   parseDefaultRouteInterface,
   pickByNameHeuristic,
 } from './network';
+import type { NetworkInfo } from './network';
 import type {
   HostInfoConfig,
   HostInfoState,
@@ -355,6 +358,180 @@ describe(
           expect(caught.component).toBe('plugin:host-info');
           expect(caught.cause).toBeDefined();
         }
+      },
+    );
+  },
+);
+
+const address = (ip: string) => ({
+  address: ip,
+  netmask: '255.255.255.0',
+  family: 'IPv4' as const,
+  mac: '02:00:00:00:00:01',
+  internal: false,
+  cidr: `${ip}/24`,
+});
+
+const LOOPBACK = {
+  ...address('127.0.0.1'),
+  internal: true,
+};
+
+describe(
+  'gatherNetworkInfo',
+  () => {
+    it(
+      'lists external interfaces only and reports no warnings by default',
+      async () => {
+        const reading = await gatherNetworkInfo(
+          undefined,
+          undefined,
+          {
+            lo: [LOOPBACK],
+            eth9: [address('10.0.0.5')],
+          },
+        );
+        expect(reading.network.interfaces.map((iface) => iface.name)).toEqual(['eth9']);
+        expect(reading.network.interfaces[0]?.addresses[0]?.address).toBe('10.0.0.5');
+        expect(reading.warnings).toEqual([]);
+      },
+    );
+
+    it(
+      'is empty before any interface has an address',
+      async () => {
+        const reading = await gatherNetworkInfo(
+          'wlan0',
+          undefined,
+          { lo: [LOOPBACK] },
+        );
+        expect(reading.network).toEqual({
+          interfaces: [],
+          primary: null,
+        });
+        expect(reading.warnings).toEqual([]);
+      },
+    );
+
+    it(
+      'returns a warning instead of logging when the pinned interface is absent',
+      async () => {
+        const reading = await gatherNetworkInfo(
+          'wlan0',
+          undefined,
+          { eth9: [address('10.0.0.5')] },
+        );
+        expect(reading.network.primary).toBe('eth9');
+        expect(reading.warnings).toHaveLength(1);
+        expect(reading.warnings[0]?.details).toMatchObject({ configInterface: 'wlan0' });
+      },
+    );
+  },
+);
+
+describe(
+  'refreshNetwork',
+  () => {
+    let harness: TestHarness;
+    const changes: NetworkInfo[] = [];
+
+    const withDhcpLease: NetworkInfo = {
+      interfaces: [
+        {
+          name: 'wlan0',
+          primary: true,
+          addresses: [
+            {
+              family: 'IPv4',
+              address: '192.168.1.50',
+              netmask: '255.255.255.0',
+              mac: '02:00:00:00:00:01',
+              cidr: '192.168.1.50/24',
+            },
+          ],
+        },
+      ],
+      primary: 'wlan0',
+    };
+
+    const reading = (network: NetworkInfo) => () => Promise.resolve({
+      network,
+      warnings: [],
+    });
+
+    const state = () => harness.store.slice<HostInfoState>('host-info').get();
+
+    beforeEach(async () => {
+      changes.length = 0;
+      harness = await createTestHarness({
+        prefix: 'catode-hostinfo-live-',
+        plugins: [hostInfoPlugin],
+      });
+      await hostInfoPlugin.onRegister?.(harness.pluginContextFor<HostInfoConfig>('host-info'));
+      harness.bus.on(
+        'host-info:network-changed',
+        ({ network }) => {
+          changes.push(network);
+        },
+      );
+    });
+
+    afterEach(async () => {
+      await harness.cleanup();
+    });
+
+    it(
+      'replaces the network part when the interfaces changed and leaves the rest alone',
+      async () => {
+        const before = state();
+        await refreshNetwork(
+          harness.pluginContextFor<HostInfoConfig>('host-info'),
+          reading(withDhcpLease),
+        );
+        expect(state().network).toEqual(withDhcpLease);
+        expect(state().cpu).toBe(before.cpu);
+        expect(state().name).toBe(before.name);
+        expect(changes).toEqual([withDhcpLease]);
+      },
+    );
+
+    it(
+      'emits nothing and keeps the state object when nothing changed',
+      async () => {
+        const context = harness.pluginContextFor<HostInfoConfig>('host-info');
+        await refreshNetwork(
+          context,
+          reading(withDhcpLease),
+        );
+        const settled = state();
+        await refreshNetwork(
+          context,
+          reading(structuredClone(withDhcpLease)),
+        );
+        expect(state()).toBe(settled);
+        expect(changes).toHaveLength(1);
+      },
+    );
+
+    it(
+      'keeps the last known state when a reading fails',
+      async () => {
+        const before = state();
+        await expect(refreshNetwork(
+          harness.pluginContextFor<HostInfoConfig>('host-info'),
+          () => Promise.reject(new Error('route table unreadable')),
+        )).rejects.toThrow('route table unreadable');
+        expect(state()).toBe(before);
+        expect(changes).toEqual([]);
+      },
+    );
+
+    it(
+      'reads the real interfaces by default without changing an unchanged state',
+      async () => {
+        const before = state();
+        await refreshNetwork(harness.pluginContextFor<HostInfoConfig>('host-info'));
+        expect(state()).toBe(before);
       },
     );
   },
