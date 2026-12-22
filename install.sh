@@ -175,20 +175,31 @@ WRAPPER
   say "catode $version is installed in $CATODE_HOME"
 
   local_bin="$HOME/.local/bin"
-  on_path=no
+  link="$local_bin/catode"
+  linked=no
+  if [ ! -e "$link" ] || [ "$(readlink "$link" 2>/dev/null)" = "$bin_dir/catode" ]; then
+    if mkdir -p "$local_bin" 2>/dev/null && ln -sf "$bin_dir/catode" "$link" 2>/dev/null; then
+      linked=yes
+    fi
+  fi
+
   case ":$PATH:" in
-    *":$bin_dir:"*) on_path=yes ;;
-    *":$local_bin:"*)
-      if [ -d "$local_bin" ] && { [ -L "$local_bin/catode" ] || [ ! -e "$local_bin/catode" ]; }; then
-        ln -sf "$bin_dir/catode" "$local_bin/catode"
-        on_path=yes
-      fi
-      ;;
+    *":$bin_dir:"*) runnable=yes ;;
+    *":$local_bin:"*) runnable=$linked ;;
+    *) runnable=no ;;
   esac
 
-  if [ "$on_path" = yes ]; then
+  if [ "$runnable" = yes ]; then
     say "Run: catode gateway"
+  elif [ "$linked" = yes ]; then
+    say "Linked as $link, but $local_bin is not on your PATH in this shell."
+    say "Log out and back in (Debian, Ubuntu and Raspberry Pi OS add it at login once it exists), or:"
+    say "  export PATH=\"$local_bin:\$PATH\""
+    say "or run it directly: $bin_dir/catode gateway"
   else
+    if [ -e "$link" ]; then
+      say "$link belongs to something else and was left unchanged."
+    fi
     say "Add it to your PATH:"
     say "  export PATH=\"$bin_dir:\$PATH\""
     say "or run it directly: $bin_dir/catode gateway"

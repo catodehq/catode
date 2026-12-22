@@ -13,6 +13,9 @@ This installs catode for the current user under `~/.catode`, together with its
 own Node.js. Nothing is installed system-wide and nothing needs root. The machine
 needs `curl` or `wget`, `tar` and `sha256sum`.
 
+The `catode` command is linked as `~/.local/bin/catode`. If that directory did not
+exist before, log out and back in once so it is on your `PATH`.
+
 catode runs on Linux only: x64, arm64 and 32-bit ARM, with glibc.
 
 | Variable | Effect | Default |
