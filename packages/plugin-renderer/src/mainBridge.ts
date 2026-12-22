@@ -1,8 +1,4 @@
-import {
-  BrowserWindow,
-  desktopCapturer,
-  screen,
-} from 'electron';
+import { BrowserWindow } from 'electron';
 import WebSocket from 'ws';
 import type {
   WSClientMessage,
@@ -124,56 +120,42 @@ async function handleCapture(
   config: RendererConfig,
   socket: WebSocket,
 ): Promise<void> {
-  try {
-    const png = await capturePrimaryDisplay();
-    sendIfOpen(
-      socket,
-      {
-        type: 'screenshot',
-        payload: {
-          renderer: config.rendererName,
-          png: png.toString('base64'),
-        },
-      },
-    );
-  } catch (error) {
+  const png = await captureWindow().catch((error: unknown) => {
     console.error(
-      'catode-renderer: desktop capture failed',
+      'catode-renderer: capture failed',
       error,
     );
+    return null;
+  });
+  if (png === null) {
+    return;
   }
+  sendIfOpen(
+    socket,
+    {
+      type: 'screenshot',
+      payload: {
+        renderer: config.rendererName,
+        png: png.toString('base64'),
+      },
+    },
+  );
 }
 
-async function capturePrimaryDisplay(): Promise<Buffer> {
-  // Falls back to {x:0,y:0} if no window is open yet, which resolves to the primary display.
-  const win = BrowserWindow.getAllWindows()[0];
-  const bounds = win?.getBounds() ?? {
-    x: 0,
-    y: 0,
-  };
-  const display = screen.getDisplayNearestPoint({
-    x: bounds.x,
-    y: bounds.y,
-  });
-  const {
-    width,
-    height,
-  } = display.size;
-  const scale = display.scaleFactor;
-
-  const sources = await desktopCapturer.getSources({
-    types: ['screen'],
-    thumbnailSize: {
-      width: Math.round(width * scale),
-      height: Math.round(height * scale),
-    },
-  });
-
-  const source = sources.find((s) => Number(s.display_id) === display.id) ?? sources[0];
-  if (source === undefined) {
-    throw new Error('no screen sources available from desktopCapturer');
+// The window's own pixels, channels included. Reading the desktop instead is not possible on Wayland
+// without a portal prompt on the display.
+async function captureWindow(): Promise<Buffer | null> {
+  const window = BrowserWindow.getAllWindows()[0];
+  if (window === undefined) {
+    console.error('catode-renderer: capture requested before the window exists');
+    return null;
   }
-  return source.thumbnail.toPNG();
+  const image = await window.webContents.capturePage();
+  if (image.isEmpty()) {
+    console.error('catode-renderer: the window returned an empty capture');
+    return null;
+  }
+  return image.toPNG();
 }
 
 function sendIfOpen(
