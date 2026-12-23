@@ -443,5 +443,69 @@ describe(
         expect(res.statusCode).toBe(401);
       },
     );
+
+    describe(
+      'GET /api/v1 tells the caller its own access',
+      () => {
+        const accessOf = async (
+          authEnabled: boolean,
+          request: (s: Awaited<ReturnType<typeof setup>>) => Promise<Record<string, unknown>>,
+        ) => {
+          const s = await setup(authEnabled);
+          harness = s.harness;
+          api = s.api;
+          const response = await api.inject({
+            method: 'GET',
+            url: '/api/v1',
+            ...await request(s),
+          });
+          expect(response.statusCode).toBe(200);
+          return (response.json() as { access: unknown }).access;
+        };
+
+        it(
+          'open when authentication is off',
+          async () => {
+            expect(await accessOf(
+              false,
+              async () => ({ remoteAddress: REMOTE }),
+            )).toEqual({ via: 'open' });
+          },
+        );
+
+        it(
+          'the role a trusted network grants',
+          async () => {
+            expect(await accessOf(
+              true,
+              async () => ({}),
+            )).toEqual({
+              via: 'network',
+              role: 'admin',
+            });
+          },
+        );
+
+        it(
+          'the role and the name of the access client behind a token',
+          async () => {
+            expect(await accessOf(
+              true,
+              async (s) => ({
+                remoteAddress: REMOTE,
+                headers: bearer(await pair(
+                  s.harness,
+                  'operator',
+                )),
+              }),
+            )).toEqual({
+              via: 'token',
+              role: 'operator',
+              client: 'operator-client',
+            });
+          },
+        );
+      },
+    );
   },
 );

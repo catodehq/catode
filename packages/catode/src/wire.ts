@@ -1,6 +1,9 @@
 import type { WSMessage as BridgeMessage } from '@/plugins/renderer-bridge';
 
-export type { Role } from '@/core/auth';
+export type {
+  AccessInfo,
+  Role,
+} from '@/core/auth';
 export type { AccessClient } from '@/plugins/auth';
 export type {
   Certificate,

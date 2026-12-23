@@ -15,6 +15,7 @@ import {
   validatorCompiler,
 } from 'fastify-type-provider-zod';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { describeAccess } from '@/core/auth';
 import { httpAuthnRequest } from '@/core/authn';
 import type { Operation } from '@/core/authz';
 import type { Command } from '@/core/command';
@@ -33,6 +34,7 @@ import {
   plainMessage,
 } from '@/lib/errors';
 import type { AppError } from '@/lib/errors';
+import { version } from '../../../package.json';
 import { registerChangeStream } from './changeStream';
 import { API_PREFIX } from './httpHelpers';
 import { mountResource } from './mountResource';
@@ -89,11 +91,16 @@ export async function buildServer(
 
   app.get(
     API_PREFIX,
-    async () => ({
+    async (request) => ({
       name: context.deviceName,
+      version,
       hostname: hostname(),
       uptime: uptime(),
       networks: filterNetworks(networkInterfaces()),
+      access: describeAccess(await context.authn.authenticate(httpAuthnRequest(
+        request as HttpRequest,
+        trustProxy,
+      ))),
     }),
   );
 

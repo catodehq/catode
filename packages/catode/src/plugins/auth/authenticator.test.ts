@@ -111,6 +111,7 @@ describe(
           kind: 'principal',
           role: 'admin',
           clientId: '127.0.0.1',
+          via: 'network',
         });
       },
     );
@@ -159,6 +160,7 @@ describe(
           kind: 'principal',
           role: 'admin',
           clientId: '127.0.0.1',
+          via: 'network',
         });
       },
     );
@@ -176,6 +178,8 @@ describe(
           kind: 'principal',
           role: 'admin',
           clientId: adminId,
+          via: 'token',
+          name: 'admin-client',
         });
       },
     );

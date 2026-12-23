@@ -28,6 +28,7 @@ function build(): Authorizer {
 const principal = (role: Role): AuthResult => ({
   kind: 'principal',
   role,
+  via: 'token',
 });
 const ANONYMOUS: AuthResult = { kind: 'anonymous' };
 const DISABLED: AuthResult = { kind: 'disabled' };

@@ -72,10 +72,12 @@ export type { ResourceDescriptor } from './core/resource';
 export {
   ROLES,
   ROLE_RANK,
+  describeAccess,
   hasRole,
   roleSchema,
 } from './core/auth';
 export type {
+  AccessInfo,
   AuthResult,
   Principal,
   Role,

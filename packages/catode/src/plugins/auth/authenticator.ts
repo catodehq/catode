@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { ROLE_RANK } from '@/core/auth';
 import type {
   AuthResult,
+  Principal,
   Role,
 } from '@/core/auth';
 import type { AuthnRequest } from '@/core/authn';
@@ -23,8 +24,7 @@ export function resolvePrincipal(
   runtime: AuthRuntime,
 ): AuthResult {
   // Token evaluated first so it wins an exact-rank tie (carries a specific identity).
-  const candidates: { role: Role;
-    clientId: string; }[] = [];
+  const candidates: Principal[] = [];
 
   if (request.token !== undefined) {
     const client = resolveToken(
@@ -35,6 +35,8 @@ export function resolvePrincipal(
       candidates.push({
         role: client.role,
         clientId: client.id,
+        via: 'token',
+        name: client.name,
       });
     }
   }
@@ -44,6 +46,7 @@ export function resolvePrincipal(
       candidates.push({
         role,
         clientId: request.trustedSourceAddress,
+        via: 'network',
       });
     }
   }
@@ -57,8 +60,7 @@ export function resolvePrincipal(
   ) => (ROLE_RANK[b.role] > ROLE_RANK[a.role] ? b : a));
   return {
     kind: 'principal',
-    role: best.role,
-    clientId: best.clientId,
+    ...best,
   };
 }
 
@@ -66,7 +68,8 @@ function resolveToken(
   token: string,
   store: Store,
 ): { role: Role;
-  id: string; } | undefined {
+  id: string;
+  name: string; } | undefined {
   const hash = sha256Hex(token);
   const access = store.slice<AuthState>('access').get();
   for (const client of Object.values(access)) {
@@ -78,6 +81,7 @@ function resolveToken(
       return {
         role: client.role,
         id: client.id,
+        name: client.name,
       };
     }
   }

@@ -30,12 +30,14 @@ describe(
             ? {
                 kind: 'principal',
                 role: 'operator',
+                via: 'token',
               }
             : { kind: 'anonymous' });
         expect(authn.hasHandler()).toBe(true);
         expect(await authn.authenticate({ token: 'good' })).toEqual({
           kind: 'principal',
           role: 'operator',
+          via: 'token',
         });
         expect(await authn.authenticate(ANON)).toEqual({ kind: 'anonymous' });
       },

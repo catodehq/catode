@@ -311,6 +311,7 @@ export function commandAuthorizer(
       ? {
           kind: 'principal',
           role,
+          via: 'config',
         }
       : { kind: 'disabled' };
     return authz.authorize(

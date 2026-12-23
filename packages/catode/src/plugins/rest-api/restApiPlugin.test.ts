@@ -21,6 +21,7 @@ import { plugin as layoutsPlugin } from '@/plugins/layouts';
 import { plugin as lockPlugin } from '@/plugins/lock';
 import { plugin as outputsPlugin } from '@/plugins/outputs';
 import { plugin as screenshotsPlugin } from '@/plugins/screenshots';
+import { version } from '../../../package.json';
 import { buildServer } from './runtime';
 
 // A 1x1 transparent PNG.
@@ -134,6 +135,10 @@ describe(
         expect(typeof body.hostname).toBe('string');
         expect(typeof body.uptime).toBe('number');
         expect(typeof body.networks).toBe('object');
+        expect(response.json()).toMatchObject({
+          version,
+          access: { via: 'open' },
+        });
       },
     );
 
