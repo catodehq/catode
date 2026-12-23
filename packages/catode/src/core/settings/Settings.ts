@@ -3,6 +3,7 @@ import type { ZodType } from 'zod';
 import type { CommandRegistry } from '@/core/command';
 import type { EventBus } from '@/core/events';
 import type { Logger } from '@/core/logger';
+import { findReferences } from '@/core/reference';
 import { createReducer } from '@/core/storage';
 import type {
   DeepReadonly,
@@ -31,13 +32,28 @@ export type SettingsOptions = {
   logger: Logger;
 };
 
+function invalidSettings(
+  plugin: string,
+  cause: z.ZodError,
+): Error {
+  return createError({
+    name: 'SettingsInvalidError',
+    component: 'settings',
+    message: `Invalid settings for '${plugin}': ${describeIssues(cause)}`,
+    cause,
+    metadata: { plugin },
+  });
+}
+
 export class Settings {
   private readonly entries = new Map<string, Entry>();
   private readonly slice: SliceHandle<SettingsState>;
+  private readonly store: Store;
   private readonly bus: EventBus;
   private readonly logger: Logger;
 
   constructor(options: SettingsOptions) {
+    this.store = options.store;
     this.bus = options.bus;
     this.logger = options.logger;
     this.slice = options.store.register<SettingsState>({
@@ -124,13 +140,21 @@ export class Settings {
     }
     const result = entry.schema.safeParse(merged);
     if (!result.success) {
-      throw createError({
-        name: 'SettingsInvalidError',
-        component: 'settings',
-        message: `Invalid settings for '${plugin}': ${describeIssues(result.error)}`,
-        cause: result.error,
-        metadata: { plugin },
-      });
+      throw invalidSettings(
+        plugin,
+        result.error,
+      );
+    }
+    const dangling = this.danglingReferences(
+      entry.schema,
+      previous,
+      result.data,
+    );
+    if (dangling !== undefined) {
+      throw invalidSettings(
+        plugin,
+        dangling,
+      );
     }
     this.bus.emit(
       'settings:changed',
@@ -140,6 +164,45 @@ export class Settings {
         next: result.data,
       },
     );
+  }
+
+  /**
+   * Only references that are new: one that is already set may be missing for now
+   * (its provider is late), and must not block a change to another field.
+   */
+  private danglingReferences(
+    schema: ZodType<unknown>,
+    previous: unknown,
+    next: unknown,
+  ): z.ZodError | undefined {
+    const jsonSchema = z.toJSONSchema(schema) as Parameters<typeof findReferences>[0];
+    const known = findReferences(
+      jsonSchema,
+      previous,
+    );
+    const dangling = findReferences(
+      jsonSchema,
+      next,
+    ).filter(({
+      slice,
+      key,
+    }) => !known.some((reference) => reference.slice === slice && reference.key === key)
+      && !Object.hasOwn(
+        this.store.slice<Record<string, unknown>>(slice).get(),
+        key,
+      ));
+    return dangling.length === 0
+      ? undefined
+      : new z.ZodError(dangling.map(({
+          slice,
+          key,
+          path,
+        }) => ({
+          code: 'custom',
+          path,
+          input: key,
+          message: `'${key}' does not exist in ${slice}`,
+        })));
   }
 
   registerCommands(commands: CommandRegistry): void {

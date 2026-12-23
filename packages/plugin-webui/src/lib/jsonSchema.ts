@@ -14,6 +14,8 @@ export type JsonSchema = {
   minLength?: number;
   maxLength?: number;
   pattern?: string;
+  // The value is a key of this slice.
+  'x-reference'?: string;
 };
 
 export type FieldKind
@@ -22,6 +24,7 @@ export type FieldKind
     | 'number'
     | 'string'
     | 'enum'
+    | 'channel'
     | 'object'
     | 'freeform';
 
@@ -53,8 +56,9 @@ export function fieldKind(schema: JsonSchema): FieldKind {
     case 'boolean':
     case 'integer':
     case 'number':
-    case 'string':
       return type;
+    case 'string':
+      return schema['x-reference'] === 'channels' ? 'channel' : 'string';
     case 'object':
       return schema.properties !== undefined ? 'object' : 'freeform';
     default:

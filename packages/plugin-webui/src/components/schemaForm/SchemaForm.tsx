@@ -4,12 +4,14 @@ import {
   Match,
   Show,
   Switch,
+  untrack,
 } from 'solid-js';
 import type { JSX } from 'solid-js';
 import {
   ApiError,
   describeError,
 } from '@/api/client';
+import { channels } from '@/api/resources';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
@@ -23,6 +25,8 @@ import {
 } from '@/components/ui/flow';
 import { Select } from '@/components/ui/Select';
 import { Muted } from '@/components/ui/text';
+import { channelOptions } from '@/lib/channels';
+import { createLiveResource } from '@/lib/createLiveResource';
 import {
   asSchema,
   fieldKind,
@@ -153,6 +157,36 @@ function EnumField(props: FieldProps): JSX.Element {
       placeholder={props.required ? undefined : 'unset'}
       options={options()}
       onChange={(raw) => props.onChange(raw === UNSET ? undefined : decode(raw))}
+    />
+  );
+}
+
+function ChannelField(props: FieldProps): JSX.Element {
+  const list = createLiveResource(
+    channels.list,
+    ['channels'],
+  );
+  const current = () => (typeof props.value === 'string' ? props.value : UNSET);
+  const initial = untrack(current);
+  const options = () => {
+    const available = list();
+    return available === undefined
+      ? [{ value: current() }]
+      : channelOptions(
+          available,
+          initial,
+        );
+  };
+  return (
+    <Select
+      label={labelFor(
+        props.schema,
+        props.path,
+      )}
+      value={current()}
+      placeholder={props.required ? '— pick a channel —' : 'unset'}
+      options={options().filter((option) => option.value !== UNSET)}
+      onChange={(raw) => props.onChange(raw === UNSET ? undefined : raw)}
     />
   );
 }
@@ -336,6 +370,15 @@ function ObjectFields(props: {
               </Match>
               <Match when={fieldKind(schema) === 'integer' || fieldKind(schema) === 'number'}>
                 <NumberField
+                  path={path}
+                  schema={schema}
+                  required={required}
+                  value={value()}
+                  onChange={onChange}
+                />
+              </Match>
+              <Match when={fieldKind(schema) === 'channel'}>
+                <ChannelField
                   path={path}
                   schema={schema}
                   required={required}

@@ -221,15 +221,27 @@ describe(
         );
 
         it(
-          'keeps the configured channel when nothing provides it yet',
+          'keeps the configured channel when nothing provides it any more',
           async () => {
             const { harness } = await setup();
             dataDir = harness.dataDir;
+            await createChannel(
+              harness,
+              'ghost',
+            );
             await harness.settings.update(
               'lock',
               {
                 channel: 'ghost',
                 env: { message: 'orphan' },
+              },
+            );
+            harness.bus.emit(
+              'channels:provided',
+              {
+                provider: 'managed-channels',
+                prefix: false,
+                channels: {},
               },
             );
 

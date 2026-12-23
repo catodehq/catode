@@ -1,6 +1,7 @@
 import * as chrono from 'chrono-node/en';
 import parseDuration from 'parse-duration';
 import { z } from 'zod';
+import { REFERENCE_KEYWORD } from '@/core/reference';
 import { createError } from '@/lib/errors';
 
 const NAME_MAX_LENGTH = 256;
@@ -14,7 +15,11 @@ export const channelNameSchema = z
     'channel name must be alphanumeric, optionally with `-` or `_` in the middle',
   );
 
-/** Names any displayable channel: a bare name, or `<plugin>:<name>` for one a plugin provides. */
+/**
+ * Names any displayable channel: a bare name, or `<plugin>:<name>` for one a plugin
+ * provides. As a setting it must name an existing channel when it is set, and the
+ * web UI offers a channel picker for it.
+ */
 export const channelRefSchema = z
   .string()
   .min(1)
@@ -22,7 +27,8 @@ export const channelRefSchema = z
   .regex(
     /^(?:[a-zA-Z0-9](?:[a-zA-Z0-9_-]*[a-zA-Z0-9])?:)?[a-zA-Z0-9](?:[a-zA-Z0-9_-]*[a-zA-Z0-9])?$/,
     'channel must be a channel name, or `<plugin>:<name>` for a channel a plugin provides',
-  );
+  )
+  .meta({ [REFERENCE_KEYWORD]: 'channels' });
 
 /** Allows `:` in addition to channel-name chars — flash outputs use `flash:<base>`. */
 export const outputNameSchema = z

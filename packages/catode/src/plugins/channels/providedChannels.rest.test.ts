@@ -161,13 +161,13 @@ describe(
     );
 
     it(
-      'can be the lock screen before they are provided',
+      'can be the lock screen, also while they are not provided',
       async () => {
-        provide([]);
         await harness.settings.update(
           'lock',
           { channel: 'acme:menu' },
         );
+        provide([]);
         await harness.commands.execute(cmd(
           'lock',
           {},
