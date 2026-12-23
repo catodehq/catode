@@ -7,7 +7,8 @@ export type SettingsHandle<S> = {
     selector: (state: DeepReadonly<S>) => R,
     listener: (next: R, previous: R) => void,
   ) => () => void;
-  update: (patch: Partial<S>) => Promise<void>;
+  /** `null` for a key removes it. */
+  update: (patch: { [K in keyof S]?: S[K] | null }) => Promise<void>;
 };
 
 export type PluginSettingsApi = {

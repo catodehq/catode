@@ -5,4 +5,5 @@ export {
 export type {
   Command,
   CommandDefinition,
+  CommandGuard,
 } from './types';

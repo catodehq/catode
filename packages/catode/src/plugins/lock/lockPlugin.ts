@@ -76,10 +76,43 @@ export const lockPlugin: Plugin = {
           delete state.channel;
           delete state.env;
         },
+        'channels:deleted': (
+          state,
+          { name },
+        ) => {
+          if (state.channel === name) {
+            delete state.channel;
+            delete state.env;
+          }
+        },
       }),
     });
 
     const settings = context.settings.register<LockSettings>(lockSettingsSchema);
+
+    context.commands.guard(
+      'channels:delete',
+      ({ name }) => (settings.get().channel === name
+        ? `channel '${name}' is the lock screen's channel`
+        : undefined),
+    );
+
+    const forgetChannel = async ({ name }: { name: string }) => {
+      if (settings.get().channel === name) {
+        await settings.update({
+          channel: null,
+          env: null,
+        });
+      }
+    };
+    context.bus.on(
+      'channels:deleted',
+      forgetChannel,
+    );
+    context.onCleanup(() => context.bus.off(
+      'channels:deleted',
+      forgetChannel,
+    ));
 
     const AUTO_UNLOCK_ID = 'lock:auto-unlock';
 

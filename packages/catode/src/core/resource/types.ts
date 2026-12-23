@@ -19,6 +19,8 @@ export type CollectionResource = ResourceBase & {
     update?: string;
     delete?: string;
   };
+  /** The delete command takes `force: true` to run past its guards. Transports offer it (`?force=true`, `--force`). */
+  forceDelete?: boolean;
   bodySchema?: {
     create?: ZodType;
     update?: ZodType;

@@ -320,5 +320,116 @@ describe(
         );
       },
     );
+
+    describe(
+      'guards',
+      () => {
+        const setup = () => {
+          const registry = new CommandRegistry();
+          const handler = vi.fn();
+          registry.register({
+            name: 'channels:delete',
+            schema: z.object({
+              name: z.string(),
+              force: z.boolean().optional(),
+            }),
+            overridesGuards: ({ force }) => force === true,
+            handler,
+          });
+          return {
+            registry,
+            handler,
+          };
+        };
+
+        it(
+          'runs the command when no guard objects',
+          async () => {
+            const {
+              registry,
+              handler,
+            } = setup();
+            registry.guard(
+              'channels:delete',
+              () => undefined,
+            );
+            await registry.execute({ 'channels:delete': { name: 'news' } });
+            expect(handler).toHaveBeenCalledOnce();
+          },
+        );
+
+        it(
+          'refuses with every objection and does not run the handler',
+          async () => {
+            const {
+              registry,
+              handler,
+            } = setup();
+            registry.guard(
+              'channels:delete',
+              ({ name }) => `${name} is on output main`,
+            );
+            registry.guard(
+              'channels:delete',
+              () => undefined,
+            );
+            registry.guard(
+              'channels:delete',
+              ({ name }) => `${name} is the lock channel`,
+            );
+            await expect(registry.execute({ 'channels:delete': { name: 'news' } })).rejects.toMatchObject({
+              name: 'CommandRefusedError',
+              message: '[command] Refused: news is on output main; news is the lock channel',
+              metadata: {
+                command: 'channels:delete',
+                reasons: [
+                  'news is on output main',
+                  'news is the lock channel',
+                ],
+              },
+            });
+            expect(handler).not.toHaveBeenCalled();
+          },
+        );
+
+        it(
+          'runs past the guards when the command says its args override them',
+          async () => {
+            const {
+              registry,
+              handler,
+            } = setup();
+            const guard = vi.fn(() => 'in use');
+            registry.guard(
+              'channels:delete',
+              guard,
+            );
+            await registry.execute({
+              'channels:delete': {
+                name: 'news',
+                force: true,
+              },
+            });
+            expect(handler).toHaveBeenCalledOnce();
+            expect(guard).not.toHaveBeenCalled();
+          },
+        );
+
+        it(
+          'checks the args before asking the guards',
+          async () => {
+            const { registry } = setup();
+            const guard = vi.fn(() => 'in use');
+            registry.guard(
+              'channels:delete',
+              guard,
+            );
+            await expect(registry.execute({ 'channels:delete': { name: 42 } }))
+              .rejects.toMatchObject({ name: 'InvalidCommandArgsError' });
+            expect(guard).not.toHaveBeenCalled();
+          },
+        );
+      },
+    );
   },
 );

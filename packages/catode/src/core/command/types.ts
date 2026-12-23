@@ -8,7 +8,12 @@ export type CommandDefinition<S extends z.ZodType = z.ZodType> = {
   handler: (args: z.infer<S>) => Promise<void> | void;
   /** Minimum role to dispatch via an authenticated transport. Defaults to `operator`. */
   requiredRole?: Role;
+  /** True when these args ask to run even though a guard objects (a `force` flag). Unset = guards always hold. */
+  overridesGuards?: (args: z.infer<S>) => boolean;
 };
+
+/** Why a command should not run with these args, or `undefined` when there is no objection. */
+export type CommandGuard<A = Record<string, unknown>> = (args: A) => string | undefined;
 
 export type Command = Record<string, unknown>;
 

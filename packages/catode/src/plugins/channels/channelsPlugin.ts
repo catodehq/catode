@@ -42,6 +42,7 @@ export const channelsResource: ResourceDescriptor = {
     update: 'channels:update',
     delete: 'channels:delete',
   },
+  forceDelete: true,
   bodySchema: {
     create: channelSchema,
     update: channelPatchSchema,
@@ -136,8 +137,12 @@ export const channelsPlugin: Plugin = {
 
     context.commands.register({
       name: 'channels:delete',
-      description: 'Delete a channel',
-      schema: z.object({ name: channelNameSchema }),
+      description: 'Delete a channel. Refused while something shows it, unless `force` is set: then it is removed there too',
+      schema: z.object({
+        name: channelNameSchema,
+        force: z.boolean().optional(),
+      }),
+      overridesGuards: ({ force }) => force === true,
       handler: ({ name }) => {
         if (slice.get()[name] === undefined) {
           throw context.createError({

@@ -9,6 +9,13 @@ import { z } from '@/core/zod';
 import { createError } from '@/lib/errors';
 import { notFound } from './httpHelpers';
 
+const forceQuerySchema = z.object({
+  force: z.enum([
+    'true',
+    'false',
+  ]).optional(),
+});
+
 export function mountResource(
   app: HttpServer,
   context: PluginContext,
@@ -144,15 +151,22 @@ export function mountResource(
       `${base}/:${key}`,
       {
         config: { command: deleteCommand },
-        schema: { params: paramsSchema },
+        schema: {
+          params: paramsSchema,
+          querystring: descriptor.forceDelete === true ? forceQuerySchema : z.object({}),
+        },
       },
       async (
         request,
         reply,
       ) => {
+        const force = (request.query as { force?: string }).force === 'true';
         await context.commands.execute(cmd(
           deleteCommand,
-          { [key]: idOf(request.params) },
+          {
+            [key]: idOf(request.params),
+            ...(force ? { force: true } : {}),
+          },
         ));
         reply.code(204).send();
       },

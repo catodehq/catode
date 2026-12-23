@@ -11,6 +11,7 @@ import type { CommandMap } from '@catode/catode';
 import type {
   Command,
   CommandDefinition,
+  CommandGuard,
   ExecuteOptions,
 } from './types';
 
@@ -28,6 +29,7 @@ export function cmd(
 
 export class CommandRegistry {
   private readonly definitions = new Map<string, CommandDefinition>();
+  private readonly guards = new Map<string, CommandGuard[]>();
 
   register<S extends CommandDefinition['schema']>(definition: CommandDefinition<S>): void {
     if (this.definitions.has(definition.name)) {
@@ -41,6 +43,19 @@ export class CommandRegistry {
     this.definitions.set(
       definition.name,
       definition as CommandDefinition,
+    );
+  }
+
+  // An objection from whoever depends on what the command would change. The command's owner need not know them.
+  guard<K extends keyof CommandMap>(
+    name: K,
+    guard: CommandGuard<CommandMap[K]>,
+  ): void {
+    const guards = this.guards.get(name) ?? [];
+    guards.push(guard as CommandGuard);
+    this.guards.set(
+      name,
+      guards,
     );
   }
 
@@ -99,7 +114,34 @@ export class CommandRegistry {
         metadata: { command: name },
       });
     }
+    this.assertNotRefused(
+      definition,
+      result.data,
+    );
     await definition.handler(result.data);
+  }
+
+  private assertNotRefused(
+    definition: CommandDefinition,
+    args: unknown,
+  ): void {
+    if (definition.overridesGuards?.(args) === true) {
+      return;
+    }
+    const reasons = (this.guards.get(definition.name) ?? [])
+      .map((guard) => guard(args as Record<string, unknown>))
+      .filter((reason) => reason !== undefined);
+    if (reasons.length > 0) {
+      throw createError({
+        name: 'CommandRefusedError',
+        component: 'command',
+        message: `Refused: ${reasons.join('; ')}`,
+        metadata: {
+          command: definition.name,
+          reasons,
+        },
+      });
+    }
   }
 
   // What `execute` would accept right now, as a schema: for a command that is stored and run later.

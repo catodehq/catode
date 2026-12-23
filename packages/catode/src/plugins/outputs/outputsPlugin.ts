@@ -20,6 +20,19 @@ export const outputStateSchema = z.object({
   env: envSchema.optional(),
 });
 
+function outputsShowing(
+  state: OutputsState,
+  channel: string,
+): string[] {
+  return Object.keys(state).filter((output) => state[output]!.channel === channel);
+}
+
+function describeOutput(output: string): string {
+  return output.startsWith(FLASH_PREFIX)
+    ? `output '${output.slice(FLASH_PREFIX.length)}' as a flash`
+    : `output '${output}'`;
+}
+
 export const outputsPlugin: Plugin = {
   name: 'outputs',
   dependencies: ['channels'],
@@ -68,8 +81,32 @@ export const outputsPlugin: Plugin = {
             state[output].env = env;
           }
         },
+        'channels:deleted': (
+          state,
+          { name },
+        ) => {
+          for (const output of outputsShowing(
+            state,
+            name,
+          )) {
+            delete state[output];
+          }
+        },
       }),
     });
+
+    context.commands.guard(
+      'channels:delete',
+      ({ name }) => {
+        const outputs = outputsShowing(
+          slice.get(),
+          name,
+        );
+        return outputs.length > 0
+          ? `channel '${name}' is on ${outputs.map(describeOutput).join(', ')}`
+          : undefined;
+      },
+    );
 
     const flashTimerId = (flashOutput: string): string => `outputs:flash:${flashOutput}`;
 

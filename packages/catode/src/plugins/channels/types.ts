@@ -29,7 +29,10 @@ declare module '@catode/catode' {
       name: string;
       patch: ChannelPatch;
     };
-    'channels:delete': { name: string };
+    'channels:delete': {
+      name: string;
+      force?: boolean;
+    };
   }
 }
 

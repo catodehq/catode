@@ -124,15 +124,28 @@ function collectionTool(resource: CollectionResource): Tool {
         y = y.command(
           `delete <${key}>`,
           `Delete one by ${key}`,
-          (sub) => keyPositional(
-            sub,
-            key,
-          ),
+          (sub) => {
+            const positional = keyPositional(
+              sub,
+              key,
+            );
+            return resource.forceDelete === true
+              ? positional.option(
+                  'force',
+                  {
+                    type: 'boolean',
+                    default: false,
+                    describe: 'delete even when it is in use, and remove it there too',
+                  },
+                )
+              : positional;
+          },
           (argv) => runDelete(
             ctx,
             name,
             String(argv[key]),
             asJson(argv),
+            argv['force'] === true,
           ),
         );
       }
@@ -228,10 +241,11 @@ async function runDelete(
   name: string,
   id: string,
   json: boolean,
+  force: boolean,
 ): Promise<void> {
   const base = await resolveRestBaseUrl(ctx.argv);
   const result = await restRequest(
-    `${base}/${name}/${encodeURIComponent(id)}`,
+    `${base}/${name}/${encodeURIComponent(id)}${force ? '?force=true' : ''}`,
     { method: 'DELETE' },
   );
   if (!result.ok) {

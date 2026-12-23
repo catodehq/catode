@@ -31,6 +31,7 @@ export {
 export type {
   Command,
   CommandDefinition,
+  CommandGuard,
 } from './core/command';
 export {
   Store,
