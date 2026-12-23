@@ -118,6 +118,12 @@ export type {
   LoadInstalledPluginsOptions,
   PluginLoadFailure,
 } from './core/installedPlugins';
+export { provideChannels } from './plugins/channels';
+export type {
+  Channel,
+  ChannelDefinition,
+  ProvideChannelsOptions,
+} from './plugins/channels';
 export { resourceCliTools } from './plugins/rest-api';
 export {
   formatDoctor,
@@ -164,6 +170,7 @@ export type {
 
 export {
   channelNameSchema,
+  channelRefSchema,
   delayInputFields,
   envSchema,
   areaNameSchema,

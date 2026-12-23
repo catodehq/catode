@@ -18,6 +18,7 @@ import { plugin as certsPlugin } from '@/plugins/certs';
 import { plugin as channelsPlugin } from '@/plugins/channels';
 import { plugin as layoutsPlugin } from '@/plugins/layouts';
 import { plugin as lockPlugin } from '@/plugins/lock';
+import { plugin as managedChannelsPlugin } from '@/plugins/managed-channels';
 import { plugin as notificationsPlugin } from '@/plugins/notifications';
 import { plugin as outputsPlugin } from '@/plugins/outputs';
 import type { WSMessage } from '@/wire';
@@ -141,6 +142,7 @@ const fakeSocket = (): FakeSocket => {
 
 const RENDERER_FACING_PLUGINS = [
   channelsPlugin,
+  managedChannelsPlugin,
   outputsPlugin,
   layoutsPlugin,
   lockPlugin,
@@ -162,7 +164,7 @@ const setupHarness = async (): Promise<{
   }
   await manager.startAll();
   await harness.commands.execute({
-    'channels:create': {
+    'managed-channels:create': {
       name: 'news',
       url: 'https://example.com/news',
     },
@@ -343,7 +345,7 @@ describe(
             );
 
             await harness.commands.execute({
-              'channels:create': {
+              'managed-channels:create': {
                 name: 'cooking',
                 url: 'https://example.com/cooking',
               },
@@ -649,6 +651,7 @@ describe(
           });
           manager = new PluginManager(harness.managerContext);
           manager.register(channelsPlugin);
+          manager.register(managedChannelsPlugin);
           manager.register(outputsPlugin);
           manager.register(layoutsPlugin);
           manager.register(lockPlugin);
@@ -702,7 +705,7 @@ describe(
             const bBefore = b.messages.length;
 
             await harness.commands.execute({
-              'channels:create': {
+              'managed-channels:create': {
                 name: 'news',
                 url: 'https://example.com/news',
               },
@@ -736,7 +739,7 @@ describe(
             const bBefore = b.messages.length;
 
             await harness.commands.execute({
-              'channels:create': {
+              'managed-channels:create': {
                 name: 'news',
                 url: 'https://example.com/news',
               },

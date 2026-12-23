@@ -13,6 +13,7 @@ import {
 } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { plugin as channelsPlugin } from '@/plugins/channels';
+import { plugin as managedChannelsPlugin } from '@/plugins/managed-channels';
 import { lockPlugin } from './lockPlugin';
 import type { LockState } from './types';
 
@@ -23,6 +24,7 @@ const setup = async (): Promise<{
   const harness = await createTestHarness({ prefix: 'catode-lock-' });
   const manager = new PluginManager(harness.managerContext);
   manager.register(channelsPlugin);
+  manager.register(managedChannelsPlugin);
   manager.register(lockPlugin);
   await manager.startAll();
   return {
@@ -37,7 +39,7 @@ const createChannel = async (
   env?: Record<string, unknown>,
 ): Promise<void> => {
   await harness.commands.execute({
-    'channels:create': {
+    'managed-channels:create': {
       name,
       url: `https://example.com/${name}`,
       ...(env === undefined ? {} : { env }),
@@ -219,7 +221,7 @@ describe(
         );
 
         it(
-          'locks without a channel when the configured channel does not exist',
+          'keeps the configured channel when nothing provides it yet',
           async () => {
             const { harness } = await setup();
             dataDir = harness.dataDir;
@@ -234,9 +236,11 @@ describe(
             await harness.commands.execute({ lock: {} });
 
             const state = getLockState(harness);
-            expect(state.locked).toBe(true);
-            expect(state.channel).toBeUndefined();
-            expect(state.env).toBeUndefined();
+            expect(state).toEqual({
+              locked: true,
+              channel: 'ghost',
+              env: { message: 'orphan' },
+            });
           },
         );
 

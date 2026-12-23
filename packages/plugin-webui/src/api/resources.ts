@@ -5,8 +5,6 @@ import {
 } from '@/api/client';
 import type {
   Channel,
-  ChannelInput,
-  ChannelPatch,
   CommandEnvelope,
   Cron,
   CronInput,
@@ -17,6 +15,9 @@ import type {
   LayoutInput,
   LayoutPatch,
   LockState,
+  ManagedChannel,
+  ManagedChannelInput,
+  ManagedChannelPatch,
   Notification,
   NotificationInput,
   PluginSettings,
@@ -62,21 +63,20 @@ export const channels = {
     'GET',
     '/channels',
   ),
-  get: (name: string): Promise<Channel> => request(
-    'GET',
-    `/channels/${encode(name)}`,
-  ),
-  create: (channel: ChannelInput): Promise<Channel> => request(
+};
+
+export const managedChannels = {
+  create: (channel: ManagedChannelInput): Promise<ManagedChannel> => request(
     'POST',
-    '/channels',
+    '/managed-channels',
     channel,
   ),
   update: (
     name: string,
-    patch: ChannelPatch,
-  ): Promise<Channel> => request(
+    patch: ManagedChannelPatch,
+  ): Promise<ManagedChannel> => request(
     'PATCH',
-    `/channels/${encode(name)}`,
+    `/managed-channels/${encode(name)}`,
     patch,
   ),
   remove: (
@@ -84,7 +84,7 @@ export const channels = {
     force = false,
   ): Promise<void> => request(
     'DELETE',
-    `/channels/${encode(name)}${force ? '?force=true' : ''}`,
+    `/managed-channels/${encode(name)}${force ? '?force=true' : ''}`,
   ),
 };
 

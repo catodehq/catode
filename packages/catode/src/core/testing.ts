@@ -172,6 +172,7 @@ export async function createTestHarness(options: TestHarnessOptions = {}): Promi
     managerContext,
     pluginContextFor: <S = unknown>(plugin: string): PluginContext<S> => ({
       ...managerContext,
+      pluginName: plugin,
       plugins: options.plugins ?? [],
       logger: logger.child({ plugin }),
       settings: settings.forPlugin(plugin),

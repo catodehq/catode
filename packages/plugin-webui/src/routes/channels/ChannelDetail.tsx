@@ -11,7 +11,7 @@ import {
   ApiError,
   describeError,
 } from '@/api/client';
-import { channels } from '@/api/resources';
+import { managedChannels } from '@/api/resources';
 import {
   DetailBody,
   DetailHeader,
@@ -25,9 +25,11 @@ import {
   Actions,
   Stack,
 } from '@/components/ui/flow';
+import { isManaged } from '@/lib/channels';
 import { ChannelForm } from '@/routes/channels/ChannelForm';
 import type { ChannelFormValues } from '@/routes/channels/ChannelForm';
 import { useChannels } from '@/routes/channels/context';
+import { ProvidedChannel } from '@/routes/channels/ProvidedChannel';
 import { twc } from '@/styles/twc';
 
 const RefusalTitle = twc(
@@ -55,7 +57,7 @@ export function ChannelDetail(): JSX.Element {
       name,
       ...patch
     } = values;
-    await channels.update(
+    await managedChannels.update(
       name,
       patch,
     );
@@ -73,7 +75,7 @@ export function ChannelDetail(): JSX.Element {
     setRemoveError(null);
     setRefusal(null);
     try {
-      await channels.remove(
+      await managedChannels.remove(
         channelName,
         force,
       );
@@ -101,11 +103,13 @@ export function ChannelDetail(): JSX.Element {
           <>
             <DetailHeader>
               <DetailTitle>{current.name}</DetailTitle>
-              <ConfirmButton
-                label="Delete"
-                msIcon="delete"
-                onConfirm={() => void remove(current.name)}
-              />
+              <Show when={isManaged(current)}>
+                <ConfirmButton
+                  label="Delete"
+                  msIcon="delete"
+                  onConfirm={() => void remove(current.name)}
+                />
+              </Show>
             </DetailHeader>
             <DetailBody>
               <Stack>
@@ -143,12 +147,17 @@ export function ChannelDetail(): JSX.Element {
                     </Stack>
                   </Card>
                 </Show>
-                <ChannelForm
-                  initial={current}
-                  nameDisabled
-                  submitLabel="Save"
-                  onSubmit={save}
-                />
+                <Show
+                  when={isManaged(current)}
+                  fallback={<ProvidedChannel channel={current} />}
+                >
+                  <ChannelForm
+                    initial={current}
+                    nameDisabled
+                    submitLabel="Save"
+                    onSubmit={save}
+                  />
+                </Show>
               </Stack>
             </DetailBody>
           </>

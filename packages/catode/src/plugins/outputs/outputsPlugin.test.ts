@@ -12,17 +12,18 @@ import {
   removeTestDataDir,
 } from '@/core/testing';
 import { plugin as channelsPlugin } from '@/plugins/channels';
-import type { Channel } from '@/plugins/channels';
+import { plugin as managedChannelsPlugin } from '@/plugins/managed-channels';
+import type { ManagedChannel } from '@/plugins/managed-channels';
 import { outputsPlugin } from './outputsPlugin';
 import type { OutputsState } from './types';
 
-const newsChannel: Channel = {
+const newsChannel: ManagedChannel = {
   name: 'news',
   url: 'https://example.com/news',
   privileged: false,
   interactive: false,
 };
-const cookingChannel: Channel = {
+const cookingChannel: ManagedChannel = {
   name: 'cooking',
   url: 'https://example.com/cooking',
   privileged: false,
@@ -36,10 +37,11 @@ const setupHarness = async (): Promise<{
   const harness = await createTestHarness({ prefix: 'catode-outputs-' });
   const manager = new PluginManager(harness.managerContext);
   manager.register(channelsPlugin);
+  manager.register(managedChannelsPlugin);
   manager.register(outputsPlugin);
   await manager.startAll();
-  await harness.commands.execute({ 'channels:create': newsChannel });
-  await harness.commands.execute({ 'channels:create': cookingChannel });
+  await harness.commands.execute({ 'managed-channels:create': newsChannel });
+  await harness.commands.execute({ 'managed-channels:create': cookingChannel });
   return {
     harness,
     manager,
@@ -202,7 +204,7 @@ describe(
         const { harness } = await setupHarness();
         dataDir = harness.dataDir;
         await harness.commands.execute({
-          'channels:update': {
+          'managed-channels:update': {
             name: 'news',
             patch: {
               env: {
@@ -575,6 +577,7 @@ describe(
         });
         const restarted = new PluginManager(second.managerContext);
         restarted.register(channelsPlugin);
+        restarted.register(managedChannelsPlugin);
         restarted.register(outputsPlugin);
         await restarted.setupAll();
         await second.store.rehydrate();
@@ -611,6 +614,7 @@ describe(
         });
         const restarted = new PluginManager(second.managerContext);
         restarted.register(channelsPlugin);
+        restarted.register(managedChannelsPlugin);
         restarted.register(outputsPlugin);
         await restarted.setupAll();
         await second.store.rehydrate();
@@ -637,7 +641,7 @@ describe(
         const before = harness.store.slice<OutputsState>('outputs').get();
 
         await harness.commands.execute({
-          'channels:update': {
+          'managed-channels:update': {
             name: 'news',
             patch: {
               url: 'https://example.com/other',

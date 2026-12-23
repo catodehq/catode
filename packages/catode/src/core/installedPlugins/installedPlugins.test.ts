@@ -127,6 +127,22 @@ describe(
     );
 
     it(
+      'refuses a plugin whose name cannot be a URL segment',
+      async () => {
+        const source = await writePackage(
+          root,
+          'catode-plugin-odd',
+          'export const plugin = { name: \'my/plugin\' };',
+        );
+        await expect(installPlugin(
+          dir,
+          source,
+        )).rejects.toThrow(/names its plugin 'my\/plugin'/);
+        expect(await readRegistry(dir)).toEqual({});
+      },
+    );
+
+    it(
       'installs a package, enables it, and loads its plugin export',
       async () => {
         const source = await writePackage(

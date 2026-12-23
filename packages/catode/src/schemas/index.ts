@@ -14,6 +14,16 @@ export const channelNameSchema = z
     'channel name must be alphanumeric, optionally with `-` or `_` in the middle',
   );
 
+/** Names any displayable channel: a bare name, or `<plugin>:<name>` for one a plugin provides. */
+export const channelRefSchema = z
+  .string()
+  .min(1)
+  .max(NAME_MAX_LENGTH * 2 + 1)
+  .regex(
+    /^(?:[a-zA-Z0-9](?:[a-zA-Z0-9_-]*[a-zA-Z0-9])?:)?[a-zA-Z0-9](?:[a-zA-Z0-9_-]*[a-zA-Z0-9])?$/,
+    'channel must be a channel name, or `<plugin>:<name>` for a channel a plugin provides',
+  );
+
 /** Allows `:` in addition to channel-name chars — flash outputs use `flash:<base>`. */
 export const outputNameSchema = z
   .string()

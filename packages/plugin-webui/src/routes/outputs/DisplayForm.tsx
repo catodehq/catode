@@ -17,6 +17,7 @@ import {
   Row,
 } from '@/components/ui/flow';
 import { Select } from '@/components/ui/Select';
+import { channelOptions } from '@/lib/channels';
 import { createFormErrors } from '@/lib/createFormErrors';
 import {
   mappingToYaml,
@@ -168,7 +169,10 @@ export function DisplayForm(props: Props): JSX.Element {
         value={channel()}
         error={errors.of('channel')}
         placeholder="— pick a channel —"
-        options={props.channels.map((c) => ({ value: c.name }))}
+        options={channelOptions(
+          props.channels,
+          props.initialChannel,
+        )}
         onChange={setChannel}
       />
       <Show when={props.mode === 'flash'}>

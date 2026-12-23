@@ -10,13 +10,14 @@ import {
   createTestHarness,
   removeTestDataDir,
 } from '@/core/testing';
-import { channelsPlugin } from './channelsPlugin';
+import { plugin as channelsPlugin } from '@/plugins/channels';
+import { managedChannelsPlugin } from './managedChannelsPlugin';
 import type {
-  Channel,
-  ChannelsState,
+  ManagedChannel,
+  ManagedChannelsState,
 } from './types';
 
-const sample: Channel = {
+const sample: ManagedChannel = {
   name: 'news',
   url: 'https://example.com/news',
   privileged: false,
@@ -45,11 +46,12 @@ describe(
         dataDir = harness.dataDir;
         const manager = new PluginManager(harness.managerContext);
         manager.register(channelsPlugin);
+        manager.register(managedChannelsPlugin);
         await manager.startAll();
 
-        await harness.commands.execute({ 'channels:create': sample });
+        await harness.commands.execute({ 'managed-channels:create': sample });
 
-        const state = harness.store.slice<ChannelsState>('channels').get();
+        const state = harness.store.slice<ManagedChannelsState>('managed-channels').get();
         expect(state.news).toEqual(sample);
       },
     );
@@ -61,10 +63,11 @@ describe(
         dataDir = harness.dataDir;
         const manager = new PluginManager(harness.managerContext);
         manager.register(channelsPlugin);
+        manager.register(managedChannelsPlugin);
         await manager.startAll();
 
-        await harness.commands.execute({ 'channels:create': sample });
-        await expect(harness.commands.execute({ 'channels:create': sample })).rejects.toThrow(/already exists/);
+        await harness.commands.execute({ 'managed-channels:create': sample });
+        await expect(harness.commands.execute({ 'managed-channels:create': sample })).rejects.toThrow(/already exists/);
       },
     );
 
@@ -75,10 +78,11 @@ describe(
         dataDir = harness.dataDir;
         const manager = new PluginManager(harness.managerContext);
         manager.register(channelsPlugin);
+        manager.register(managedChannelsPlugin);
         await manager.startAll();
 
         await expect(harness.commands.execute({
-          'channels:create': {
+          'managed-channels:create': {
             name: '-leading-dash',
             url: 'https://example.com',
           },
@@ -93,10 +97,11 @@ describe(
         dataDir = harness.dataDir;
         const manager = new PluginManager(harness.managerContext);
         manager.register(channelsPlugin);
+        manager.register(managedChannelsPlugin);
         await manager.startAll();
 
         await expect(harness.commands.execute({
-          'channels:create': {
+          'managed-channels:create': {
             name: 'broken',
             url: 'not a url',
           },
@@ -111,11 +116,12 @@ describe(
         dataDir = harness.dataDir;
         const manager = new PluginManager(harness.managerContext);
         manager.register(channelsPlugin);
+        manager.register(managedChannelsPlugin);
         await manager.startAll();
 
-        await harness.commands.execute({ 'channels:create': sample });
+        await harness.commands.execute({ 'managed-channels:create': sample });
         await harness.commands.execute({
-          'channels:update': {
+          'managed-channels:update': {
             name: 'news',
             patch: {
               url: 'https://example.com/world-news',
@@ -124,7 +130,7 @@ describe(
           },
         });
 
-        const state = harness.store.slice<ChannelsState>('channels').get();
+        const state = harness.store.slice<ManagedChannelsState>('managed-channels').get();
         expect(state.news).toEqual({
           name: 'news',
           url: 'https://example.com/world-news',
@@ -141,10 +147,11 @@ describe(
         dataDir = harness.dataDir;
         const manager = new PluginManager(harness.managerContext);
         manager.register(channelsPlugin);
+        manager.register(managedChannelsPlugin);
         await manager.startAll();
 
         await harness.commands.execute({
-          'channels:create': {
+          'managed-channels:create': {
             name: 'kiosk',
             url: 'https://example.com/kiosk',
             privileged: true,
@@ -152,13 +159,13 @@ describe(
           },
         });
         await harness.commands.execute({
-          'channels:update': {
+          'managed-channels:update': {
             name: 'kiosk',
             patch: { url: 'https://example.com/kiosk-2' },
           },
         });
 
-        const state = harness.store.slice<ChannelsState>('channels').get();
+        const state = harness.store.slice<ManagedChannelsState>('managed-channels').get();
         expect(state.kiosk).toEqual({
           name: 'kiosk',
           url: 'https://example.com/kiosk-2',
@@ -175,10 +182,11 @@ describe(
         dataDir = harness.dataDir;
         const manager = new PluginManager(harness.managerContext);
         manager.register(channelsPlugin);
+        manager.register(managedChannelsPlugin);
         await manager.startAll();
 
         await expect(harness.commands.execute({
-          'channels:update': {
+          'managed-channels:update': {
             name: 'ghost',
             patch: { url: 'https://example.com' },
           },
@@ -193,14 +201,15 @@ describe(
         dataDir = harness.dataDir;
         const manager = new PluginManager(harness.managerContext);
         manager.register(channelsPlugin);
+        manager.register(managedChannelsPlugin);
         await manager.startAll();
 
-        await harness.commands.execute({ 'channels:create': sample });
+        await harness.commands.execute({ 'managed-channels:create': sample });
         await harness.commands.execute({
-          'channels:delete': { name: 'news' },
+          'managed-channels:delete': { name: 'news' },
         });
 
-        const state = harness.store.slice<ChannelsState>('channels').get();
+        const state = harness.store.slice<ManagedChannelsState>('managed-channels').get();
         expect(state.news).toBeUndefined();
       },
     );
@@ -212,10 +221,11 @@ describe(
         dataDir = harness.dataDir;
         const manager = new PluginManager(harness.managerContext);
         manager.register(channelsPlugin);
+        manager.register(managedChannelsPlugin);
         await manager.startAll();
 
         await expect(harness.commands.execute({
-          'channels:delete': { name: 'ghost' },
+          'managed-channels:delete': { name: 'ghost' },
         })).rejects.toThrow(/not found/);
       },
     );
@@ -227,9 +237,10 @@ describe(
         dataDir = first.dataDir;
         const manager = new PluginManager(first.managerContext);
         manager.register(channelsPlugin);
+        manager.register(managedChannelsPlugin);
         await manager.startAll();
 
-        await first.commands.execute({ 'channels:create': sample });
+        await first.commands.execute({ 'managed-channels:create': sample });
         await first.store.flush();
 
         const second = await createTestHarness({
@@ -238,11 +249,12 @@ describe(
         });
         const restarted = new PluginManager(second.managerContext);
         restarted.register(channelsPlugin);
+        restarted.register(managedChannelsPlugin);
         await restarted.setupAll();
         await second.store.rehydrate();
         await restarted.startAll();
 
-        const state = second.store.slice<ChannelsState>('channels').get();
+        const state = second.store.slice<ManagedChannelsState>('managed-channels').get();
         expect(state.news).toEqual(sample);
       },
     );

@@ -14,6 +14,7 @@ import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { plugin as authPlugin } from '@/plugins/auth';
 import { plugin as channelsPlugin } from '@/plugins/channels';
+import { plugin as managedChannelsPlugin } from '@/plugins/managed-channels';
 import { buildServer } from './runtime';
 
 const REMOTE = '203.0.113.5';
@@ -36,6 +37,7 @@ async function setup(authEnabled: boolean): Promise<{
     prefix: 'catode-restapi-auth-',
     plugins: [
       channelsPlugin,
+      managedChannelsPlugin,
       authPlugin,
     ],
     ...(authEnabled ? { configRaw: { auth: { enabled: true } } } : {}),
@@ -43,6 +45,7 @@ async function setup(authEnabled: boolean): Promise<{
   });
   harness.settings.registerCommands(harness.commands);
   await channelsPlugin.onRegister?.(harness.pluginContextFor('channels'));
+  await managedChannelsPlugin.onRegister?.(harness.pluginContextFor('managed-channels'));
   await authPlugin.onRegister?.(harness.pluginContextFor('auth'));
   const api = await buildServer(
     harness.pluginContextFor('rest-api'),
@@ -86,6 +89,7 @@ async function setupTrustProxy(trustProxy: string[]): Promise<{
     prefix: 'catode-restapi-tp-',
     plugins: [
       channelsPlugin,
+      managedChannelsPlugin,
       authPlugin,
     ],
     configRaw: {
@@ -97,6 +101,7 @@ async function setupTrustProxy(trustProxy: string[]): Promise<{
     deviceName: 'tp-test',
   });
   await channelsPlugin.onRegister?.(harness.pluginContextFor('channels'));
+  await managedChannelsPlugin.onRegister?.(harness.pluginContextFor('managed-channels'));
   await authPlugin.onRegister?.(harness.pluginContextFor('auth'));
   const api = await buildServer(
     harness.pluginContextFor('rest-api'),
@@ -141,7 +146,7 @@ describe(
         api = s.api;
         const response = await api.inject({
           method: 'POST',
-          url: '/api/v1/channels',
+          url: '/api/v1/managed-channels',
           payload: sample,
           remoteAddress: REMOTE,
         });
@@ -157,7 +162,7 @@ describe(
         api = s.api;
         const response = await api.inject({
           method: 'GET',
-          url: '/api/v1/channels',
+          url: '/api/v1/managed-channels',
           remoteAddress: REMOTE,
         });
         expect(response.statusCode).toBe(401);
@@ -178,14 +183,14 @@ describe(
         );
         const read = await api.inject({
           method: 'GET',
-          url: '/api/v1/channels',
+          url: '/api/v1/managed-channels',
           headers: bearer(token),
           remoteAddress: REMOTE,
         });
         expect(read.statusCode).toBe(200);
         const write = await api.inject({
           method: 'POST',
-          url: '/api/v1/channels',
+          url: '/api/v1/managed-channels',
           payload: sample,
           headers: bearer(token),
           remoteAddress: REMOTE,
@@ -206,7 +211,7 @@ describe(
         );
         const response = await api.inject({
           method: 'POST',
-          url: '/api/v1/channels',
+          url: '/api/v1/managed-channels',
           payload: sample,
           headers: bearer(token),
           remoteAddress: REMOTE,
@@ -363,7 +368,7 @@ describe(
 
         const write = await api.inject({
           method: 'POST',
-          url: '/api/v1/channels',
+          url: '/api/v1/managed-channels',
           payload: sample,
           headers: bearer(secret),
           remoteAddress: REMOTE,
@@ -380,7 +385,7 @@ describe(
         api = s.api;
         const response = await api.inject({
           method: 'POST',
-          url: '/api/v1/channels',
+          url: '/api/v1/managed-channels',
           payload: sample,
           remoteAddress: '127.0.0.1',
         });
@@ -396,7 +401,7 @@ describe(
         api = s.api;
         const response = await api.inject({
           method: 'POST',
-          url: '/api/v1/channels',
+          url: '/api/v1/managed-channels',
           payload: sample,
           remoteAddress: '127.0.0.1',
           headers: { 'x-forwarded-for': REMOTE },

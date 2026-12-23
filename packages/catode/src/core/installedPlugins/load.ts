@@ -2,6 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import satisfies from 'semver/functions/satisfies.js';
 import { BUILTIN_TOOL_NAMES } from '@/cli/builtinToolNames';
+import {
+  isValidPluginName,
+  PLUGIN_NAME_RULE,
+} from '@/core/plugin';
 import type { Plugin } from '@/core/plugin';
 import { createError } from '@/lib/errors';
 import {
@@ -130,6 +134,17 @@ export async function importPlugin(
       component: 'plugin',
       message: `Package '${packageName}' does not export a catode plugin as 'plugin'`,
       metadata: { packageName },
+    });
+  }
+  if (!isValidPluginName(candidate.name)) {
+    throw createError({
+      name: 'PluginNameInvalidError',
+      component: 'plugin',
+      message: `Package '${packageName}' names its plugin '${candidate.name}': ${PLUGIN_NAME_RULE}`,
+      metadata: {
+        packageName,
+        plugin: candidate.name,
+      },
     });
   }
   return candidate as Plugin;

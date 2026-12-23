@@ -328,7 +328,7 @@ describe(
           const registry = new CommandRegistry();
           const handler = vi.fn();
           registry.register({
-            name: 'channels:delete',
+            name: 'managed-channels:delete',
             schema: z.object({
               name: z.string(),
               force: z.boolean().optional(),
@@ -350,10 +350,10 @@ describe(
               handler,
             } = setup();
             registry.guard(
-              'channels:delete',
+              'managed-channels:delete',
               () => undefined,
             );
-            await registry.execute({ 'channels:delete': { name: 'news' } });
+            await registry.execute({ 'managed-channels:delete': { name: 'news' } });
             expect(handler).toHaveBeenCalledOnce();
           },
         );
@@ -366,22 +366,22 @@ describe(
               handler,
             } = setup();
             registry.guard(
-              'channels:delete',
+              'managed-channels:delete',
               ({ name }) => `${name} is on output main`,
             );
             registry.guard(
-              'channels:delete',
+              'managed-channels:delete',
               () => undefined,
             );
             registry.guard(
-              'channels:delete',
+              'managed-channels:delete',
               ({ name }) => `${name} is the lock channel`,
             );
-            await expect(registry.execute({ 'channels:delete': { name: 'news' } })).rejects.toMatchObject({
+            await expect(registry.execute({ 'managed-channels:delete': { name: 'news' } })).rejects.toMatchObject({
               name: 'CommandRefusedError',
               message: '[command] Refused: news is on output main; news is the lock channel',
               metadata: {
-                command: 'channels:delete',
+                command: 'managed-channels:delete',
                 reasons: [
                   'news is on output main',
                   'news is the lock channel',
@@ -401,11 +401,11 @@ describe(
             } = setup();
             const guard = vi.fn(() => 'in use');
             registry.guard(
-              'channels:delete',
+              'managed-channels:delete',
               guard,
             );
             await registry.execute({
-              'channels:delete': {
+              'managed-channels:delete': {
                 name: 'news',
                 force: true,
               },
@@ -421,10 +421,10 @@ describe(
             const { registry } = setup();
             const guard = vi.fn(() => 'in use');
             registry.guard(
-              'channels:delete',
+              'managed-channels:delete',
               guard,
             );
-            await expect(registry.execute({ 'channels:delete': { name: 42 } }))
+            await expect(registry.execute({ 'managed-channels:delete': { name: 42 } }))
               .rejects.toMatchObject({ name: 'InvalidCommandArgsError' });
             expect(guard).not.toHaveBeenCalled();
           },

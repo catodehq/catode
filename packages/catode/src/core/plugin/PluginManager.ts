@@ -5,13 +5,17 @@ import {
   createError,
   ensureAppError,
 } from '@/lib/errors';
+import {
+  isValidPluginName,
+  PLUGIN_NAME_RULE,
+} from './pluginName';
 import type {
   CleanupFunction,
   Plugin,
   PluginContext,
 } from './types';
 
-export type ManagerContext = Omit<PluginContext, 'onCleanup' | 'settings' | 'config' | 'plugins' | 'createError'> & {
+export type ManagerContext = Omit<PluginContext, 'pluginName' | 'onCleanup' | 'settings' | 'config' | 'plugins' | 'createError'> & {
   settings: Settings;
   config: Config;
 };
@@ -37,6 +41,14 @@ export class PluginManager {
   }
 
   register<S>(plugin: Plugin<S>): void {
+    if (!isValidPluginName(plugin.name)) {
+      throw createError({
+        name: 'PluginNameInvalidError',
+        component: 'plugin',
+        message: `Plugin name '${plugin.name}' is invalid: ${PLUGIN_NAME_RULE}`,
+        metadata: { plugin: plugin.name },
+      });
+    }
     if (this.plugins.some((existing) => existing.name === plugin.name)) {
       throw createError({
         name: 'PluginAlreadyRegisteredError',
@@ -247,6 +259,7 @@ export class PluginManager {
     const captured = queue;
     return {
       ...this.context,
+      pluginName: plugin.name,
       plugins: this.plugins,
       logger: this.context.logger.child({ plugin: plugin.name }),
       settings: this.context.settings.forPlugin(plugin.name),

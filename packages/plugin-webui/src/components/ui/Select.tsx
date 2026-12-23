@@ -5,6 +5,7 @@ import {
 import type { JSX } from 'solid-js';
 import { FieldFrame } from '@/components/ui/FieldFrame';
 import type { FieldFrameProps } from '@/components/ui/FieldFrame';
+import { groupItems } from '@/lib/groupItems';
 import { twc } from '@/styles/twc';
 
 const Native = twc(
@@ -27,7 +28,26 @@ const Native = twc(
 export type SelectOption = {
   value: string;
   label?: string;
+  group?: string | undefined;
 };
+
+function Options(props: {
+  options: SelectOption[];
+  value: string;
+}): JSX.Element {
+  return (
+    <For each={props.options}>
+      {(option) => (
+        <option
+          value={option.value}
+          selected={option.value === props.value}
+        >
+          {option.label ?? option.value}
+        </option>
+      )}
+    </For>
+  );
+}
 
 export function Select(props: FieldFrameProps & {
   value: string;
@@ -49,14 +69,28 @@ export function Select(props: FieldFrameProps & {
         <Show when={props.placeholder}>
           <option value="">{props.placeholder}</option>
         </Show>
-        <For each={props.options}>
-          {(option) => (
-            <option
-              value={option.value}
-              selected={option.value === props.value}
+        <For each={groupItems(
+          props.options,
+          (option) => option.group,
+        )}
+        >
+          {(group) => (
+            <Show
+              when={group.name}
+              fallback={(
+                <Options
+                  options={group.items}
+                  value={props.value}
+                />
+              )}
             >
-              {option.label ?? option.value}
-            </option>
+              <optgroup label={group.name}>
+                <Options
+                  options={group.items}
+                  value={props.value}
+                />
+              </optgroup>
+            </Show>
           )}
         </For>
       </Native>

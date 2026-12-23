@@ -42,7 +42,7 @@ and one page per operator-facing resource:
 | Section   | Backing REST surface                                              | What you can do                                                                 |
 |-----------|-------------------------------------------------------------------|---------------------------------------------------------------------------------|
 | Dashboard | `GET /`, `/host-info`, `/outputs`, `/layouts`, `/lock`, `/screenshots`, `/cron`, `/webhooks`, `POST /commands` | Live overview (pushed over `GET /changes`): latest renderer screenshot + capture, per-output channel switcher with refresh/clear/cancel-flash, layout visibility toggles, lock/unlock, send a notification, fire crons / trigger webhooks |
-| Channels  | `/channels` CRUD                                                  | Create / edit / delete; script, CSS, env (YAML)                                 |
+| Channels  | `/channels` reads, `/managed-channels` writes                     | Create / edit / delete your own (script, CSS, env as YAML); channels a plugin provides are listed under its name, read-only |
 | Outputs   | `/outputs` reads, `PUT /outputs/:name/channel`, `POST /commands`  | See what an output shows (channel, each env key marked as override or channel default); display or flash a channel on it with an env override, clear, reload the page, cancel flash |
 | Layouts   | `/layouts` CRUD                                                   | Create / edit / delete; area cards beside a live preview (above them when the pane is narrow); show/hide |
 | Cron      | `/cron` CRUD, `POST /commands` → `cron:fire`                      | Create / edit / delete; enable/disable; fire now                                |

@@ -11,8 +11,6 @@ export type {
 } from '@/plugins/certs';
 export type {
   Channel,
-  ChannelInput,
-  ChannelPatch,
   ChannelsState,
 } from '@/plugins/channels';
 export type {
@@ -30,6 +28,11 @@ export type {
   LayoutsState,
 } from '@/plugins/layouts';
 export type { LockState } from '@/plugins/lock';
+export type {
+  ManagedChannel,
+  ManagedChannelInput,
+  ManagedChannelPatch,
+} from '@/plugins/managed-channels';
 export type {
   Notification,
   NotificationInput,

@@ -8,6 +8,7 @@ import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { plugin as authPlugin } from '@/plugins/auth';
 import { plugin as channelsPlugin } from '@/plugins/channels';
+import { plugin as managedChannelsPlugin } from '@/plugins/managed-channels';
 import { buildServer } from './runtime';
 
 const REMOTE = '203.0.113.5';
@@ -25,11 +26,13 @@ async function setup(options: {
     prefix: 'catode-restapi-live-',
     plugins: [
       channelsPlugin,
+      managedChannelsPlugin,
       authPlugin,
     ],
     ...(options.authEnabled === true ? { configRaw: { auth: { enabled: true } } } : {}),
   });
   await channelsPlugin.onRegister?.(harness.pluginContextFor('channels'));
+  await managedChannelsPlugin.onRegister?.(harness.pluginContextFor('managed-channels'));
   await authPlugin.onRegister?.(harness.pluginContextFor('auth'));
 
   const api = await buildServer(
@@ -103,7 +106,7 @@ describe(
           ': connected',
         );
         await harness.commands.execute({
-          'channels:create': {
+          'managed-channels:create': {
             name: 'news',
             url: 'https://example.com/news',
           },

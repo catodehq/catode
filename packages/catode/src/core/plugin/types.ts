@@ -23,6 +23,7 @@ export type PluginCreateError = (spec: {
 }) => AppError;
 
 export type PluginContext<S = unknown> = {
+  pluginName: string;
   bus: EventBus;
   store: Store;
   logger: Logger;

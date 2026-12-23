@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol';
 import { Select } from '@/components/ui/Select';
+import { channelOptions } from '@/lib/channels';
 import { createActionRunner } from '@/lib/createActionRunner';
 import {
   Panel,
@@ -41,7 +42,6 @@ type Props = {
 export function OutputsCard(props: Props): JSX.Element {
   const actions = createActionRunner();
   const displaying = () => (props.list ?? []).filter((entry) => !isFlashEntry(entry));
-  const options = () => (props.channels ?? []).map((channel) => ({ value: channel.name }));
 
   const switchChannel = (
     output: string,
@@ -130,7 +130,10 @@ export function OutputsCard(props: Props): JSX.Element {
                     <RowControls>
                       <Select
                         value={output.channel}
-                        options={options()}
+                        options={channelOptions(
+                          props.channels ?? [],
+                          output.channel,
+                        )}
                         onChange={(channel) => void switchChannel(
                           output.name,
                           channel,

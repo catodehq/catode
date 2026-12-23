@@ -9,10 +9,11 @@ import {
 import { cmd } from '@/core/command';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
+import { plugin as channelsPlugin } from '@/plugins/channels';
 import { plugin as lockPlugin } from '@/plugins/lock';
 import { plugin as outputsPlugin } from '@/plugins/outputs';
 import { buildServer } from '@/plugins/rest-api/runtime';
-import { plugin as channelsPlugin } from './index';
+import { plugin as managedChannelsPlugin } from './index';
 
 describe(
   'deleting a channel that is in use',
@@ -22,12 +23,13 @@ describe(
 
     const remove = (query = '') => api!.inject({
       method: 'DELETE',
-      url: `/api/v1/channels/news${query}`,
+      url: `/api/v1/managed-channels/news${query}`,
     });
 
     beforeEach(async () => {
       const plugins = [
         channelsPlugin,
+        managedChannelsPlugin,
         outputsPlugin,
         lockPlugin,
       ];
@@ -52,7 +54,7 @@ describe(
         'clock',
       ]) {
         await harness.commands.execute(cmd(
-          'channels:create',
+          'managed-channels:create',
           {
             name,
             url: `https://example.com/${name}`,

@@ -16,6 +16,10 @@ import {
 } from '@/components/ui/flow';
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol';
 import { Muted } from '@/components/ui/text';
+import {
+  providerOf,
+  shortChannelName,
+} from '@/lib/channels';
 import { twc } from '@/styles/twc';
 
 const ChannelRow = twc(
@@ -172,6 +176,7 @@ type Entry = [string, unknown];
 type Props = {
   output: OutputEntry;
   channel: Channel | undefined;
+  isLoading: boolean;
 };
 
 const KEY_COLUMN_REM = 6;
@@ -267,9 +272,19 @@ export function NowShowing(props: Props): JSX.Element {
           </ChannelIcon>
           <ChannelText>
             <ChannelName href={`/channels/${encodeURIComponent(props.output.channel)}`}>
-              {props.output.channel}
+              {shortChannelName(props.output.channel)}
             </ChannelName>
-            <Show when={props.channel}>
+            <Show when={providerOf(props.output.channel)}>
+              {(provider) => <Muted>{`from ${provider()}`}</Muted>}
+            </Show>
+            <Show
+              when={props.channel}
+              fallback={(
+                <Show when={!props.isLoading}>
+                  <Muted>Not available right now. The output idles until the channel is provided again.</Muted>
+                </Show>
+              )}
+            >
               {(channel) => <ChannelUrl>{channel().url}</ChannelUrl>}
             </Show>
           </ChannelText>

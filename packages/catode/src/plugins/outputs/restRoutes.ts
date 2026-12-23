@@ -7,14 +7,14 @@ import {
   notFound,
 } from '@/plugins/rest-api';
 import {
-  channelNameSchema,
+  channelRefSchema,
   envSchema,
   outputNameSchema,
 } from '@/schemas';
 import type { OutputsState } from './types';
 
 const channelBodySchema = z.object({
-  channel: channelNameSchema.nullable(),
+  channel: channelRefSchema.nullable(),
   env: envSchema.optional(),
   duration: z.string().min(1).optional(),
   until: z.string().min(1).optional(),

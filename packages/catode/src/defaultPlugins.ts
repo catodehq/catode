@@ -7,6 +7,7 @@ import { plugin as devHttpPlugin } from '@/plugins/dev-http';
 import { plugin as hostInfoPlugin } from '@/plugins/host-info';
 import { plugin as layoutsPlugin } from '@/plugins/layouts';
 import { plugin as lockPlugin } from '@/plugins/lock';
+import { plugin as managedChannelsPlugin } from '@/plugins/managed-channels';
 import { plugin as mockRendererPlugin } from '@/plugins/mock-renderer';
 import { plugin as mqttPlugin } from '@/plugins/mqtt';
 import { plugin as notificationsPlugin } from '@/plugins/notifications';
@@ -19,6 +20,7 @@ import { plugin as webhooksPlugin } from '@/plugins/webhooks';
 
 export const defaultPlugins: readonly Plugin[] = [
   channelsPlugin,
+  managedChannelsPlugin,
   outputsPlugin,
   layoutsPlugin,
   lockPlugin,

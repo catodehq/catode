@@ -4,7 +4,7 @@ import { createReducer } from '@/core/storage';
 import { z } from '@/core/zod';
 import { findChannel } from '@/plugins/channels';
 import {
-  channelNameSchema,
+  channelRefSchema,
   envSchema,
   resolveDelayMs,
   outputNameSchema,
@@ -16,7 +16,7 @@ import type { OutputsState } from './types';
 const FLASH_PREFIX = 'flash:';
 
 export const outputStateSchema = z.object({
-  channel: channelNameSchema,
+  channel: channelRefSchema,
   env: envSchema.optional(),
 });
 
@@ -81,7 +81,7 @@ export const outputsPlugin: Plugin = {
             state[output].env = env;
           }
         },
-        'channels:deleted': (
+        'managed-channels:deleted': (
           state,
           { name },
         ) => {
@@ -96,7 +96,7 @@ export const outputsPlugin: Plugin = {
     });
 
     context.commands.guard(
-      'channels:delete',
+      'managed-channels:delete',
       ({ name }) => {
         const outputs = outputsShowing(
           slice.get(),
@@ -115,7 +115,7 @@ export const outputsPlugin: Plugin = {
       description: 'Assign a channel to an output, or clear it (channel=null)',
       schema: z.object({
         output: outputNameSchema,
-        channel: channelNameSchema.nullable(),
+        channel: channelRefSchema.nullable(),
         env: envSchema.optional(),
       }),
       handler: ({
@@ -153,7 +153,7 @@ export const outputsPlugin: Plugin = {
       description: 'Display a channel on the flash:<output> sibling until a `duration` (e.g. "1h", "90s") elapses or `until` (e.g. "16:00", "midnight") is reached',
       schema: withDelay({
         output: outputNameSchema,
-        channel: channelNameSchema,
+        channel: channelRefSchema,
         env: envSchema.optional(),
       }),
       handler: ({

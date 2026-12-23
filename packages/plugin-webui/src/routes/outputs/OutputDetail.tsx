@@ -233,6 +233,7 @@ export function OutputDetail(): JSX.Element {
                   <StatusPane>
                     <NowShowing
                       output={current}
+                      isLoading={channelList.loading}
                       channel={channelList()?.find((channel) => channel.name === current.channel)}
                     />
                     <Show when={flash()}>

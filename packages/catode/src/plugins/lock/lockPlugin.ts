@@ -5,7 +5,7 @@ import { createReducer } from '@/core/storage';
 import { z } from '@/core/zod';
 import { findChannel } from '@/plugins/channels';
 import {
-  channelNameSchema,
+  channelRefSchema,
   envSchema,
   resolveDelayMs,
   withOptionalDelay,
@@ -14,12 +14,12 @@ import type { LockState } from './types';
 
 export const lockStateSchema = z.object({
   locked: z.boolean(),
-  channel: channelNameSchema.optional(),
+  channel: channelRefSchema.optional(),
   env: envSchema.optional(),
 });
 
 const lockSettingsSchema = z.object({
-  channel: channelNameSchema.optional().meta({
+  channel: channelRefSchema.optional().meta({
     title: 'Channel',
     description: 'Channel to use as lock screen',
   }),
@@ -76,7 +76,7 @@ export const lockPlugin: Plugin = {
           delete state.channel;
           delete state.env;
         },
-        'channels:deleted': (
+        'managed-channels:deleted': (
           state,
           { name },
         ) => {
@@ -91,7 +91,7 @@ export const lockPlugin: Plugin = {
     const settings = context.settings.register<LockSettings>(lockSettingsSchema);
 
     context.commands.guard(
-      'channels:delete',
+      'managed-channels:delete',
       ({ name }) => (settings.get().channel === name
         ? `channel '${name}' is the lock screen's channel`
         : undefined),
@@ -106,11 +106,11 @@ export const lockPlugin: Plugin = {
       }
     };
     context.bus.on(
-      'channels:deleted',
+      'managed-channels:deleted',
       forgetChannel,
     );
     context.onCleanup(() => context.bus.off(
-      'channels:deleted',
+      'managed-channels:deleted',
       forgetChannel,
     ));
 
@@ -158,20 +158,14 @@ export const lockPlugin: Plugin = {
           return;
         }
 
-        const channelDefinition = findChannel(
+        if (findChannel(
           context.store,
           channel,
-        );
-        if (channelDefinition === undefined) {
-          context.logger.error(
+        ) === undefined) {
+          context.logger.warn(
             { channel },
-            'lock channel from settings not found; locking without channel',
+            'lock channel is not available; it appears once it is provided',
           );
-          context.bus.emit(
-            'lock:locked',
-            {},
-          );
-          return;
         }
 
         context.bus.emit(

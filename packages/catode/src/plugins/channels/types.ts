@@ -1,37 +1,26 @@
 import type { z } from '@/core/zod';
 import type {
-  channelPatchSchema,
+  channelDefinitionSchema,
   channelSchema,
-} from './channelsPlugin';
+} from './schemas';
 
+/** What a provider passes in: the name without a prefix. */
+export type ChannelDefinition = z.input<typeof channelDefinitionSchema>;
+
+/** A displayable channel, whoever provides it. */
 export type Channel = z.infer<typeof channelSchema>;
 
 export type ChannelsState = Record<string, Channel>;
 
-export type ChannelInput = z.input<typeof channelSchema>;
-
-export type ChannelPatch = z.input<typeof channelPatchSchema>;
+export type ChannelProvidersState = Record<string, { prefix: boolean }>;
 
 declare module '@catode/catode' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface EventMap {
-    'channels:created': Channel;
-    'channels:updated': Channel;
-    'channels:deleted': { name: string };
-  }
-}
-
-declare module '@catode/catode' {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
-  interface CommandMap {
-    'channels:create': ChannelInput;
-    'channels:update': {
-      name: string;
-      patch: ChannelPatch;
-    };
-    'channels:delete': {
-      name: string;
-      force?: boolean;
+    'channels:provided': {
+      provider: string;
+      prefix: boolean;
+      channels: ChannelsState;
     };
   }
 }

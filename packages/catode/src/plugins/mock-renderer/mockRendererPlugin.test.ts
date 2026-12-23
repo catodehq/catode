@@ -14,6 +14,7 @@ import { plugin as channelsPlugin } from '@/plugins/channels';
 import { plugin as cronPlugin } from '@/plugins/cron';
 import { plugin as layoutsPlugin } from '@/plugins/layouts';
 import { plugin as lockPlugin } from '@/plugins/lock';
+import { plugin as managedChannelsPlugin } from '@/plugins/managed-channels';
 import { plugin as notificationsPlugin } from '@/plugins/notifications';
 import { plugin as outputsPlugin } from '@/plugins/outputs';
 import { plugin as rendererBridgePlugin } from '@/plugins/renderer-bridge';
@@ -331,6 +332,7 @@ describe(
           });
           manager = new PluginManager(harness.managerContext);
           manager.register(channelsPlugin);
+          manager.register(managedChannelsPlugin);
           manager.register(outputsPlugin);
           manager.register(layoutsPlugin);
           manager.register(lockPlugin);
@@ -370,7 +372,7 @@ describe(
             const before = slice.get().stateSyncCount;
 
             await harness.commands.execute({
-              'channels:create': {
+              'managed-channels:create': {
                 name: 'news',
                 url: 'https://example.com/news',
               },
@@ -387,7 +389,7 @@ describe(
             const slice = harness.store.slice<MockRendererState>('mock-renderer');
 
             await harness.commands.execute({
-              'channels:create': {
+              'managed-channels:create': {
                 name: 'news',
                 url: 'https://example.com/news',
               },

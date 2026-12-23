@@ -19,6 +19,7 @@ import { plugin as cronPlugin } from '@/plugins/cron';
 import { plugin as hostInfoPlugin } from '@/plugins/host-info';
 import { plugin as layoutsPlugin } from '@/plugins/layouts';
 import { plugin as lockPlugin } from '@/plugins/lock';
+import { plugin as managedChannelsPlugin } from '@/plugins/managed-channels';
 import { plugin as outputsPlugin } from '@/plugins/outputs';
 import { plugin as screenshotsPlugin } from '@/plugins/screenshots';
 import { version } from '../../../package.json';
@@ -34,6 +35,7 @@ async function setupHarness(cors = false): Promise<{
 }> {
   const dataPlugins = [
     channelsPlugin,
+    managedChannelsPlugin,
     outputsPlugin,
     layoutsPlugin,
     screenshotsPlugin,
@@ -98,7 +100,7 @@ describe(
 
         const response = await api.inject({
           method: 'OPTIONS',
-          url: '/api/v1/channels/anything',
+          url: '/api/v1/managed-channels/anything',
           headers: {
             origin: 'http://localhost:5173',
             'access-control-request-method': 'PATCH',
@@ -179,7 +181,7 @@ describe(
             api = setup.api;
             const response = await api.inject({
               method: 'GET',
-              url: '/api/v1/channels',
+              url: '/api/v1/managed-channels',
             });
             expect(response.statusCode).toBe(200);
             expect(response.json()).toEqual([]);
@@ -194,7 +196,7 @@ describe(
             api = setup.api;
             const response = await api.inject({
               method: 'POST',
-              url: '/api/v1/channels',
+              url: '/api/v1/managed-channels',
               payload: sample,
             });
             expect(response.statusCode).toBe(201);
@@ -210,12 +212,12 @@ describe(
             api = setup.api;
             await api.inject({
               method: 'POST',
-              url: '/api/v1/channels',
+              url: '/api/v1/managed-channels',
               payload: sample,
             });
             const response = await api.inject({
               method: 'GET',
-              url: '/api/v1/channels/news',
+              url: '/api/v1/managed-channels/news',
             });
             expect(response.statusCode).toBe(200);
             expect(response.json()).toMatchObject(sample);
@@ -230,7 +232,7 @@ describe(
             api = setup.api;
             const response = await api.inject({
               method: 'GET',
-              url: '/api/v1/channels/missing',
+              url: '/api/v1/managed-channels/missing',
             });
             expect(response.statusCode).toBe(404);
             const body = response.json() as { error: { statusCode: number;
@@ -248,12 +250,12 @@ describe(
             api = setup.api;
             await api.inject({
               method: 'POST',
-              url: '/api/v1/channels',
+              url: '/api/v1/managed-channels',
               payload: sample,
             });
             const response = await api.inject({
               method: 'POST',
-              url: '/api/v1/channels',
+              url: '/api/v1/managed-channels',
               payload: sample,
             });
             expect(response.statusCode).toBe(409);
@@ -270,7 +272,7 @@ describe(
             api = setup.api;
             await api.inject({
               method: 'POST',
-              url: '/api/v1/channels',
+              url: '/api/v1/managed-channels',
               payload: {
                 ...sample,
                 env: { foo: 1 },
@@ -278,7 +280,7 @@ describe(
             });
             const response = await api.inject({
               method: 'PATCH',
-              url: '/api/v1/channels/news',
+              url: '/api/v1/managed-channels/news',
               payload: { url: 'https://example.com/new' },
             });
             expect(response.statusCode).toBe(200);
@@ -298,18 +300,18 @@ describe(
             api = setup.api;
             await api.inject({
               method: 'POST',
-              url: '/api/v1/channels',
+              url: '/api/v1/managed-channels',
               payload: sample,
             });
             const del = await api.inject({
               method: 'DELETE',
-              url: '/api/v1/channels/news',
+              url: '/api/v1/managed-channels/news',
             });
             expect(del.statusCode).toBe(204);
             expect(del.body).toBe('');
             const list = await api.inject({
               method: 'GET',
-              url: '/api/v1/channels',
+              url: '/api/v1/managed-channels',
             });
             expect(list.json()).toEqual([]);
           },
@@ -323,7 +325,7 @@ describe(
             api = setup.api;
             const response = await api.inject({
               method: 'POST',
-              url: '/api/v1/channels',
+              url: '/api/v1/managed-channels',
               payload: { name: 'bad' }, // missing url
             });
             expect(response.statusCode).toBe(400);
@@ -345,7 +347,7 @@ describe(
         async function seed(setup: Awaited<ReturnType<typeof setupHarness>>): Promise<void> {
           await setup.api.inject({
             method: 'POST',
-            url: '/api/v1/channels',
+            url: '/api/v1/managed-channels',
             payload: baseChannel,
           });
         }
@@ -791,6 +793,7 @@ describe(
               prefix: 'catode-restapi-shots-',
               plugins: [
                 channelsPlugin,
+                managedChannelsPlugin,
                 outputsPlugin,
                 layoutsPlugin,
                 screenshotsPlugin,
@@ -831,6 +834,7 @@ describe(
             fresh.settings.registerCommands(fresh.commands);
             for (const plugin of [
               channelsPlugin,
+              managedChannelsPlugin,
               outputsPlugin,
               layoutsPlugin,
               screenshotsPlugin,
@@ -908,6 +912,7 @@ describe(
               prefix: 'catode-restapi-latest-',
               plugins: [
                 channelsPlugin,
+                managedChannelsPlugin,
                 outputsPlugin,
                 layoutsPlugin,
                 screenshotsPlugin,
@@ -954,6 +959,7 @@ describe(
             fresh.settings.registerCommands(fresh.commands);
             for (const plugin of [
               channelsPlugin,
+              managedChannelsPlugin,
               outputsPlugin,
               layoutsPlugin,
               screenshotsPlugin,
@@ -1024,6 +1030,7 @@ describe(
               prefix: 'catode-restapi-latest-named-',
               plugins: [
                 channelsPlugin,
+                managedChannelsPlugin,
                 outputsPlugin,
                 layoutsPlugin,
                 screenshotsPlugin,
@@ -1064,6 +1071,7 @@ describe(
             fresh.settings.registerCommands(fresh.commands);
             for (const plugin of [
               channelsPlugin,
+              managedChannelsPlugin,
               outputsPlugin,
               layoutsPlugin,
               screenshotsPlugin,
@@ -1145,7 +1153,7 @@ describe(
               method: 'POST',
               url: '/api/v1/commands',
               payload: {
-                'channels:create': {
+                'managed-channels:create': {
                   name: 'cli-channel',
                   url: 'https://example.com',
                 },
@@ -1154,7 +1162,7 @@ describe(
             expect(response.statusCode).toBe(200);
             const list = await api.inject({
               method: 'GET',
-              url: '/api/v1/channels',
+              url: '/api/v1/managed-channels',
             });
             expect(list.json()).toHaveLength(1);
           },
@@ -1186,7 +1194,7 @@ describe(
             const response = await api.inject({
               method: 'POST',
               url: '/api/v1/commands',
-              payload: { 'channels:create': { name: 'foo' } }, // missing url
+              payload: { 'managed-channels:create': { name: 'foo' } }, // missing url
             });
             expect(response.statusCode).toBe(400);
           },
@@ -1205,7 +1213,7 @@ describe(
             api = setup.api;
             const response = await api.inject({
               method: 'GET',
-              url: '/api/v1/channels/nothing',
+              url: '/api/v1/managed-channels/nothing',
             });
             expect(response.statusCode).toBe(404);
             const body = response.json() as {
@@ -1231,7 +1239,7 @@ describe(
             api = setup.api;
             await api.inject({
               method: 'POST',
-              url: '/api/v1/channels',
+              url: '/api/v1/managed-channels',
               payload: {
                 name: 'dup',
                 url: 'https://example.com',
@@ -1239,7 +1247,7 @@ describe(
             });
             const response = await api.inject({
               method: 'POST',
-              url: '/api/v1/channels',
+              url: '/api/v1/managed-channels',
               payload: {
                 name: 'dup',
                 url: 'https://example.com',
@@ -1258,7 +1266,7 @@ describe(
             api = setup.api;
             const response = await api.inject({
               method: 'POST',
-              url: '/api/v1/channels',
+              url: '/api/v1/managed-channels',
               payload: {
                 name: 'bad name',
                 url: 'nope',

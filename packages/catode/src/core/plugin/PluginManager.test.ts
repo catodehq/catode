@@ -56,6 +56,21 @@ describe(
       },
     );
 
+    it.each([
+      'my/plugin',
+      'acme:menu',
+      '-acme',
+      '',
+    ])(
+      'refuses the plugin name %j',
+      async (name) => {
+        const harness = await createTestHarness({ prefix: 'catode-pm-' });
+        dataDir = harness.dataDir;
+        const manager = new PluginManager(harness.managerContext);
+        expect(() => manager.register({ name })).toThrow(/invalid/);
+      },
+    );
+
     it(
       'runs onRegister for all plugins before any onStart',
       async () => {
