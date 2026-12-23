@@ -3,6 +3,7 @@ import type { Role } from '@/core/auth';
 import type { Command } from '@/core/command';
 import type { Plugin } from '@/core/plugin';
 import { createReducer } from '@/core/storage';
+import { describeIssues } from '@/core/utils';
 import { z } from '@/core/zod';
 import { resolveDelayMs } from '@/schemas';
 import type {
@@ -175,13 +176,7 @@ export const scriptsPlugin: Plugin = {
       }),
     });
 
-    let validatorCache: ReturnType<typeof buildScriptValidator> | null = null;
-    const getValidator = (): ReturnType<typeof buildScriptValidator> => {
-      if (validatorCache === null) {
-        validatorCache = buildScriptValidator(context.commands.getDefinitions());
-      }
-      return validatorCache;
-    };
+    const validator = buildScriptValidator(context.commands.envelopeSchema());
 
     const activeRuns = new Map<string, AbortController>();
 
@@ -228,13 +223,13 @@ export const scriptsPlugin: Plugin = {
       name: string,
       steps: ReadonlyArray<Record<string, unknown>>,
     ): void => {
-      const { step } = getValidator();
+      const { step } = validator;
       const arraySchema = z.array(step);
       const result = arraySchema.safeParse(steps);
       if (!result.success) {
         throw context.createError({
           name: 'ScriptStepsInvalidError',
-          message: `Invalid script steps: ${result.error.message}`,
+          message: `Invalid script steps: ${describeIssues(result.error)}`,
           cause: result.error,
           metadata: { name },
         });

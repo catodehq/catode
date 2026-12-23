@@ -86,7 +86,7 @@ export function buildServer(context: PluginContext): FastifyInstance {
     async () => commandsSnapshot,
   );
 
-  const scriptValidator = buildScriptValidator(context.commands.getDefinitions());
+  const scriptValidator = buildScriptValidator(context.commands.envelopeSchema());
   const scriptSchemaSnapshot = z.toJSONSchema(scriptValidator.script);
   const scriptStepSchemaSnapshot = z.toJSONSchema(scriptValidator.step);
 

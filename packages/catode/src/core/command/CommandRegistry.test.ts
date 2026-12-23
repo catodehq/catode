@@ -201,5 +201,124 @@ describe(
         expect(handler).toHaveBeenCalledOnce();
       },
     );
+
+    describe(
+      'envelopeSchema',
+      () => {
+        const registryWithGreet = (): CommandRegistry => {
+          const registry = new CommandRegistry();
+          registry.register({
+            name: 'greet',
+            schema: z.object({ who: z.string() }),
+            handler: () => undefined,
+          });
+          return registry;
+        };
+
+        const issuesFor = (
+          registry: CommandRegistry,
+          command: unknown,
+        ): { path: PropertyKey[];
+          message: string; }[] => {
+          const result = registry.envelopeSchema().safeParse(command);
+          return result.success
+            ? []
+            : result.error.issues.map((issue) => ({
+                path: issue.path,
+                message: issue.message,
+              }));
+        };
+
+        it(
+          'accepts a command execute would run, without running it',
+          () => {
+            const registry = new CommandRegistry();
+            const handler = vi.fn();
+            registry.register({
+              name: 'greet',
+              schema: z.object({ who: z.string() }),
+              handler,
+            });
+            expect(issuesFor(
+              registry,
+              { greet: { who: 'world' } },
+            )).toEqual([]);
+            expect(handler).not.toHaveBeenCalled();
+          },
+        );
+
+        it(
+          'names an unknown command at its key',
+          () => {
+            expect(issuesFor(
+              registryWithGreet(),
+              { wave: {} },
+            )).toEqual([
+              {
+                path: ['wave'],
+                message: 'Unknown command',
+              },
+            ]);
+          },
+        );
+
+        it(
+          'reports args that do not fit, with the path inside the command',
+          () => {
+            const issues = issuesFor(
+              registryWithGreet(),
+              { greet: { who: 7 } },
+            );
+            expect(issues).toHaveLength(1);
+            expect(issues[0]?.path).toEqual([
+              'greet',
+              'who',
+            ]);
+          },
+        );
+
+        it(
+          'rejects an envelope without exactly one key, and args that are not an object',
+          () => {
+            const registry = registryWithGreet();
+            expect(issuesFor(
+              registry,
+              {},
+            )[0]?.message).toMatch(/exactly one key/);
+            expect(issuesFor(
+              registry,
+              {
+                greet: { who: 'a' },
+                wave: {},
+              },
+            )[0]?.message).toMatch(/exactly one key/);
+            expect(issuesFor(
+              registry,
+              { greet: 'world' },
+            )).toEqual([
+              {
+                path: ['greet'],
+                message: 'Command args must be an object; got string',
+              },
+            ]);
+          },
+        );
+
+        it(
+          'sees commands registered after the schema was made',
+          () => {
+            const registry = new CommandRegistry();
+            const schema = registry.envelopeSchema();
+            expect(schema.safeParse({ late: {} }).success).toBe(false);
+            registry.register({
+              name: 'late',
+              schema: z.object({}),
+              handler: () => undefined,
+            });
+            expect(schema.safeParse({ late: {} }).success).toBe(true);
+          },
+        );
+      },
+    );
   },
 );

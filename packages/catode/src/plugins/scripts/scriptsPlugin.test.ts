@@ -251,7 +251,7 @@ describe(
                 name: 'bad',
                 steps: [{ 'nonexistent:command': {} }],
               },
-            })).rejects.toThrow(/Unknown command or step keyword/);
+            })).rejects.toThrow(/Unknown command/);
           },
         );
 
@@ -337,7 +337,7 @@ describe(
                   },
                 ],
               },
-            })).rejects.toThrow(/Unknown command or step keyword/);
+            })).rejects.toThrow(/Unknown command/);
           },
         );
 

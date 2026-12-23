@@ -7,6 +7,7 @@ import type { Plugin } from '@/core/plugin';
 import type { ResourceDescriptor } from '@/core/resource';
 import type { SchedulerApi } from '@/core/scheduler';
 import { createReducer } from '@/core/storage';
+import { describeIssues } from '@/core/utils';
 import { z } from '@/core/zod';
 import type {
   Cron,
@@ -236,7 +237,7 @@ export const cronPlugin: Plugin = {
       const ceiling = cronCeiling();
       const key = Object.keys(command)[0];
       if (key === undefined) {
-        return; // malformed; `execute` rejects it
+        return;
       }
       const required = context.commands.getRequiredRole(key);
       if (!hasRole(
@@ -254,6 +255,21 @@ export const cronPlugin: Plugin = {
       }
     };
 
+    const assertCommandValid = (
+      command: Command,
+      name: string,
+    ): void => {
+      const result = z.object({ command: context.commands.envelopeSchema() }).safeParse({ command });
+      if (!result.success) {
+        throw context.createError({
+          name: 'CronCommandInvalidError',
+          message: `Invalid command for cron '${name}': ${describeIssues(result.error)}`,
+          cause: result.error,
+          metadata: { name },
+        });
+      }
+    };
+
     context.commands.register({
       name: 'cron:create',
       description: 'Create a recurring command schedule',
@@ -267,6 +283,10 @@ export const cronPlugin: Plugin = {
           });
         }
         assertCommandWithinCeiling(
+          cron.command,
+          cron.name,
+        );
+        assertCommandValid(
           cron.command,
           cron.name,
         );
@@ -305,6 +325,12 @@ export const cronPlugin: Plugin = {
           merged.command,
           name,
         );
+        if (patch.command !== undefined) {
+          assertCommandValid(
+            merged.command,
+            name,
+          );
+        }
         context.bus.emit(
           'cron:updated',
           merged,

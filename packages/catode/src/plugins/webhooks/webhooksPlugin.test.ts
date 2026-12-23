@@ -87,6 +87,77 @@ describe(
     );
 
     it(
+      'refuses a command that does not exist, naming it under `command`',
+      async () => {
+        await expect(harness!.commands.execute(cmd(
+          'webhooks:create',
+          {
+            name: 'typo',
+            command: { 'counter:incremnt': {} },
+          },
+        ))).rejects.toMatchObject({
+          name: 'WebhookCommandInvalidError',
+          message: expect.stringContaining('command.counter:incremnt: Unknown command') as unknown,
+          cause: {
+            issues: [
+              {
+                path: [
+                  'command',
+                  'counter:incremnt',
+                ],
+              },
+            ],
+          },
+        });
+        expect(webhooks(harness!).typo).toBeUndefined();
+      },
+    );
+
+    it(
+      'refuses args the stored command would reject, on create and on update',
+      async () => {
+        const badArgs = { 'counter:increment': { by: 'lots' } };
+        const invalid = {
+          name: 'WebhookCommandInvalidError',
+          cause: {
+            issues: [
+              {
+                path: [
+                  'command',
+                  'counter:increment',
+                  'by',
+                ],
+              },
+            ],
+          },
+        };
+        await expect(harness!.commands.execute(cmd(
+          'webhooks:create',
+          {
+            name: 'bad',
+            command: badArgs,
+          },
+        ))).rejects.toMatchObject(invalid);
+
+        await harness!.commands.execute(cmd(
+          'webhooks:create',
+          {
+            name: 'good',
+            command: { 'counter:increment': { by: 1 } },
+          },
+        ));
+        await expect(harness!.commands.execute(cmd(
+          'webhooks:update',
+          {
+            name: 'good',
+            patch: { command: badArgs },
+          },
+        ))).rejects.toMatchObject(invalid);
+        expect(webhooks(harness!).good?.command).toEqual({ 'counter:increment': { by: 1 } });
+      },
+    );
+
+    it(
       'updates a webhook by patch, leaving the name immutable',
       async () => {
         await harness!.commands.execute(cmd(
@@ -223,11 +294,18 @@ describe(
     it(
       'records an error run when the command throws, without rethrowing',
       async () => {
+        harness!.commands.register({
+          name: 'test:boom',
+          schema: z.object({}),
+          handler: () => {
+            throw new Error('boom');
+          },
+        });
         await harness!.commands.execute(cmd(
           'webhooks:create',
           {
             name: 'broken',
-            command: { 'nonexistent:command': {} },
+            command: { 'test:boom': {} },
           },
         ));
         await expect(harness!.commands.execute(cmd(
@@ -236,7 +314,7 @@ describe(
         ))).resolves.toBeUndefined();
         const run = runs(harness!).broken;
         expect(run?.status).toBe('error');
-        expect(run?.error?.message).toBeTruthy();
+        expect(run?.error?.message).toBe('boom');
       },
     );
 

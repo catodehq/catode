@@ -118,5 +118,36 @@ describe(
         expect(count()).toBe(0);
       },
     );
+
+    it(
+      'answers 400 with the issue under `command` when the stored command is not one the gateway has',
+      async () => {
+        const response = await built!.api.inject({
+          method: 'POST',
+          url: '/api/v1/webhooks',
+          payload: {
+            name: 'typo',
+            command: { 'counter:incremnt': {} },
+          },
+        });
+        expect(response.statusCode).toBe(400);
+        expect(response.json()).toMatchObject({
+          error: {
+            name: 'WebhookCommandInvalidError',
+            code: 'webhook_command_invalid',
+            issues: [
+              {
+                in: 'body',
+                path: [
+                  'command',
+                  'counter:incremnt',
+                ],
+                message: 'Unknown command',
+              },
+            ],
+          },
+        });
+      },
+    );
   },
 );

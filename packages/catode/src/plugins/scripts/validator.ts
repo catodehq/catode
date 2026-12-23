@@ -1,4 +1,4 @@
-import type { CommandDefinition } from '@/core/command';
+import type { Command } from '@/core/command';
 import { z } from '@/core/zod';
 import { delayInputFields } from '@/schemas';
 
@@ -10,18 +10,10 @@ export const sleepArgsSchema = z
     { message: 'scripts:sleep needs exactly one of `duration` or `until`' },
   );
 
-export function buildScriptValidator(commands: CommandDefinition[]): {
+export function buildScriptValidator(commandSchema: z.ZodType<Command>): {
   step: z.ZodType<Record<string, unknown>>;
   script: z.ZodType<unknown>;
 } {
-  const commandSchemas = new Map<string, z.ZodType>();
-  for (const definition of commands) {
-    commandSchemas.set(
-      definition.name,
-      definition.schema,
-    );
-  }
-
   // stepSchema and parallelArgsSchema are mutually recursive via z.lazy — order doesn't matter.
   const stepSchema: z.ZodType<Record<string, unknown>> = z.lazy(() =>
     z
@@ -45,26 +37,21 @@ export function buildScriptValidator(commands: CommandDefinition[]): {
           key,
           args,
         ] = entries[0]!;
-        const argSchema = key === 'scripts:sleep'
+        const keywordSchema = key === 'scripts:sleep'
           ? sleepArgsSchema
           : key === 'scripts:parallel'
             ? parallelArgsSchema
-            : commandSchemas.get(key);
-        if (argSchema === undefined) {
-          ctx.addIssue({
-            code: 'custom',
-            path: [key],
-            message: `Unknown command or step keyword: '${key}'`,
-          });
-          return;
-        }
-        const result = argSchema.safeParse(args);
+            : undefined;
+        const result = keywordSchema === undefined
+          ? commandSchema.safeParse(envelope)
+          : keywordSchema.safeParse(args);
         if (!result.success) {
+          const prefix = keywordSchema === undefined ? [] : [key];
           for (const issue of result.error.issues) {
             ctx.addIssue({
               ...issue,
               path: [
-                key,
+                ...prefix,
                 ...issue.path,
               ],
             });

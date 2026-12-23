@@ -5,6 +5,7 @@ import type { Command } from '@/core/command';
 import type { Plugin } from '@/core/plugin';
 import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
+import { describeIssues } from '@/core/utils';
 import { z } from '@/core/zod';
 import { registerWebhooksRestRoutes } from './restRoutes';
 import type {
@@ -148,7 +149,7 @@ export const webhooksPlugin: Plugin = {
       const ceiling = webhookCeiling();
       const key = Object.keys(command)[0];
       if (key === undefined) {
-        return; // malformed; `execute` rejects it
+        return;
       }
       const required = context.commands.getRequiredRole(key);
       if (!hasRole(
@@ -166,6 +167,21 @@ export const webhooksPlugin: Plugin = {
       }
     };
 
+    const assertCommandValid = (
+      command: Command,
+      name: string,
+    ): void => {
+      const result = z.object({ command: context.commands.envelopeSchema() }).safeParse({ command });
+      if (!result.success) {
+        throw context.createError({
+          name: 'WebhookCommandInvalidError',
+          message: `Invalid command for webhook '${name}': ${describeIssues(result.error)}`,
+          cause: result.error,
+          metadata: { name },
+        });
+      }
+    };
+
     context.commands.register({
       name: 'webhooks:create',
       description: 'Create an HTTP-triggered webhook',
@@ -179,6 +195,10 @@ export const webhooksPlugin: Plugin = {
           });
         }
         assertCommandWithinCeiling(
+          webhook.command,
+          webhook.name,
+        );
+        assertCommandValid(
           webhook.command,
           webhook.name,
         );
@@ -213,6 +233,12 @@ export const webhooksPlugin: Plugin = {
           merged.command,
           name,
         );
+        if (patch.command !== undefined) {
+          assertCommandValid(
+            merged.command,
+            name,
+          );
+        }
         context.bus.emit(
           'webhooks:updated',
           merged,

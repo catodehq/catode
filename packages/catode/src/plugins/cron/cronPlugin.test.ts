@@ -15,7 +15,10 @@ import {
 } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { cronPlugin } from './cronPlugin';
-import type { CronsState } from './types';
+import type {
+  CronRunsState,
+  CronsState,
+} from './types';
 
 const setup = async (options?: { dataDir?: string }): Promise<{
   harness: TestHarness;
@@ -52,6 +55,16 @@ const registerSinkCommand = (
   });
 };
 
+const setupWithSink = async (): ReturnType<typeof setup> => {
+  const started = await setup();
+  registerSinkCommand(
+    started.harness,
+    'test:sink',
+    () => {},
+  );
+  return started;
+};
+
 const getCrons = (harness: TestHarness): CronsState =>
   harness.store.slice<CronsState>('cron').get();
 
@@ -80,7 +93,7 @@ describe(
         it(
           'creates a cron and adds it to the slice',
           async () => {
-            const { harness } = await setup();
+            const { harness } = await setupWithSink();
             dataDir = harness.dataDir;
 
             await harness.commands.execute({
@@ -100,9 +113,98 @@ describe(
         );
 
         it(
-          'refuses to create when one with the same name exists',
+          'refuses a command that does not exist, naming it under `command`',
+          async () => {
+            const { harness } = await setupWithSink();
+            dataDir = harness.dataDir;
+
+            const error: unknown = await harness.commands.execute({
+              'cron:create': {
+                name: 'typo',
+                schedule: '* * * * *',
+                command: { 'test:snik': {} },
+              },
+            }).catch((caught: unknown) => caught);
+
+            expect(error).toMatchObject({
+              name: 'CronCommandInvalidError',
+              message: expect.stringContaining('command.test:snik: Unknown command') as unknown,
+              cause: {
+                issues: [
+                  {
+                    path: [
+                      'command',
+                      'test:snik',
+                    ],
+                  },
+                ],
+              },
+            });
+            expect(getCrons(harness).typo).toBeUndefined();
+          },
+        );
+
+        it(
+          'refuses args the stored command would reject',
           async () => {
             const { harness } = await setup();
+            dataDir = harness.dataDir;
+            harness.commands.register({
+              name: 'test:strict',
+              schema: z.object({ level: z.number() }),
+              handler: () => undefined,
+            });
+
+            await expect(harness.commands.execute({
+              'cron:create': {
+                name: 'bad-args',
+                schedule: '* * * * *',
+                command: { 'test:strict': { level: 'high' } },
+              },
+            })).rejects.toMatchObject({
+              name: 'CronCommandInvalidError',
+              cause: {
+                issues: [
+                  {
+                    path: [
+                      'command',
+                      'test:strict',
+                      'level',
+                    ],
+                  },
+                ],
+              },
+            });
+          },
+        );
+
+        it(
+          'refuses an update that sets a command that does not exist',
+          async () => {
+            const { harness } = await setupWithSink();
+            dataDir = harness.dataDir;
+            await harness.commands.execute({
+              'cron:create': {
+                name: 'keep',
+                schedule: '* * * * *',
+                command: { 'test:sink': {} },
+              },
+            });
+
+            await expect(harness.commands.execute({
+              'cron:update': {
+                name: 'keep',
+                patch: { command: { 'test:snik': {} } },
+              },
+            })).rejects.toMatchObject({ name: 'CronCommandInvalidError' });
+            expect(getCrons(harness).keep?.command).toEqual({ 'test:sink': {} });
+          },
+        );
+
+        it(
+          'refuses to create when one with the same name exists',
+          async () => {
+            const { harness } = await setupWithSink();
             dataDir = harness.dataDir;
 
             await harness.commands.execute({
@@ -127,7 +229,7 @@ describe(
         it(
           'rejects an invalid schedule at create time',
           async () => {
-            const { harness } = await setup();
+            const { harness } = await setupWithSink();
             dataDir = harness.dataDir;
 
             await expect(harness.commands.execute({
@@ -144,7 +246,7 @@ describe(
         it(
           'updates a cron by name and merges the patch',
           async () => {
-            const { harness } = await setup();
+            const { harness } = await setupWithSink();
             dataDir = harness.dataDir;
 
             await harness.commands.execute({
@@ -173,7 +275,7 @@ describe(
         it(
           'deletes a cron',
           async () => {
-            const { harness } = await setup();
+            const { harness } = await setupWithSink();
             dataDir = harness.dataDir;
 
             await harness.commands.execute({
@@ -192,7 +294,7 @@ describe(
         it(
           'enable / disable toggle the flag (no-op when already in target state)',
           async () => {
-            const { harness } = await setup();
+            const { harness } = await setupWithSink();
             dataDir = harness.dataDir;
 
             await harness.commands.execute({
@@ -460,29 +562,6 @@ describe(
         );
 
         it(
-          'records an error when the dispatched command is unknown',
-          async () => {
-            vi.useFakeTimers({ now: BASE_TIME });
-            const { harness } = await setup();
-            dataDir = harness.dataDir;
-            await harness.commands.execute({
-              'cron:create': {
-                name: 'orphan',
-                schedule: '* * * * *',
-                command: { 'nonexistent:command': {} },
-                enabled: true,
-              },
-            });
-
-            await vi.advanceTimersByTimeAsync(61_000);
-
-            const run = getRuns(harness).orphan;
-            expect(run?.status).toBe('error');
-            expect(run?.error?.message).toMatch(/Unknown command/);
-          },
-        );
-
-        it(
           'replaces the prior entry on each fire (success then error then success)',
           async () => {
             vi.useFakeTimers({ now: BASE_TIME });
@@ -575,7 +654,7 @@ describe(
           're-arms enabled crons after restart',
           async () => {
             vi.useFakeTimers({ now: BASE_TIME });
-            const first = await setup();
+            const first = await setupWithSink();
             dataDir = first.harness.dataDir;
             await first.harness.commands.execute({
               'cron:create': {
@@ -602,10 +681,65 @@ describe(
         );
 
         it(
+          'records an error when a stored command no longer exists',
+          async () => {
+            vi.useFakeTimers({ now: BASE_TIME });
+            const first = await setupWithSink();
+            dataDir = first.harness.dataDir;
+            await first.harness.commands.execute({
+              'cron:create': {
+                name: 'orphan',
+                schedule: '* * * * *',
+                command: { 'test:sink': {} },
+                enabled: true,
+              },
+            });
+            await first.harness.store.flush();
+            await first.manager.stopAll();
+            first.harness.scheduler.stop();
+
+            const second = await restart(first.harness.dataDir);
+            await vi.advanceTimersByTimeAsync(61_000);
+
+            const run = second.store.slice<CronRunsState>('cron-runs').get().orphan;
+            expect(run?.status).toBe('error');
+            expect(run?.error?.message).toMatch(/Unknown command/);
+          },
+        );
+
+        it(
+          'still lets a cron whose command no longer exists be changed, as long as the command is not touched',
+          async () => {
+            vi.useFakeTimers({ now: BASE_TIME });
+            const first = await setupWithSink();
+            dataDir = first.harness.dataDir;
+            await first.harness.commands.execute({
+              'cron:create': {
+                name: 'orphan',
+                schedule: '* * * * *',
+                command: { 'test:sink': {} },
+              },
+            });
+            await first.harness.store.flush();
+            await first.manager.stopAll();
+            first.harness.scheduler.stop();
+
+            const second = await restart(first.harness.dataDir);
+            await second.commands.execute({
+              'cron:update': {
+                name: 'orphan',
+                patch: { enabled: false },
+              },
+            });
+            expect(getCrons(second).orphan?.enabled).toBe(false);
+          },
+        );
+
+        it(
           'does not arm a disabled cron on restart',
           async () => {
             vi.useFakeTimers({ now: BASE_TIME });
-            const first = await setup();
+            const first = await setupWithSink();
             dataDir = first.harness.dataDir;
             await first.harness.commands.execute({
               'cron:create': {

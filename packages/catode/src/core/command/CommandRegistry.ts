@@ -5,6 +5,7 @@ import {
   describeValue,
   isPlainObject,
 } from '@/core/utils';
+import { z } from '@/core/zod';
 import { createError } from '@/lib/errors';
 import type { CommandMap } from '@catode/catode';
 import type {
@@ -99,6 +100,59 @@ export class CommandRegistry {
       });
     }
     await definition.handler(result.data);
+  }
+
+  // What `execute` would accept right now, as a schema: for a command that is stored and run later.
+  envelopeSchema(): z.ZodType<Command> {
+    return z
+      .record(
+        z.string(),
+        z.unknown(),
+      )
+      .superRefine((
+        command,
+        ctx,
+      ) => {
+        const keys = Object.keys(command);
+        if (keys.length !== 1) {
+          ctx.addIssue({
+            code: 'custom',
+            message: `A command has exactly one key, the command name; got ${keys.length}`,
+          });
+          return;
+        }
+        const name = keys[0]!;
+        const definition = this.definitions.get(name);
+        if (!definition) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [name],
+            message: 'Unknown command',
+          });
+          return;
+        }
+        const args = command[name];
+        if (!isPlainObject(args)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [name],
+            message: `Command args must be an object; got ${describeValue(args)}`,
+          });
+          return;
+        }
+        const result = definition.schema.safeParse(args);
+        if (!result.success) {
+          for (const issue of result.error.issues) {
+            ctx.addIssue({
+              ...issue,
+              path: [
+                name,
+                ...issue.path,
+              ],
+            });
+          }
+        }
+      });
   }
 
   getDefinitions(): CommandDefinition[] {
