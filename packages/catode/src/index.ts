@@ -149,6 +149,10 @@ export {
   ensureAppError,
   isAppError,
 } from './lib/errors';
+export {
+  describeIssues,
+  issueMessage,
+} from './core/utils';
 export type {
   AppError,
   ErrorComponent,

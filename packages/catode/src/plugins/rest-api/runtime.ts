@@ -23,6 +23,10 @@ import type {
   HttpServer,
 } from '@/core/http';
 import type { PluginContext } from '@/core/plugin';
+import {
+  describeIssues,
+  issueMessage,
+} from '@/core/utils';
 import { z } from '@/core/zod';
 import { isAppError } from '@/lib/errors';
 import type { AppError } from '@/lib/errors';
@@ -294,6 +298,37 @@ function buildOperation(request: HttpRequest): Operation | null {
     : { kind: 'write' };
 }
 
+type ErrorIssue = {
+  in: string;
+  path: string[];
+  message: string;
+};
+
+const innerIssues = (value: unknown): { message: string }[] | undefined =>
+  (Array.isArray(value) ? value as { message: string }[] : undefined);
+
+function requestIssues(error: FastifyError): ErrorIssue[] {
+  return (error.validation ?? []).map((item) => ({
+    in: error.validationContext ?? 'body',
+    path: item.instancePath.split('/').filter((segment) => segment !== ''),
+    message: issueMessage({
+      message: item.message ?? 'invalid',
+      code: item.keyword,
+      issues: innerIssues(item.params['issues']),
+    }),
+  }));
+}
+
+function causeIssues(error: AppError): ErrorIssue[] {
+  return error.cause instanceof z.ZodError
+    ? error.cause.issues.map((issue) => ({
+        in: 'body',
+        path: issue.path.map(String),
+        message: issueMessage(issue),
+      }))
+    : [];
+}
+
 function formatError(
   error: FastifyError | Error,
   reply: FastifyReply,
@@ -304,6 +339,7 @@ function formatError(
       error,
       fastifyStatus,
     );
+    const issues = causeIssues(error);
     reply.code(statusCode);
     return {
       error: {
@@ -311,6 +347,20 @@ function formatError(
         code: errorNameToCode(error.name),
         message: appErrorPublicMessage(error),
         statusCode,
+        ...(issues.length > 0 ? { issues } : {}),
+      },
+    };
+  }
+  if ((error as FastifyError).validation !== undefined) {
+    const issues = requestIssues(error as FastifyError);
+    reply.code(400);
+    return {
+      error: {
+        name: 'InvalidRequestError',
+        code: 'invalid_request',
+        message: describeIssues({ issues }),
+        statusCode: 400,
+        issues,
       },
     };
   }
@@ -362,7 +412,7 @@ function appErrorStatusCode(
 function appErrorPublicMessage(error: AppError): string {
   // Strip the `[Component]` log prefix before sending the message over the wire.
   return error.message.replace(
-    /^\[[A-Za-z]+\]\s*/,
+    /^\[[\w:-]+\]\s*/,
     '',
   );
 }

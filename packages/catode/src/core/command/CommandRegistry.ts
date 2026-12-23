@@ -1,6 +1,7 @@
 import { hasRole } from '@/core/auth';
 import type { Role } from '@/core/auth';
 import {
+  describeIssues,
   describeValue,
   isPlainObject,
 } from '@/core/utils';
@@ -92,7 +93,7 @@ export class CommandRegistry {
       throw createError({
         name: 'InvalidCommandArgsError',
         component: 'command',
-        message: `Invalid args for command '${name}': ${result.error.message}`,
+        message: `Invalid args for command '${name}': ${describeIssues(result.error)}`,
         cause: result.error,
         metadata: { command: name },
       });

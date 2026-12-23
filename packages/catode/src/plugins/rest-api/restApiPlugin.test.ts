@@ -1241,8 +1241,131 @@ describe(
               },
             });
             const body = response.json() as { error: { message: string } };
-            expect(body.error.message).not.toMatch(/^\[Channel]/);
-            expect(body.error.message).toContain('dup');
+            expect(body.error.message).toBe('Channel \'dup\' already exists');
+          },
+        );
+
+        it(
+          'a request that fails its schema names each field in issues',
+          async () => {
+            const setup = await setupHarness();
+            harness = setup.harness;
+            api = setup.api;
+            const response = await api.inject({
+              method: 'POST',
+              url: '/api/v1/channels',
+              payload: {
+                name: 'bad name',
+                url: 'nope',
+              },
+            });
+            expect(response.statusCode).toBe(400);
+            expect(response.json()).toEqual({
+              error: {
+                name: 'InvalidRequestError',
+                code: 'invalid_request',
+                message: expect.stringContaining('url: Invalid URL') as string,
+                statusCode: 400,
+                issues: [
+                  {
+                    in: 'body',
+                    path: ['name'],
+                    message: expect.any(String) as string,
+                  },
+                  {
+                    in: 'body',
+                    path: ['url'],
+                    message: 'Invalid URL',
+                  },
+                ],
+              },
+            });
+          },
+        );
+
+        it(
+          'a record key that fails its schema reports what that schema said',
+          async () => {
+            const setup = await setupHarness();
+            harness = setup.harness;
+            api = setup.api;
+            const area = {
+              x: 0,
+              y: 0,
+              width: 100,
+              height: 100,
+            };
+            const viaRoute = await api.inject({
+              method: 'POST',
+              url: '/api/v1/layouts',
+              payload: {
+                name: 'split',
+                areas: { 'bad name': area },
+              },
+            });
+            const viaCommand = await api.inject({
+              method: 'POST',
+              url: '/api/v1/commands',
+              payload: {
+                'layouts:create': {
+                  name: 'split',
+                  areas: { 'bad name': area },
+                },
+              },
+            });
+            for (const response of [
+              viaRoute,
+              viaCommand,
+            ]) {
+              const body = response.json() as { error: { issues: unknown[] } };
+              expect(response.statusCode).toBe(400);
+              expect(body.error.issues).toEqual([
+                {
+                  in: 'body',
+                  path: [
+                    'areas',
+                    'bad name',
+                  ],
+                  message: expect.stringContaining('area name must be alphanumeric') as string,
+                },
+              ]);
+            }
+          },
+        );
+
+        it(
+          'command args that fail their schema name each field in issues',
+          async () => {
+            const setup = await setupHarness();
+            harness = setup.harness;
+            api = setup.api;
+            const response = await api.inject({
+              method: 'POST',
+              url: '/api/v1/commands',
+              payload: {
+                'outputs:display': {
+                  output: 'bad name',
+                  channel: 'news',
+                },
+              },
+            });
+            expect(response.statusCode).toBe(400);
+            const body = response.json() as {
+              error: {
+                name: string;
+                message: string;
+                issues: unknown[];
+              };
+            };
+            expect(body.error.name).toBe('InvalidCommandArgsError');
+            expect(body.error.message).toMatch(/^Invalid args for command 'outputs:display': output: /);
+            expect(body.error.issues).toEqual([
+              {
+                in: 'body',
+                path: ['output'],
+                message: expect.any(String) as string,
+              },
+            ]);
           },
         );
       },

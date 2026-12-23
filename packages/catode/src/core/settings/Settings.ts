@@ -9,6 +9,7 @@ import type {
   SliceHandle,
   Store,
 } from '@/core/storage';
+import { describeIssues } from '@/core/utils';
 import { createError } from '@/lib/errors';
 import type {
   PluginSettingsApi,
@@ -126,7 +127,7 @@ export class Settings {
       throw createError({
         name: 'SettingsInvalidError',
         component: 'settings',
-        message: `Invalid settings for '${plugin}': ${result.error.message}`,
+        message: `Invalid settings for '${plugin}': ${describeIssues(result.error)}`,
         cause: result.error,
         metadata: { plugin },
       });
