@@ -45,7 +45,11 @@ export function ChannelDetail(): JSX.Element {
   const navigate = useNavigate();
   const { list } = useChannels();
 
-  const channel = () => list()?.find((c) => c.name === params.name);
+  // The router hands params over still encoded, and a provided channel's name has a `:`.
+  const channel = () => {
+    const name = decodeURIComponent(params.name ?? '');
+    return list()?.find((c) => c.name === name);
+  };
 
   const [
     removeError,
