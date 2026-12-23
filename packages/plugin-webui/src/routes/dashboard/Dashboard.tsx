@@ -6,6 +6,7 @@ import {
   cron,
   layouts,
   lock,
+  notifications,
   outputs,
   screenshots,
   system,
@@ -15,7 +16,10 @@ import { ContentColumn } from '@/components/shell';
 import { Card } from '@/components/ui/Card';
 import { createLiveResource } from '@/lib/createLiveResource';
 import { createPolledResource } from '@/lib/createPolledResource';
-import { formatUptime } from '@/lib/format';
+import {
+  countOf,
+  formatUptime,
+} from '@/lib/format';
 import { AutomationCard } from '@/routes/dashboard/AutomationCard';
 import { DeviceCard } from '@/routes/dashboard/DeviceCard';
 import { LayoutsCard } from '@/routes/dashboard/LayoutsCard';
@@ -53,6 +57,10 @@ export function Dashboard(): JSX.Element {
   const lockState = createLiveResource(
     lock.get,
     ['lock'],
+  );
+  const notificationList = createLiveResource(
+    notifications.list,
+    ['notifications'],
   );
   const channelList = createLiveResource(
     channels.list,
@@ -110,7 +118,12 @@ export function Dashboard(): JSX.Element {
             >
               <Pill tone="warn">Locked</Pill>
             </Show>
-            <Pill>{`${displayingCount().toString()} output(s) live`}</Pill>
+            <Pill>
+              {`${countOf(
+                displayingCount(),
+                'output',
+              )} live`}
+            </Pill>
             <Show when={flashingCount() > 0}>
               <Pill tone="warn">{`${flashingCount().toString()} flashing`}</Pill>
             </Show>
@@ -127,7 +140,7 @@ export function Dashboard(): JSX.Element {
           />
           <LayoutsCard list={layoutList()} />
           <LockCard state={lockState()} />
-          <NotifyCard />
+          <NotifyCard list={notificationList()} />
           <AutomationCard
             crons={cronList()}
             webhooks={webhookList()}

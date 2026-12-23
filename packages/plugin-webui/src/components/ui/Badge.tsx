@@ -28,6 +28,10 @@ export const Badge = twc(
           bg-warn/15
           text-warn
         `,
+        danger: `
+          bg-danger/15
+          text-danger
+        `,
       },
     },
     defaultVariants: { tone: 'off' },

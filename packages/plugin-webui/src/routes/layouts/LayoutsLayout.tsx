@@ -8,6 +8,7 @@ import {
   ResourceListLayout,
 } from '@/components/listEditor';
 import { Badge } from '@/components/ui/Badge';
+import { countOf } from '@/lib/format';
 import { layoutsContext } from '@/routes/layouts/context';
 
 export function LayoutsLayout(props: { children?: JSX.Element }): JSX.Element {
@@ -31,7 +32,10 @@ export function LayoutsLayout(props: { children?: JSX.Element }): JSX.Element {
         >
           <ListItemTitle>{layout.name}</ListItemTitle>
           <ListItemDescription>
-            {`${Object.keys(layout.areas).length.toString()} area(s) · order ${layout.order.toString()}`}
+            {`${countOf(
+              Object.keys(layout.areas).length,
+              'area',
+            )} · order ${layout.order.toString()}`}
           </ListItemDescription>
           <ListItemSub>
             <Badge tone={layout.visible ? 'on' : 'off'}>{layout.visible ? 'visible' : 'hidden'}</Badge>

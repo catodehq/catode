@@ -7,18 +7,16 @@ import {
   Show,
 } from 'solid-js';
 import type { JSX } from 'solid-js';
-import { changeStreamLost } from '@/api/changeStream';
 import { system } from '@/api/resources';
 import { GatewayNotice } from '@/components/GatewayNotice';
+import { GatewayWidget } from '@/components/GatewayWidget';
+import type { GatewayReading } from '@/components/GatewayWidget';
 import {
   AppShell,
   ContentHeader,
   ContentHeaderActions,
-  ContentHeaderNote,
   ContentHeaderTitle,
   ContentRegion,
-  GatewayName,
-  GatewayNameText,
   MainArea,
   NavColumn,
   NavHeader,
@@ -35,7 +33,6 @@ import {
   prefs,
   setPrefs,
 } from '@/stores/prefs';
-import { useSession } from '@/stores/session';
 
 type NavItem = {
   href: string;
@@ -63,6 +60,11 @@ const navItems: NavItem[] = [
     href: '/layouts',
     label: 'Layouts',
     icon: 'dashboard_customize',
+  },
+  {
+    href: '/scripts',
+    label: 'Scripts',
+    icon: 'playlist_play',
   },
   {
     href: '/cron',
@@ -115,7 +117,6 @@ const windowTitle = (
 ].filter((part) => part !== undefined && part !== '').join(' · ');
 
 export function Layout(props: { children?: JSX.Element }): JSX.Element {
-  const session = useSession();
   const location = useLocation();
 
   const [
@@ -124,7 +125,10 @@ export function Layout(props: { children?: JSX.Element }): JSX.Element {
   ] = createSignal(false);
 
   const gateway = createLiveResource(
-    system.info,
+    async (): Promise<GatewayReading> => ({
+      ...await system.info(),
+      readAt: Date.now(),
+    }),
     [],
   );
 
@@ -180,38 +184,7 @@ export function Layout(props: { children?: JSX.Element }): JSX.Element {
         <ContentHeader>
           <ContentHeaderTitle>{titleForPath(location.pathname)}</ContentHeaderTitle>
           <ContentHeaderActions>
-            <Show when={changeStreamLost()}>
-              <ContentHeaderNote>Live updates lost, reconnecting…</ContentHeaderNote>
-            </Show>
-            <Show when={gateway() !== undefined || changeStreamLost()}>
-              <GatewayName
-                isLost={changeStreamLost()}
-                title={changeStreamLost() ? 'Live updates lost, reconnecting…' : 'Connected gateway'}
-              >
-                <MaterialSymbol
-                  size={16}
-                  symbol={changeStreamLost() ? 'sync_problem' : 'dns'}
-                />
-                <GatewayNameText>{gateway()?.name ?? 'Not connected'}</GatewayNameText>
-              </GatewayName>
-            </Show>
-            <ContentHeaderNote>
-              <Show
-                when={session.token() !== null}
-                fallback="No token (loopback / auth off)"
-              >
-                Authenticated
-              </Show>
-            </ContentHeaderNote>
-            <Show when={session.token() !== null}>
-              <Button
-                renderAs="button"
-                layout="ghost"
-                size="lg"
-                label="Sign out"
-                onClick={() => session.clearToken()}
-              />
-            </Show>
+            <GatewayWidget gateway={gateway()} />
           </ContentHeaderActions>
         </ContentHeader>
         <GatewayNotice />

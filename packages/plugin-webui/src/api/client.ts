@@ -33,12 +33,16 @@ export class ApiError extends Error {
   }
 }
 
-export function apiBaseUrl(): string {
+export function gatewayUrl(): string {
   const configured = apiUrl() ?? servedGatewayUrl() ?? import.meta.env.VITE_CATODE_API_URL ?? DEFAULT_BASE_URL;
-  return `${configured.replace(
+  return configured.replace(
     /\/+$/,
     '',
-  )}/api/v1`;
+  );
+}
+
+export function apiBaseUrl(): string {
+  return `${gatewayUrl()}/api/v1`;
 }
 
 export function describeError(error: unknown): string {

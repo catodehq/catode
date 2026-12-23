@@ -116,37 +116,6 @@ export const ContentHeaderActions = twc(
   `,
 );
 
-export const GatewayName = twc(
-  'span',
-  `
-    flex
-    min-w-0
-    items-center
-    gap-1.5
-    text-sm
-    font-medium
-  `,
-  {
-    variants: {
-      isLost: {
-        false: `
-          text-fg
-        `,
-        true: `
-          text-warn
-        `,
-      },
-    },
-  },
-);
-
-export const GatewayNameText = twc(
-  'span',
-  `
-    truncate
-  `,
-);
-
 export const MainArea = twc(
   'main',
   `
@@ -169,17 +138,6 @@ export const ContentColumn = twc(
     p-3
     md:p-6
     overflow-y-auto
-  `,
-);
-
-export const ContentHeaderNote = twc(
-  'p',
-  `
-    hidden
-    md:block
-    shrink-0
-    text-sm
-    text-fg-muted
   `,
 );
 

@@ -17,12 +17,17 @@ import type {
   LayoutInput,
   LayoutPatch,
   LockState,
+  Notification,
   NotificationInput,
   PluginSettings,
   OutputChannelBody,
   OutputEntry,
   Screenshot,
   SettingsResponse,
+  Script,
+  ScriptInput,
+  ScriptPatch,
+  ScriptRun,
   Webhook,
   WebhookInput,
   WebhookPatch,
@@ -74,9 +79,12 @@ export const channels = {
     `/channels/${encode(name)}`,
     patch,
   ),
-  remove: (name: string): Promise<void> => request(
+  remove: (
+    name: string,
+    force = false,
+  ): Promise<void> => request(
     'DELETE',
-    `/channels/${encode(name)}`,
+    `/channels/${encode(name)}${force ? '?force=true' : ''}`,
   ),
 };
 
@@ -144,6 +152,36 @@ export const cron = {
     `/cron/${encode(name)}`,
   ),
   fire: (name: string): Promise<unknown> => commands.execute({ 'cron:fire': { name } }),
+};
+
+export const scripts = {
+  list: (): Promise<Script[]> => request(
+    'GET',
+    '/scripts',
+  ),
+  create: (script: ScriptInput): Promise<Script> => request(
+    'POST',
+    '/scripts',
+    script,
+  ),
+  update: (
+    name: string,
+    patch: ScriptPatch,
+  ): Promise<Script> => request(
+    'PATCH',
+    `/scripts/${encode(name)}`,
+    patch,
+  ),
+  remove: (name: string): Promise<void> => request(
+    'DELETE',
+    `/scripts/${encode(name)}`,
+  ),
+  runs: (): Promise<ScriptRun[]> => request(
+    'GET',
+    '/script-runs',
+  ),
+  run: (name: string): Promise<unknown> => commands.execute({ 'scripts:run': { name } }),
+  stop: (name: string): Promise<unknown> => commands.execute({ 'scripts:stop': { name } }),
 };
 
 export const webhooks = {
@@ -225,5 +263,13 @@ export const lock = {
 };
 
 export const notifications = {
+  list: (): Promise<Notification[]> => request(
+    'GET',
+    '/notifications',
+  ),
+  cancel: (id: string): Promise<void> => request(
+    'DELETE',
+    `/notifications/${encode(id)}`,
+  ),
   show: (input: NotificationInput): Promise<unknown> => commands.execute({ 'notifications:show': input }),
 };

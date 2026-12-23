@@ -156,6 +156,7 @@ const NumberBox = twc(
         true: `
           outline-2
           outline-danger
+          focus-within:outline-danger
         `,
       },
     },

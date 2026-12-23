@@ -62,8 +62,48 @@ export function parseCommandEnvelope(
   if (keys.length !== 1) {
     return {
       ok: false,
-      error: `${label} must contain exactly one command, e.g. "scripts:run: { name: reboot }"`,
+      error: `${label} must contain exactly one command, e.g. "outputs:refresh: { output: main }"`,
     };
   }
   return result;
+}
+
+export type StepsResult
+  = | { ok: true;
+    value: Mapping[]; }
+    | { ok: false;
+      error: string; };
+
+export function stepsToYaml(steps: Mapping[]): string {
+  return steps.length > 0 ? stringify(steps) : '';
+}
+
+export function parseSteps(text: string): StepsResult {
+  const raw = text.trim();
+  if (raw === '') {
+    return {
+      ok: true,
+      value: [],
+    };
+  }
+  let parsed: unknown;
+  try {
+    parsed = parse(raw);
+  } catch {
+    return {
+      ok: false,
+      error: 'Steps are not valid YAML',
+    };
+  }
+  const isStep = (item: unknown): boolean => typeof item === 'object' && item !== null && !Array.isArray(item);
+  if (!Array.isArray(parsed) || !parsed.every(isStep)) {
+    return {
+      ok: false,
+      error: 'Steps must be a list, one command per item, e.g. "- outputs:refresh: { output: main }"',
+    };
+  }
+  return {
+    ok: true,
+    value: parsed as Mapping[],
+  };
 }

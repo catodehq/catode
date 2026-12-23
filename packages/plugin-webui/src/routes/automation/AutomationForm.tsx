@@ -35,7 +35,7 @@ type Props = {
   onSubmit: (values: AutomationValues) => Promise<void>;
 };
 
-const COMMAND_PLACEHOLDER = 'scripts:run:\n  name: reboot-signage\n';
+const COMMAND_PLACEHOLDER = 'outputs:refresh:\n  output: main\n';
 
 export function AutomationForm(props: Props): JSX.Element {
   const [

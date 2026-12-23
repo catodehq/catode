@@ -10,6 +10,7 @@ import { Card } from '@/components/ui/Card';
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol';
 import { Toggle } from '@/components/ui/Toggle';
 import { createActionRunner } from '@/lib/createActionRunner';
+import { countOf } from '@/lib/format';
 import {
   Panel,
   PanelActions,
@@ -86,7 +87,10 @@ export function LayoutsCard(props: Props): JSX.Element {
                   <RowMain>
                     <RowTitle href={`/layouts/${encodeURIComponent(layout.name)}`}>{layout.name}</RowTitle>
                     <RowMeta>
-                      {`${Object.keys(layout.areas).length.toString()} area(s) · order ${layout.order.toString()} · ${Object.values(layout.areas).map((area) => area.output).join(', ')}`}
+                      {`${countOf(
+                        Object.keys(layout.areas).length,
+                        'area',
+                      )} · order ${layout.order.toString()} · ${Object.values(layout.areas).map((area) => area.output).join(', ')}`}
                     </RowMeta>
                   </RowMain>
                   <RowControls>

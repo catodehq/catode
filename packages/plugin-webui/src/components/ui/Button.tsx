@@ -50,6 +50,11 @@ const containerVariants = {
         hover:bg-danger/25
         text-danger
       `,
+      'danger-solid': `
+        bg-danger
+        hover:bg-danger/85
+        text-ground
+      `,
       nav: `
         px-2
         text-fg-muted
@@ -188,6 +193,7 @@ type Layout
     | 'ghost'
     | 'ghost-success'
     | 'danger'
+    | 'danger-solid'
     | 'nav'
     | 'nav-link'
     | 'list'

@@ -16,6 +16,10 @@ export const Card = twc(
           bg-danger/10
           text-danger
         `,
+        warn: `
+          bg-warn/10
+          text-fg
+        `,
       },
     },
     defaultVariants: { tone: 'default' },

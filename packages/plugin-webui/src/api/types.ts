@@ -1,9 +1,11 @@
 import type {
+  AccessInfo,
   ScreenshotEntry,
   OutputState,
 } from '@catode/catode/wire';
 
 export type {
+  AccessInfo,
   Area,
   Channel,
   ChannelInput,
@@ -16,8 +18,13 @@ export type {
   LayoutInput,
   LayoutPatch,
   LockState,
+  Notification,
   NotificationInput,
   NotificationSeverity,
+  Script,
+  ScriptInput,
+  ScriptPatch,
+  ScriptRun,
   Webhook,
   WebhookInput,
   WebhookPatch,
@@ -35,9 +42,11 @@ type NetworkAddress = {
 
 export type DeviceInfo = {
   name: string;
+  version: string;
   hostname: string;
   uptime: number;
   networks: Record<string, NetworkAddress[]>;
+  access: AccessInfo;
 };
 
 export type OutputEntry = OutputState & { name: string };

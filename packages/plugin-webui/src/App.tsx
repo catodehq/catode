@@ -23,6 +23,10 @@ import { OutputCreate } from '@/routes/outputs/OutputCreate';
 import { OutputDetail } from '@/routes/outputs/OutputDetail';
 import { OutputsIndex } from '@/routes/outputs/OutputsIndex';
 import { OutputsLayout } from '@/routes/outputs/OutputsLayout';
+import { ScriptCreate } from '@/routes/scripts/ScriptCreate';
+import { ScriptDetail } from '@/routes/scripts/ScriptDetail';
+import { ScriptsIndex } from '@/routes/scripts/ScriptsIndex';
+import { ScriptsLayout } from '@/routes/scripts/ScriptsLayout';
 import { PluginSettingsDetail } from '@/routes/settings/PluginSettingsDetail';
 import { SettingsIndex } from '@/routes/settings/SettingsIndex';
 import { SettingsLayout } from '@/routes/settings/SettingsLayout';
@@ -99,6 +103,23 @@ export function App(): JSX.Element {
           <Route
             path="/:name"
             component={LayoutDetail}
+          />
+        </Route>
+        <Route
+          path="/scripts"
+          component={ScriptsLayout}
+        >
+          <Route
+            path="/"
+            component={ScriptsIndex}
+          />
+          <Route
+            path="/new"
+            component={ScriptCreate}
+          />
+          <Route
+            path="/:name"
+            component={ScriptDetail}
           />
         </Route>
         <Route

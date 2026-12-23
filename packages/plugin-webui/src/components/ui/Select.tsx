@@ -20,6 +20,7 @@ const Native = twc(
     focus:outline-accent
     aria-invalid:outline-2
     aria-invalid:outline-danger
+    aria-invalid:focus:outline-danger
   `,
 );
 

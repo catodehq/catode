@@ -1,10 +1,14 @@
 import {
   createSignal,
+  For,
   Show,
 } from 'solid-js';
 import type { JSX } from 'solid-js';
 import { notifications } from '@/api/resources';
-import type { NotificationSeverity } from '@/api/types';
+import type {
+  Notification,
+  NotificationSeverity,
+} from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
@@ -22,6 +26,14 @@ import {
   PanelBody,
   PanelHeader,
   PanelTitle,
+  RowControls,
+  RowItem,
+  RowList,
+  RowMain,
+  RowMeta,
+  RowName,
+  RowSection,
+  RowSectionTitle,
 } from '@/routes/dashboard/parts';
 
 const SEVERITIES: NotificationSeverity[] = [
@@ -31,7 +43,14 @@ const SEVERITIES: NotificationSeverity[] = [
   'error',
 ];
 
-export function NotifyCard(): JSX.Element {
+const describe = (notification: Notification): string => [
+  notification.severity ?? 'info',
+  ...(notification.emergency ? ['emergency'] : []),
+  ...(notification.fullscreen ? ['fullscreen'] : []),
+  ...(notification.title !== undefined && notification.body !== undefined ? [notification.body] : []),
+].join(' · ');
+
+export function NotifyCard(props: { list: Notification[] | undefined }): JSX.Element {
   const errors = createFormErrors({
     fields: [
       'title',
@@ -87,6 +106,11 @@ export function NotifyCard(): JSX.Element {
     },
   );
 
+  const dismiss = (id: string) => actions.run(
+    `dismiss:${id}`,
+    () => notifications.cancel(id),
+  );
+
   return (
     <Panel>
       <PanelHeader>
@@ -101,6 +125,34 @@ export function NotifyCard(): JSX.Element {
       <PanelBody>
         <Show when={actions.error()}>
           <Card tone="danger">{actions.error()}</Card>
+        </Show>
+        <Show when={(props.list?.length ?? 0) > 0}>
+          <RowSection>
+            <RowSectionTitle>Showing now</RowSectionTitle>
+            <RowList>
+              <For each={props.list}>
+                {(notification) => (
+                  <RowItem>
+                    <RowMain>
+                      <RowName>{notification.title ?? notification.body ?? notification.id}</RowName>
+                      <RowMeta>{describe(notification)}</RowMeta>
+                    </RowMain>
+                    <RowControls>
+                      <Button
+                        renderAs="button"
+                        layout="ghost"
+                        size="md"
+                        msIcon="close"
+                        title="Dismiss"
+                        status={actions.status(`dismiss:${notification.id}`)}
+                        onClick={() => void dismiss(notification.id)()}
+                      />
+                    </RowControls>
+                  </RowItem>
+                )}
+              </For>
+            </RowList>
+          </RowSection>
         </Show>
         <Field
           label="Title"

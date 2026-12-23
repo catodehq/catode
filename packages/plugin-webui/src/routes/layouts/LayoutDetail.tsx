@@ -14,6 +14,7 @@ import {
 } from '@/components/detailView';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import {
   Actions,
   Stack,
@@ -89,14 +90,11 @@ export function LayoutDetail(): JSX.Element {
                     !current.visible,
                   )()}
                 />
-                <Button
-                  renderAs="button"
-                  layout="danger"
-                  size="md"
+                <ConfirmButton
                   label="Delete"
                   msIcon="delete"
                   status={actions.status('delete')}
-                  onClick={() => void remove(current.name)()}
+                  onConfirm={() => void remove(current.name)()}
                 />
               </Actions>
             </DetailHeader>

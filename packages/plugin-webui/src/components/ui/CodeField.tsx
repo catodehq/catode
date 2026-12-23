@@ -28,6 +28,7 @@ const Editor = twc(
         true: `
           outline-2
           outline-danger
+          [--focus-outline:var(--color-danger)]
         `,
       },
     },
@@ -55,7 +56,7 @@ const appearance = EditorView.theme({
     backgroundColor: 'var(--color-raised)',
   },
   '&.cm-editor.cm-focused': {
-    outline: '2px solid var(--color-accent)',
+    outline: '2px solid var(--focus-outline, var(--color-accent))',
     outlineOffset: '0',
   },
   '&.cm-editor .cm-gutters': {

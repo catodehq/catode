@@ -102,8 +102,10 @@ export const Grid = twc(
   'div',
   `
     grid
+    grid-flow-dense
     grid-cols-1
     gap-5
+    @2xl:grid-cols-2
     @4xl:grid-cols-3
   `,
 );
@@ -123,9 +125,10 @@ export const Panel = twc(
       span: {
         one: '',
         two: `
-          @4xl:col-span-2
+          @2xl:col-span-2
         `,
         three: `
+          @2xl:col-span-2
           @4xl:col-span-3
         `,
       },
@@ -238,6 +241,37 @@ export const RowTitle = twc(
     text-fg
     no-underline
     hover:text-accent
+  `,
+);
+
+export const RowSection = twc(
+  'div',
+  `
+    flex
+    flex-col
+    gap-3
+    border-b
+    border-line
+    pb-4
+  `,
+);
+
+export const RowSectionTitle = twc(
+  'span',
+  `
+    text-xs
+    font-medium
+    text-fg-muted
+  `,
+);
+
+export const RowName = twc(
+  'span',
+  `
+    truncate
+    text-sm
+    font-semibold
+    text-fg
   `,
 );
 

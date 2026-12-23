@@ -1,6 +1,14 @@
-import { createSignal } from 'solid-js';
+import {
+  createEffect,
+  createRoot,
+  createSignal,
+  on,
+} from 'solid-js';
 import { apiBaseUrl } from '@/api/client';
-import { token } from '@/stores/session';
+import {
+  apiUrl,
+  token,
+} from '@/stores/session';
 
 const RECONNECT_MS = 2_000;
 
@@ -103,6 +111,22 @@ function sync(): void {
     open();
   }
 }
+
+// The stream is read with the credentials it was opened with. New ones need a new
+// connection, and connecting makes every view read again as whoever is signed in now.
+createRoot(() => createEffect(on(
+  () => [
+    token(),
+    apiUrl(),
+  ],
+  () => {
+    if (connection !== null) {
+      close();
+      open();
+    }
+  },
+  { defer: true },
+)));
 
 document.addEventListener(
   'visibilitychange',

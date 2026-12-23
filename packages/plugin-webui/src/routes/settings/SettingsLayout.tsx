@@ -6,6 +6,7 @@ import {
   ListItemTitle,
   ResourceListLayout,
 } from '@/components/listEditor';
+import { countOf } from '@/lib/format';
 import { settingsContext } from '@/routes/settings/context';
 
 export function SettingsLayout(props: { children?: JSX.Element }): JSX.Element {
@@ -27,7 +28,10 @@ export function SettingsLayout(props: { children?: JSX.Element }): JSX.Element {
         >
           <ListItemTitle>{plugin.name}</ListItemTitle>
           <ListItemDescription>
-            {`${Object.keys(plugin.values).length.toString()} value(s) set`}
+            {`${countOf(
+              Object.keys(plugin.values).length,
+              'value',
+            )} set`}
           </ListItemDescription>
         </ListItem>
       )}
