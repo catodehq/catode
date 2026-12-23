@@ -58,14 +58,19 @@ const PreviewPane = twc(
     sticky
     top-0
     z-10
-    order-first
     flex
     flex-col
-    gap-2
     min-w-0
-    bg-ground
-    pb-3
-    @3xl:order-none
+    @max-3xl:-top-(--detail-pad)
+    @max-3xl:order-first
+    @max-3xl:gap-2
+    @max-3xl:-mx-(--detail-pad)
+    @max-3xl:-mt-(--detail-pad)
+    @max-3xl:px-(--detail-pad)
+    @max-3xl:py-3
+    @max-3xl:bg-bar
+    @max-3xl:shadow-xl
+    @max-3xl:shadow-sunken/90
     @3xl:flex-[1.3]
     @3xl:gap-4
     @3xl:rounded-xl

@@ -6,8 +6,9 @@ export const DetailBody = twc(
     flex-1
     @container
     min-h-0
-    p-4
-    md:p-6
+    p-(--detail-pad)
+    [--detail-pad:--spacing(4)]
+    md:[--detail-pad:--spacing(6)]
     overflow-y-auto
   `,
 );
