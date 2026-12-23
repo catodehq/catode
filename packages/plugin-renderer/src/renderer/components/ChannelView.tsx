@@ -24,6 +24,7 @@ import { WebView } from './WebView';
 
 export type Props = {
   channel: Channel;
+  /** Set on top of the channel's own env; a key here wins. */
   env?: Record<string, unknown> | undefined;
   sourceOutput: string;
   onStartedLoading?: (channelName: string) => void;
@@ -106,10 +107,15 @@ export function ChannelView(props: Props) {
     cleanupOldChannels(currentName);
   };
 
+  const env = (): Record<string, unknown> => ({
+    ...props.channel.env,
+    ...props.env,
+  });
+
   const injectScripts = (
     webview: WebviewElement,
     channel: Channel,
-    env: Record<string, unknown> | undefined,
+    pageEnv: Record<string, unknown>,
   ): void => {
     if (props.showScrollbar !== true) {
       void webview.insertCSS('html { overflow: scroll; overflow-x: hidden; } ::-webkit-scrollbar { width: 0; background: transparent; }');
@@ -133,15 +139,15 @@ export function ChannelView(props: Props) {
     }
     callTvinit(
       webview,
-      env,
+      pageEnv,
     );
   };
 
   const callTvinit = (
     webview: WebviewElement,
-    env: Record<string, unknown> | undefined,
+    pageEnv: Record<string, unknown>,
   ): void => {
-    void webview.executeJavaScript(`(typeof window.tvinit === 'function') && window.tvinit(${JSON.stringify(env ?? {})});`);
+    void webview.executeJavaScript(`(typeof window.tvinit === 'function') && window.tvinit(${JSON.stringify(pageEnv)});`);
   };
 
   const handleSuccess = (name: string): void => {
@@ -159,7 +165,7 @@ export function ChannelView(props: Props) {
     injectScripts(
       webview,
       channel,
-      props.env,
+      env(),
     );
   };
 
@@ -272,7 +278,7 @@ export function ChannelView(props: Props) {
   ));
 
   createEffect(on(
-    () => JSON.stringify(props.env ?? {}),
+    () => JSON.stringify(env()),
     () => {
       const webview = webviews.get(currentName);
       if (webview === undefined) {
@@ -283,7 +289,7 @@ export function ChannelView(props: Props) {
       }
       callTvinit(
         webview,
-        props.env,
+        env(),
       );
     },
     { defer: true },

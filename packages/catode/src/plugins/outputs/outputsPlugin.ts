@@ -2,10 +2,7 @@ import { cmd } from '@/core/command';
 import type { Plugin } from '@/core/plugin';
 import { createReducer } from '@/core/storage';
 import { z } from '@/core/zod';
-import {
-  findChannel,
-  mergeEnv,
-} from '@/plugins/channels';
+import { findChannel } from '@/plugins/channels';
 import {
   channelNameSchema,
   envSchema,
@@ -102,17 +99,13 @@ export const outputsPlugin: Plugin = {
           );
           return;
         }
-        const channelDefinition = requireChannel(channel);
-        const mergedEnv = mergeEnv(
-          channelDefinition.env,
-          env,
-        );
+        requireChannel(channel);
         context.bus.emit(
           'outputs:displayed',
           {
             output,
             channel,
-            env: mergedEnv,
+            env,
           },
         );
       },
@@ -137,7 +130,7 @@ export const outputsPlugin: Plugin = {
           duration,
           until,
         });
-        const channelDefinition = requireChannel(channel);
+        requireChannel(channel);
         const flashOutput = `${FLASH_PREFIX}${output}`;
         context.scheduler.cancel(flashTimerId(flashOutput));
 
@@ -146,10 +139,7 @@ export const outputsPlugin: Plugin = {
           {
             output: flashOutput,
             channel,
-            env: mergeEnv(
-              channelDefinition.env,
-              env,
-            ),
+            env,
           },
         );
 

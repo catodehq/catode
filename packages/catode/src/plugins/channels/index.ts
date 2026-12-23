@@ -7,5 +7,4 @@ export type {
 } from './types';
 export {
   findChannel,
-  mergeEnv,
 } from './utils';

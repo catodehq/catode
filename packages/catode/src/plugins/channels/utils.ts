@@ -10,16 +10,3 @@ export function findChannel(
 ): Channel | undefined {
   return store.slice<ChannelsState>('channels').get()[name];
 }
-
-export function mergeEnv(
-  defaults: Channel['env'],
-  override: Channel['env'],
-): Channel['env'] {
-  if (!defaults && !override) {
-    return undefined;
-  }
-  return {
-    ...defaults,
-    ...override,
-  };
-}

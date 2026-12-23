@@ -197,21 +197,18 @@ describe(
     );
 
     it(
-      'display merges channel.env (defaults) with the per-display env (overrides)',
+      'an output holds only the env set on it, never a copy of the channel env',
       async () => {
-        const harness = await createTestHarness({ prefix: 'catode-outputs-' });
+        const { harness } = await setupHarness();
         dataDir = harness.dataDir;
-        const manager = new PluginManager(harness.managerContext);
-        manager.register(channelsPlugin);
-        manager.register(outputsPlugin);
-        await manager.startAll();
         await harness.commands.execute({
-          'channels:create': {
-            name: 'countdown',
-            url: 'https://example.com/countdown',
-            env: {
-              theme: 'dark',
-              durationSeconds: 60,
+          'channels:update': {
+            name: 'news',
+            patch: {
+              env: {
+                theme: 'dark',
+                durationSeconds: 60,
+              },
             },
           },
         });
@@ -219,67 +216,41 @@ describe(
         await harness.commands.execute({
           'outputs:display': {
             output: 'main',
-            channel: 'countdown',
+            channel: 'news',
           },
         });
-        expect(harness.store.slice<OutputsState>('outputs').get().main?.env).toEqual({
-          theme: 'dark',
-          durationSeconds: 60,
-        });
-
         await harness.commands.execute({
           'outputs:display': {
-            output: 'main',
-            channel: 'countdown',
-            env: {
-              durationSeconds: 300,
-              resumesAt: '2026-05-10T15:00:00Z',
-            },
+            output: 'side',
+            channel: 'news',
+            env: { durationSeconds: 300 },
           },
         });
-        expect(harness.store.slice<OutputsState>('outputs').get().main?.env).toEqual({
-          theme: 'dark',
-          durationSeconds: 300,
-          resumesAt: '2026-05-10T15:00:00Z',
-        });
-      },
-    );
-
-    it(
-      'flash also merges channel.env with the per-flash env',
-      async () => {
-        const harness = await createTestHarness({ prefix: 'catode-outputs-' });
-        dataDir = harness.dataDir;
-        const manager = new PluginManager(harness.managerContext);
-        manager.register(channelsPlugin);
-        manager.register(outputsPlugin);
-        await manager.startAll();
-        await harness.commands.execute({
-          'channels:create': {
-            name: 'breaking',
-            url: 'https://example.com/breaking',
-            env: { color: 'red' },
-          },
-        });
-
         await harness.commands.execute({
           'outputs:flash': {
             output: 'main',
-            channel: 'breaking',
+            channel: 'news',
             duration: '1m',
             env: { headline: 'Earthquake' },
           },
         });
 
-        expect(harness.store.slice<OutputsState>('outputs').get()['flash:main']?.env).toEqual({
-          color: 'red',
-          headline: 'Earthquake',
+        expect(harness.store.slice<OutputsState>('outputs').get()).toEqual({
+          main: { channel: 'news' },
+          side: {
+            channel: 'news',
+            env: { durationSeconds: 300 },
+          },
+          'flash:main': {
+            channel: 'news',
+            env: { headline: 'Earthquake' },
+          },
         });
       },
     );
 
     it(
-      'display without channel.env or override leaves env undefined',
+      'display without env leaves env undefined',
       async () => {
         const { harness } = await setupHarness();
         dataDir = harness.dataDir;
@@ -648,6 +619,34 @@ describe(
         const state = second.store.slice<OutputsState>('outputs').get();
         expect(state.main?.channel).toBe('cooking');
         expect(state['flash:main']).toBeUndefined();
+      },
+    );
+
+    it(
+      'a channel update does not touch the outputs showing it',
+      async () => {
+        const { harness } = await setupHarness();
+        dataDir = harness.dataDir;
+        await harness.commands.execute({
+          'outputs:display': {
+            output: 'main',
+            channel: 'news',
+            env: { city: 'Bern' },
+          },
+        });
+        const before = harness.store.slice<OutputsState>('outputs').get();
+
+        await harness.commands.execute({
+          'channels:update': {
+            name: 'news',
+            patch: {
+              url: 'https://example.com/other',
+              env: { city: 'Zurich' },
+            },
+          },
+        });
+
+        expect(harness.store.slice<OutputsState>('outputs').get()).toBe(before);
       },
     );
 

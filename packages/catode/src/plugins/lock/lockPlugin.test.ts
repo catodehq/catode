@@ -123,7 +123,7 @@ describe(
         );
 
         it(
-          'merges channel.env (defaults) with settings.env (overrides)',
+          'holds only settings.env, never a copy of the channel env',
           async () => {
             const { harness } = await setup();
             dataDir = harness.dataDir;
@@ -149,7 +149,6 @@ describe(
             await harness.commands.execute({ lock: {} });
 
             expect(getLockState(harness).env).toEqual({
-              theme: 'dark',
               retries: 3,
               message: 'Locked',
             });
@@ -157,7 +156,7 @@ describe(
         );
 
         it(
-          'uses channel.env when settings has no env',
+          'has no env when settings has none',
           async () => {
             const { harness } = await setup();
             dataDir = harness.dataDir;
@@ -173,7 +172,7 @@ describe(
 
             await harness.commands.execute({ lock: {} });
 
-            expect(getLockState(harness).env).toEqual({ theme: 'dark' });
+            expect(getLockState(harness).env).toBeUndefined();
           },
         );
 

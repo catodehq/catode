@@ -3,10 +3,7 @@ import type { Plugin } from '@/core/plugin';
 import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
 import { z } from '@/core/zod';
-import {
-  findChannel,
-  mergeEnv,
-} from '@/plugins/channels';
+import { findChannel } from '@/plugins/channels';
 import {
   channelNameSchema,
   envSchema,
@@ -144,15 +141,11 @@ export const lockPlugin: Plugin = {
           return;
         }
 
-        const mergedEnv = mergeEnv(
-          channelDefinition.env,
-          env,
-        );
         context.bus.emit(
           'lock:locked',
           {
             channel,
-            env: mergedEnv,
+            env,
           },
         );
       },
