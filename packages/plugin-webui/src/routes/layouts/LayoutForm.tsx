@@ -97,7 +97,9 @@ const AreaCard = twc(
     variants: {
       isSelected: {
         true: `
-          bg-accent/10
+          bg-linear-to-b
+          from-accent/4
+          to-accent/4
           outline-2
           -outline-offset-2
           outline-accent
