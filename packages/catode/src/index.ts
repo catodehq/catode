@@ -148,6 +148,7 @@ export {
   createError,
   ensureAppError,
   isAppError,
+  plainMessage,
 } from './lib/errors';
 export {
   describeIssues,

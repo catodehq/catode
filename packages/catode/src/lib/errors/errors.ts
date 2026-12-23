@@ -88,6 +88,14 @@ export function createError({
   return error as AppError;
 }
 
+// The message without its `[component]` log prefix: what a person is shown.
+export function plainMessage(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return isAppError(error) && error.component !== undefined && message.startsWith(`[${error.component}] `)
+    ? message.slice(error.component.length + 3)
+    : message;
+}
+
 export function isAppError(error: unknown): error is AppError {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return error instanceof Error && (error as any)[APP_ERROR] === true;

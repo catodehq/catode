@@ -5,6 +5,7 @@ import type { Plugin } from '@/core/plugin';
 import { createReducer } from '@/core/storage';
 import { describeIssues } from '@/core/utils';
 import { z } from '@/core/zod';
+import { plainMessage } from '@/lib/errors';
 import { resolveDelayMs } from '@/schemas';
 import type {
   ScriptRunsState,
@@ -491,7 +492,7 @@ export const scriptsPlugin: Plugin = {
           }
           const stepIndex = error instanceof StepError ? error.stepIndex : 0;
           const inner = error instanceof StepError ? error.inner : error;
-          const message = inner instanceof Error ? inner.message : String(inner);
+          const message = plainMessage(inner);
           context.bus.emit(
             'scripts:run-errored',
             {

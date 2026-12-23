@@ -28,7 +28,10 @@ import {
   issueMessage,
 } from '@/core/utils';
 import { z } from '@/core/zod';
-import { isAppError } from '@/lib/errors';
+import {
+  isAppError,
+  plainMessage,
+} from '@/lib/errors';
 import type { AppError } from '@/lib/errors';
 import { registerChangeStream } from './changeStream';
 import { API_PREFIX } from './httpHelpers';
@@ -345,7 +348,7 @@ function formatError(
       error: {
         name: error.name,
         code: errorNameToCode(error.name),
-        message: appErrorPublicMessage(error),
+        message: plainMessage(error),
         statusCode,
         ...(issues.length > 0 ? { issues } : {}),
       },
@@ -407,14 +410,6 @@ function appErrorStatusCode(
     return 400;
   }
   return 500;
-}
-
-function appErrorPublicMessage(error: AppError): string {
-  // Strip the `[Component]` log prefix before sending the message over the wire.
-  return error.message.replace(
-    /^\[[\w:-]+\]\s*/,
-    '',
-  );
 }
 
 function errorNameToCode(name: string): string {

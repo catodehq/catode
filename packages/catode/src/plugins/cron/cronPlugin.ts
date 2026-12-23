@@ -9,6 +9,7 @@ import type { SchedulerApi } from '@/core/scheduler';
 import { createReducer } from '@/core/storage';
 import { describeIssues } from '@/core/utils';
 import { z } from '@/core/zod';
+import { plainMessage } from '@/lib/errors';
 import type {
   Cron,
   CronRunsState,
@@ -440,7 +441,7 @@ export const cronPlugin: Plugin = {
             },
           );
         } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
+          const message = plainMessage(error);
           context.logger.error(
             {
               error,

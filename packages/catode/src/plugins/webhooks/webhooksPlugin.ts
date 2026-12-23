@@ -7,6 +7,7 @@ import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
 import { describeIssues } from '@/core/utils';
 import { z } from '@/core/zod';
+import { plainMessage } from '@/lib/errors';
 import { registerWebhooksRestRoutes } from './restRoutes';
 import type {
   WebhookRunsState,
@@ -329,7 +330,7 @@ export const webhooksPlugin: Plugin = {
             },
           );
         } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
+          const message = plainMessage(error);
           context.logger.error(
             {
               error,

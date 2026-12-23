@@ -7,6 +7,7 @@ import {
   createError,
   ensureAppError,
   isAppError,
+  plainMessage,
 } from './errors';
 
 describe(
@@ -140,6 +141,30 @@ describe(
           },
         );
         expect(result.message).toBe('while dispatching foo:bar');
+      },
+    );
+
+    describe(
+      'plainMessage',
+      () => {
+        it(
+          'drops the component prefix of an app error',
+          () => {
+            expect(plainMessage(createError({
+              name: 'OutputNotDisplayingError',
+              component: 'plugin:outputs',
+              message: 'No channel displayed on \'main\'',
+            }))).toBe('No channel displayed on \'main\'');
+          },
+        );
+
+        it(
+          'leaves any other error or value as it is',
+          () => {
+            expect(plainMessage(new Error('[not] a prefix'))).toBe('[not] a prefix');
+            expect(plainMessage('boom')).toBe('boom');
+          },
+        );
       },
     );
   },

@@ -2,6 +2,7 @@ export {
   createError,
   ensureAppError,
   isAppError,
+  plainMessage,
 } from './errors';
 export type {
   AppError,
