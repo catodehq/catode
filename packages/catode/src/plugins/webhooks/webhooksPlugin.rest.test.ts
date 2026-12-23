@@ -9,9 +9,9 @@ import {
 import { cmd } from '@/core/command';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
-import { plugin as counterPlugin } from '@/plugins/counter';
-import type { CounterState } from '@/plugins/counter';
 import { buildServer } from '@/plugins/rest-api/runtime';
+import { counterPlugin } from '@/test-fixtures/counterPlugin';
+import type { CounterState } from '@/test-fixtures/counterPlugin';
 import { plugin as webhooksPlugin } from './index';
 
 type Built = {

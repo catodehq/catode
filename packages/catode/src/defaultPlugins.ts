@@ -2,7 +2,6 @@ import type { Plugin } from '@/core/plugin';
 import { plugin as authPlugin } from '@/plugins/auth';
 import { plugin as certsPlugin } from '@/plugins/certs';
 import { plugin as channelsPlugin } from '@/plugins/channels';
-import { plugin as counterPlugin } from '@/plugins/counter';
 import { plugin as cronPlugin } from '@/plugins/cron';
 import { plugin as devHttpPlugin } from '@/plugins/dev-http';
 import { plugin as hostInfoPlugin } from '@/plugins/host-info';
@@ -30,7 +29,6 @@ export const defaultPlugins: readonly Plugin[] = [
   authPlugin,
   rendererBridgePlugin,
   mockRendererPlugin,
-  counterPlugin,
   scriptsPlugin,
   webhooksPlugin,
   hostInfoPlugin,

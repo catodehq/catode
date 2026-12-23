@@ -19,8 +19,8 @@ import { z } from 'zod';
 import { createLogger } from '@/core/logger';
 import { createApp } from './createApp';
 import type { App } from './createApp';
-import { plugin as counterPlugin } from './plugins/counter';
-import type { CounterState } from './plugins/counter';
+import { counterPlugin } from './test-fixtures/counterPlugin';
+import type { CounterState } from './test-fixtures/counterPlugin';
 
 describe(
   'createApp',
