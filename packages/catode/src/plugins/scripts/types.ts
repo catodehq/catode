@@ -10,6 +10,10 @@ export type Script = z.infer<typeof scriptSchema>;
 
 export type ScriptsState = Record<string, Script>;
 
+export type ScriptInput = z.input<typeof scriptCreateSchema>;
+
+export type ScriptPatch = z.input<typeof scriptPatchSchema>;
+
 export type ScriptRun = {
   name: string;
   status: 'running' | 'success' | 'error' | 'stopped';

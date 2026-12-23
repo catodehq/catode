@@ -2,6 +2,7 @@ import { hasRole } from '@/core/auth';
 import type { Role } from '@/core/auth';
 import type { Command } from '@/core/command';
 import type { Plugin } from '@/core/plugin';
+import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
 import { describeIssues } from '@/core/utils';
 import { z } from '@/core/zod';
@@ -47,6 +48,31 @@ export const scriptPatchSchema = scriptSchema.omit({ name: true }).partial();
 
 const SCRIPT_RUNS_SLICE = 'script-runs';
 
+export const scriptsResource: ResourceDescriptor = {
+  name: 'scripts',
+  slice: 'scripts',
+  key: 'name',
+  description: 'Named command sequences',
+  keySchema: scriptNameSchema,
+  commands: {
+    create: 'scripts:create',
+    update: 'scripts:update',
+    delete: 'scripts:delete',
+  },
+  bodySchema: {
+    create: scriptCreateSchema,
+    update: scriptPatchSchema,
+  },
+};
+
+export const scriptRunsResource: ResourceDescriptor = {
+  name: 'script-runs',
+  slice: SCRIPT_RUNS_SLICE,
+  key: 'name',
+  description: 'The last run of each script, since the gateway started',
+  keySchema: scriptNameSchema,
+};
+
 class AbortError extends Error {
   readonly isAbort = true;
   constructor() {
@@ -72,6 +98,10 @@ class StepError extends Error {
 
 export const scriptsPlugin: Plugin = {
   name: 'scripts',
+  resources: [
+    scriptsResource,
+    scriptRunsResource,
+  ],
 
   onRegister(context) {
     const definitionsSlice = context.store.register<ScriptsState>({
@@ -224,13 +254,11 @@ export const scriptsPlugin: Plugin = {
       name: string,
       steps: ReadonlyArray<Record<string, unknown>>,
     ): void => {
-      const { step } = validator;
-      const arraySchema = z.array(step);
-      const result = arraySchema.safeParse(steps);
+      const result = z.object({ steps: z.array(validator.step) }).safeParse({ steps });
       if (!result.success) {
         throw context.createError({
           name: 'ScriptStepsInvalidError',
-          message: `Invalid script steps: ${describeIssues(result.error)}`,
+          message: `Invalid script '${name}': ${describeIssues(result.error)}`,
           cause: result.error,
           metadata: { name },
         });

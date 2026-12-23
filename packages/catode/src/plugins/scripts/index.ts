@@ -10,6 +10,8 @@ export {
 } from './validator';
 export type {
   Script,
+  ScriptInput,
+  ScriptPatch,
   ScriptsState,
   ScriptRun,
   ScriptRunsState,

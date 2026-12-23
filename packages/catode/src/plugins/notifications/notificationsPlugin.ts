@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { cmd } from '@/core/command';
 import type { Plugin } from '@/core/plugin';
+import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
 import { z } from '@/core/zod';
 import {
@@ -33,8 +34,18 @@ export const notificationSchema = z.object({
 
 const autoCancelTimerId = (id: string): string => `notifications:auto-cancel:${id}`;
 
+export const notificationsResource: ResourceDescriptor = {
+  name: 'notifications',
+  slice: 'notifications',
+  key: 'id',
+  description: 'Notifications currently shown',
+  keySchema: notificationIdSchema,
+  commands: { delete: 'notifications:cancel' },
+};
+
 export const notificationsPlugin: Plugin = {
   name: 'notifications',
+  resources: [notificationsResource],
   rendererSlices: ['notifications'],
 
   onRegister(context) {

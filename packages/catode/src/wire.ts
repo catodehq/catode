@@ -37,6 +37,12 @@ export type {
   NotificationsState,
 } from '@/plugins/notifications';
 export type { WSClientMessage } from '@/plugins/renderer-bridge';
+export type {
+  Script,
+  ScriptInput,
+  ScriptPatch,
+  ScriptRun,
+} from '@/plugins/scripts';
 export type { ScreenshotEntry } from '@/plugins/screenshots';
 export type {
   OutputState,
