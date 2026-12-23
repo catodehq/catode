@@ -9,7 +9,7 @@ const MAX_INJECTION_BYTES = 4_000_000; // 4MB
 
 export const channelDefinitionSchema = z.object({
   name: channelNameSchema,
-  url: z.url(),
+  url: z.string().min(1),
   script: z.string().max(MAX_INJECTION_BYTES).optional(),
   css: z.string().max(MAX_INJECTION_BYTES).optional(),
   env: envSchema.optional(),

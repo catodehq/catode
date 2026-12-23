@@ -8,10 +8,7 @@ import {
 import { styled } from 'solid-styled-components';
 import { withBridgeAuthToken } from '@/bridgeUrl';
 import { connectBridge } from './bridge';
-import {
-  BROWSER_DEFAULT_CONFIG,
-  isElectron,
-} from './env';
+import { rendererConfig } from './env';
 import {
   Layout,
   NoLayouts,
@@ -46,9 +43,7 @@ const DisconnectedBadge = styled.div`
 `;
 
 export function App() {
-  const config = isElectron
-    ? window.catode.config
-    : BROWSER_DEFAULT_CONFIG;
+  const config = rendererConfig;
   if (config === null) {
     return <div>Missing CLI config</div>;
   }

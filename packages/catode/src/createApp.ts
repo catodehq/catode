@@ -8,6 +8,7 @@ import {
   Config,
   loadConfigRaw,
 } from '@/core/config';
+import { Content } from '@/core/content';
 import { EventBus } from '@/core/events';
 import { createLogger } from '@/core/logger';
 import type { Logger } from '@/core/logger';
@@ -117,6 +118,8 @@ export async function createApp(options: CreateAppOptions): Promise<App> {
   });
   scheduler.registerCommands(commands);
 
+  const content = new Content();
+
   const manager = new PluginManager(
     {
       bus,
@@ -128,6 +131,7 @@ export async function createApp(options: CreateAppOptions): Promise<App> {
       authz,
       settings,
       scheduler,
+      content,
       dataDir,
       deviceName,
     },

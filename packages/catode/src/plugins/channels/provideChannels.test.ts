@@ -139,6 +139,57 @@ describe(
       },
     );
 
+    it.each([
+      [
+        'https://example.com/x?y#z',
+        'https://example.com/x?y#z',
+      ],
+      [
+        'menu.html',
+        'content/acme/menu.html',
+      ],
+      [
+        './menus/lunch.html?lang=de#soup',
+        'content/acme/menus/lunch.html?lang=de#soup',
+      ],
+    ])(
+      'takes the URL %s as %s',
+      (
+        url,
+        expected,
+      ) => {
+        provideChannels(
+          harness.pluginContextFor('acme'),
+          [
+            {
+              name: 'menu',
+              url,
+            },
+          ],
+        );
+        expect(list()['acme:menu']?.url).toBe(expected);
+      },
+    );
+
+    it.each([
+      '/menu.html',
+      '../brand/menu.html',
+      '//evil.example/menu.html',
+    ])(
+      'refuses the URL %s, which leaves the plugin\'s content',
+      (url) => {
+        expect(() => provideChannels(
+          harness.pluginContextFor('acme'),
+          [
+            {
+              name: 'menu',
+              url,
+            },
+          ],
+        )).toThrow(/relative to the plugin's own content/);
+      },
+    );
+
     it(
       'lets one plugin provide bare names, and refuses a second even while the first has none',
       () => {

@@ -12,6 +12,7 @@ import { Authenticator } from '@/core/authn';
 import { Authorizer } from '@/core/authz';
 import { CommandRegistry } from '@/core/command';
 import { Config } from '@/core/config';
+import { Content } from '@/core/content';
 import { EventBus } from '@/core/events';
 import { createLogger } from '@/core/logger';
 import type { Logger } from '@/core/logger';
@@ -133,6 +134,7 @@ export async function createTestHarness(options: TestHarnessOptions = {}): Promi
       },
     ],
   );
+  const content = new Content();
   const config = new Config({ raw: options.configRaw ?? {} });
   if (options.plugins !== undefined) {
     for (const plugin of options.plugins) {
@@ -155,6 +157,7 @@ export async function createTestHarness(options: TestHarnessOptions = {}): Promi
     authz,
     settings,
     scheduler,
+    content,
     dataDir,
     deviceName: options.deviceName ?? hostname(),
   };
@@ -176,6 +179,7 @@ export async function createTestHarness(options: TestHarnessOptions = {}): Promi
       plugins: options.plugins ?? [],
       logger: logger.child({ plugin }),
       settings: settings.forPlugin(plugin),
+      content: content.forPlugin(plugin),
       config: config.getPluginValue(plugin) as S,
       createError: (spec) => createError({
         ...spec,

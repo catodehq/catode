@@ -2,6 +2,7 @@ import type { Tool } from '@/cli';
 import type { Authenticator } from '@/core/authn';
 import type { Authorizer } from '@/core/authz';
 import type { CommandRegistry } from '@/core/command';
+import type { PluginContentApi } from '@/core/content';
 import type { EventBus } from '@/core/events';
 import type { HttpServer } from '@/core/http';
 import type { Logger } from '@/core/logger';
@@ -33,6 +34,7 @@ export type PluginContext<S = unknown> = {
   authz: Authorizer;
   settings: PluginSettingsApi;
   scheduler: SchedulerApi;
+  content: PluginContentApi;
   createError: PluginCreateError;
   plugins: readonly Plugin[];
   dataDir: string;

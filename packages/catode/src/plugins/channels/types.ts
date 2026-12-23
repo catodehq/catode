@@ -4,7 +4,10 @@ import type {
   channelSchema,
 } from './schemas';
 
-/** What a provider passes in: the name without a prefix. */
+/**
+ * What a provider passes in: the name without a prefix, and a full URL or one
+ * relative to the content the plugin mounts.
+ */
 export type ChannelDefinition = z.input<typeof channelDefinitionSchema>;
 
 /** A displayable channel, whoever provides it. */

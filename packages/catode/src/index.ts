@@ -45,6 +45,11 @@ export type {
   SliceHandle,
   StoreOptions,
 } from './core/storage';
+export { serveDirectory } from './core/content';
+export type {
+  ContentRoutes,
+  PluginContentApi,
+} from './core/content';
 export { Settings } from './core/settings';
 export type {
   PluginSettingsApi,

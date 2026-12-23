@@ -13,3 +13,7 @@ export const BROWSER_DEFAULT_CONFIG: RendererConfig = {
   height: 1080,
   devtools: false,
 };
+
+export const rendererConfig: RendererConfig | null = isElectron
+  ? window.catode.config
+  : BROWSER_DEFAULT_CONFIG;

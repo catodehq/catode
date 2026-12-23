@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import { contentPath } from '@/core/content';
 import type { PluginContext } from '@/core/plugin';
 import { describeIssues } from '@/core/utils';
 import { z } from '@/core/zod';
@@ -9,7 +10,49 @@ import type {
   ChannelsState,
 } from './types';
 
-const definitionsSchema = z.array(channelDefinitionSchema).superRefine((
+const PLACEHOLDER_ORIGIN = 'http://bridge.invalid';
+
+/** A relative URL becomes one relative to the bridge; `undefined` when it leaves the plugin's own content. */
+function resolveUrl(
+  url: string,
+  plugin: string,
+): string | undefined {
+  if (URL.canParse(url)) {
+    return url;
+  }
+  const root = `${PLACEHOLDER_ORIGIN}/${contentPath(plugin)}`;
+  if (!URL.canParse(
+    url,
+    root,
+  )) {
+    return undefined;
+  }
+  const { href } = new URL(
+    url,
+    root,
+  );
+  return href.startsWith(root) ? href.slice(PLACEHOLDER_ORIGIN.length + 1) : undefined;
+}
+
+const definitionsSchemaFor = (plugin: string) => z.array(channelDefinitionSchema.extend({
+  url: z.string().transform((
+    url,
+    ctx,
+  ) => {
+    const resolved = resolveUrl(
+      url,
+      plugin,
+    );
+    if (resolved === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `'${url}' is neither a full URL nor a path relative to the plugin's own content, like 'menu.html'`,
+      });
+      return z.NEVER;
+    }
+    return resolved;
+  }),
+})).superRefine((
   definitions,
   ctx,
 ) => {
@@ -51,7 +94,7 @@ export function provideChannels(
     assertBareNamesAvailable(context);
   }
 
-  const result = definitionsSchema.safeParse(channels);
+  const result = definitionsSchemaFor(provider).safeParse(channels);
   if (!result.success) {
     throw context.createError({
       name: 'ProvidedChannelsInvalidError',

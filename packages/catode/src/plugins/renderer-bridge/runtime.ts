@@ -1,10 +1,22 @@
 import websocket from '@fastify/websocket';
 import Fastify from 'fastify';
+import {
+  serializerCompiler,
+  validatorCompiler,
+} from 'fastify-type-provider-zod';
 import type { WebSocket } from 'ws';
 import { wsAuthnRequest } from '@/core/authn';
 import type { AuthzDecision } from '@/core/authz';
-import type { HttpRequest } from '@/core/http';
+import { contentPath } from '@/core/content';
+import type {
+  HttpRequest,
+  HttpServer,
+} from '@/core/http';
 import type { PluginContext } from '@/core/plugin';
+import {
+  createError,
+  plainMessage,
+} from '@/lib/errors';
 import type {
   RendererBridgeConfig,
   WSClientMessage,
@@ -35,6 +47,11 @@ export async function startBridge(context: PluginContext<RendererBridgeConfig>):
     ...(trustProxy ? { trustProxy: config.trustProxy } : {}),
   });
   await app.register(websocket);
+
+  await mountContent(
+    app as unknown as HttpServer,
+    context,
+  );
 
   const slices = collectRendererSlices(context);
   const sockets = new Set<WebSocket>();
@@ -316,4 +333,53 @@ function isClientMessage(value: unknown): value is WSClientMessage {
     && typeof payload.renderer === 'string'
     && typeof payload.png === 'string'
   );
+}
+
+export async function mountContent(
+  app: HttpServer,
+  context: PluginContext,
+): Promise<void> {
+  for (const [
+    plugin,
+    routes,
+  ] of context.content.mounts()) {
+    try {
+      await app.register(
+        async (scope) => {
+          scope.setValidatorCompiler(validatorCompiler);
+          scope.setSerializerCompiler(serializerCompiler);
+          scope.addHook(
+            'onError',
+            async (
+              request,
+              _reply,
+              error,
+            ) => {
+              if ((error.statusCode ?? 500) < 500) {
+                return;
+              }
+              context.logger.error(
+                {
+                  contentPlugin: plugin,
+                  url: request.url,
+                  error,
+                },
+                'plugin content route failed',
+              );
+            },
+          );
+          await routes(scope);
+        },
+        { prefix: `/${contentPath(plugin)}` },
+      );
+    } catch (error) {
+      throw createError({
+        name: 'ContentMountFailedError',
+        component: `plugin:${plugin}`,
+        message: `Content of plugin '${plugin}' cannot be served: ${plainMessage(error)}`,
+        cause: error,
+        metadata: { plugin },
+      });
+    }
+  }
 }

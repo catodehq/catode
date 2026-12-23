@@ -1,5 +1,6 @@
 import type { ZodType } from 'zod';
 import type { Config } from '@/core/config';
+import type { Content } from '@/core/content';
 import type { Settings } from '@/core/settings';
 import {
   createError,
@@ -15,8 +16,9 @@ import type {
   PluginContext,
 } from './types';
 
-export type ManagerContext = Omit<PluginContext, 'pluginName' | 'onCleanup' | 'settings' | 'config' | 'plugins' | 'createError'> & {
+export type ManagerContext = Omit<PluginContext, 'pluginName' | 'onCleanup' | 'settings' | 'content' | 'config' | 'plugins' | 'createError'> & {
   settings: Settings;
+  content: Content;
   config: Config;
 };
 
@@ -88,6 +90,7 @@ export class PluginManager {
         );
       }
     }
+    this.context.content.seal();
     this.setupDone = true;
   }
 
@@ -263,6 +266,7 @@ export class PluginManager {
       plugins: this.plugins,
       logger: this.context.logger.child({ plugin: plugin.name }),
       settings: this.context.settings.forPlugin(plugin.name),
+      content: this.context.content.forPlugin(plugin.name),
       config: this.context.config.getPluginValue(plugin.name),
       createError: (spec) => createError({
         ...spec,

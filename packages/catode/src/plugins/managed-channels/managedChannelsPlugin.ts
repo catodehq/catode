@@ -15,7 +15,7 @@ import type {
   ManagedChannelsState,
 } from './types';
 
-export const managedChannelSchema = channelDefinitionSchema;
+export const managedChannelSchema = channelDefinitionSchema.extend({ url: z.url() });
 
 // `.partial()` would let `.default(false)` fire for absent patch keys, silently resetting them.
 // Override back to plain optional so a patch only changes what it names.
