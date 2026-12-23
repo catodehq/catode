@@ -7,7 +7,7 @@ export const PageTitle = twc(
 
 export const Muted = twc(
   'p',
-  'text-sm text-slate-400',
+  'text-sm text-fg-muted',
 );
 
 export const Mono = twc(

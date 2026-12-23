@@ -18,14 +18,6 @@ export const Hero = twc(
     items-end
     justify-between
     gap-4
-    p-6
-    rounded-xl
-    border
-    border-ctp-surface0
-    bg-linear-to-br
-    from-ctp-surface0/70
-    via-ctp-mantle
-    to-ctp-crust
   `,
 );
 
@@ -36,7 +28,7 @@ export const HeroName = twc(
     text-3xl
     font-bold
     tracking-tight
-    text-ctp-text
+    text-fg
   `,
 );
 
@@ -46,7 +38,7 @@ export const HeroSub = twc(
     m-0
     mt-1
     text-sm
-    text-ctp-subtext0
+    text-fg-muted
   `,
 );
 
@@ -67,7 +59,7 @@ export const Pill = twc(
     items-center
     gap-1.5
     rounded-full
-    border
+    bg-surface
     px-3
     py-1
     text-xs
@@ -78,24 +70,16 @@ export const Pill = twc(
     variants: {
       tone: {
         neutral: `
-          border-ctp-surface1
-          bg-ctp-surface0/60
-          text-ctp-subtext1
+          text-fg
         `,
         ok: `
-          border-ctp-green/40
-          bg-ctp-green/15
-          text-ctp-green
+          text-ok
         `,
         warn: `
-          border-ctp-peach/40
-          bg-ctp-peach/15
-          text-ctp-peach
+          text-warn
         `,
         bad: `
-          border-ctp-red/40
-          bg-ctp-red/15
-          text-ctp-red
+          text-danger
         `,
       },
     },
@@ -119,8 +103,8 @@ export const Grid = twc(
   `
     grid
     grid-cols-1
-    gap-6
-    xl:grid-cols-3
+    gap-5
+    @4xl:grid-cols-3
   `,
 );
 
@@ -129,23 +113,20 @@ export const Panel = twc(
   `
     flex
     flex-col
+    @container
     min-w-0
     rounded-xl
-    border
-    border-ctp-surface0
-    bg-ctp-mantle
-    shadow-lg
-    shadow-ctp-crust/40
+    bg-surface
   `,
   {
     variants: {
       span: {
         one: '',
         two: `
-          xl:col-span-2
+          @4xl:col-span-2
         `,
         three: `
-          xl:col-span-3
+          @4xl:col-span-3
         `,
       },
     },
@@ -160,10 +141,9 @@ export const PanelHeader = twc(
     items-center
     justify-between
     gap-3
+    min-h-12
     px-5
-    py-3
-    border-b
-    border-ctp-surface0
+    pt-3
   `,
 );
 
@@ -176,9 +156,7 @@ export const PanelTitle = twc(
     gap-2
     text-sm
     font-semibold
-    uppercase
-    tracking-wide
-    text-ctp-subtext1
+    text-fg
   `,
 );
 
@@ -197,7 +175,9 @@ export const PanelBody = twc(
     flex
     flex-col
     gap-3
-    p-5
+    px-5
+    pt-3
+    pb-5
   `,
 );
 
@@ -208,7 +188,7 @@ export const PanelEmpty = twc(
     py-4
     text-center
     text-sm
-    text-ctp-subtext0
+    text-fg-muted
   `,
 );
 
@@ -221,7 +201,7 @@ export const RowList = twc(
     flex
     flex-col
     divide-y
-    divide-ctp-surface0
+    divide-line
   `,
 );
 
@@ -254,10 +234,10 @@ export const RowTitle = twc(
   `
     truncate
     text-sm
-    font-medium
-    text-ctp-text
+    font-semibold
+    text-fg
     no-underline
-    hover:text-ctp-blue
+    hover:text-accent
   `,
 );
 
@@ -266,7 +246,7 @@ export const RowMeta = twc(
   `
     truncate
     text-xs
-    text-ctp-subtext0
+    text-fg-muted
   `,
 );
 
@@ -295,9 +275,7 @@ export const StatLabel = twc(
   'dt',
   `
     text-xs
-    uppercase
-    tracking-wide
-    text-ctp-subtext0
+    text-fg-muted
   `,
 );
 
@@ -308,7 +286,7 @@ export const StatValue = twc(
     truncate
     text-sm
     font-medium
-    text-ctp-text
+    text-fg
   `,
 );
 
@@ -319,9 +297,7 @@ export const Shot = twc(
     m-0
     overflow-hidden
     rounded-lg
-    border
-    border-ctp-surface0
-    bg-ctp-crust
+    bg-sunken
     aspect-video
   `,
 );
@@ -349,8 +325,8 @@ export const ShotCaption = twc(
     px-3
     py-2
     text-xs
-    text-ctp-subtext1
-    bg-ctp-crust/80
+    text-fg-muted
+    bg-sunken/80
     backdrop-blur
   `,
 );
@@ -362,6 +338,6 @@ export const ShotEmpty = twc(
     h-full
     place-items-center
     text-sm
-    text-ctp-subtext0
+    text-fg-muted
   `,
 );

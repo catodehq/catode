@@ -1,24 +1,36 @@
 import { useLocation } from '@solidjs/router';
 import {
+  createEffect,
+  createSignal,
   For,
+  onCleanup,
   Show,
 } from 'solid-js';
 import type { JSX } from 'solid-js';
 import { changeStreamLost } from '@/api/changeStream';
+import { system } from '@/api/resources';
 import { GatewayNotice } from '@/components/GatewayNotice';
 import {
   AppShell,
   ContentHeader,
   ContentHeaderActions,
+  ContentHeaderNote,
   ContentHeaderTitle,
   ContentRegion,
+  GatewayName,
+  GatewayNameText,
   MainArea,
   NavColumn,
   NavHeader,
   Sidebar,
+  TabBar,
+  TabButton,
+  TabLink,
+  TabSheet,
 } from '@/components/shell';
 import { Button } from '@/components/ui/Button';
-import { Muted } from '@/components/ui/text';
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol';
+import { createLiveResource } from '@/lib/createLiveResource';
 import {
   prefs,
   setPrefs,
@@ -69,21 +81,62 @@ const navItems: NavItem[] = [
   },
 ];
 
-const titleForPath = (path: string): string => {
-  const match = navItems
-    .filter((item) => (item.href === '/'
-      ? path === '/'
-      : path === item.href || path.startsWith(`${item.href}/`)))
-    .sort((
-      a,
-      b,
-    ) => b.href.length - a.href.length)[0];
-  return match?.label ?? '';
-};
+const TAB_ORDER = [
+  '/',
+  '/outputs',
+  '/layouts',
+  '/channels',
+];
+
+const tabItems = TAB_ORDER.flatMap((href) => navItems.filter((item) => item.href === href));
+const moreItems = navItems.filter((item) => !TAB_ORDER.includes(item.href));
+
+const isCurrent = (
+  item: NavItem,
+  path: string,
+): boolean => (item.href === '/'
+  ? path === '/'
+  : path === item.href || path.startsWith(`${item.href}/`));
+
+const titleForPath = (path: string): string => navItems.find((item) => isCurrent(
+  item,
+  path,
+))?.label ?? '';
+
+const APP_NAME = 'catode';
+
+const windowTitle = (
+  gateway: string | undefined,
+  page: string,
+): string => [
+  gateway,
+  page,
+  APP_NAME,
+].filter((part) => part !== undefined && part !== '').join(' · ');
 
 export function Layout(props: { children?: JSX.Element }): JSX.Element {
   const session = useSession();
   const location = useLocation();
+
+  const [
+    moreOpen,
+    setMoreOpen,
+  ] = createSignal(false);
+
+  const gateway = createLiveResource(
+    system.info,
+    [],
+  );
+
+  createEffect(() => {
+    document.title = windowTitle(
+      gateway()?.name,
+      titleForPath(location.pathname),
+    );
+  });
+  onCleanup(() => {
+    document.title = APP_NAME;
+  });
 
   const toggleSidebar = () => {
     setPrefs(
@@ -116,6 +169,7 @@ export function Layout(props: { children?: JSX.Element }): JSX.Element {
                 label={item.label}
                 withHiddenLabel={prefs.sidebarCollapsed}
                 href={item.href}
+                end={item.href === '/'}
               />
             )}
           </For>
@@ -127,16 +181,28 @@ export function Layout(props: { children?: JSX.Element }): JSX.Element {
           <ContentHeaderTitle>{titleForPath(location.pathname)}</ContentHeaderTitle>
           <ContentHeaderActions>
             <Show when={changeStreamLost()}>
-              <Muted>Live updates lost, reconnecting…</Muted>
+              <ContentHeaderNote>Live updates lost, reconnecting…</ContentHeaderNote>
             </Show>
-            <Muted>
+            <Show when={gateway() !== undefined || changeStreamLost()}>
+              <GatewayName
+                isLost={changeStreamLost()}
+                title={changeStreamLost() ? 'Live updates lost, reconnecting…' : 'Connected gateway'}
+              >
+                <MaterialSymbol
+                  size={16}
+                  symbol={changeStreamLost() ? 'sync_problem' : 'dns'}
+                />
+                <GatewayNameText>{gateway()?.name ?? 'Not connected'}</GatewayNameText>
+              </GatewayName>
+            </Show>
+            <ContentHeaderNote>
               <Show
                 when={session.token() !== null}
                 fallback="No token (loopback / auth off)"
               >
                 Authenticated
               </Show>
-            </Muted>
+            </ContentHeaderNote>
             <Show when={session.token() !== null}>
               <Button
                 renderAs="button"
@@ -151,6 +217,55 @@ export function Layout(props: { children?: JSX.Element }): JSX.Element {
         <GatewayNotice />
         <MainArea>{props.children}</MainArea>
       </ContentRegion>
+
+      <Show when={moreOpen()}>
+        <TabSheet>
+          <For each={moreItems}>
+            {(item) => (
+              <Button
+                renderAs="link"
+                layout="nav-link"
+                msIcon={item.icon}
+                label={item.label}
+                href={item.href}
+                onClick={() => setMoreOpen(false)}
+              />
+            )}
+          </For>
+        </TabSheet>
+      </Show>
+      <TabBar aria-label="Main">
+        <For each={tabItems}>
+          {(item) => (
+            <TabLink
+              href={item.href}
+              end={item.href === '/'}
+              onClick={() => setMoreOpen(false)}
+            >
+              <MaterialSymbol
+                size={24}
+                symbol={item.icon}
+              />
+              {item.label}
+            </TabLink>
+          )}
+        </For>
+        <TabButton
+          type="button"
+          aria-expanded={moreOpen()}
+          isActive={moreOpen() || moreItems.some((item) => isCurrent(
+            item,
+            location.pathname,
+          ))}
+          onClick={() => setMoreOpen(!moreOpen())}
+        >
+          <MaterialSymbol
+            size={24}
+            symbol="more_horiz"
+          />
+          More
+        </TabButton>
+      </TabBar>
     </AppShell>
   );
 }

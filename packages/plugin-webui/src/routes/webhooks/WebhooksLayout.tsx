@@ -19,6 +19,7 @@ export function WebhooksLayout(props: { children?: JSX.Element }): JSX.Element {
       fetch={webhooks.list}
       slices={['webhooks']}
       label="webhooks"
+      basePath="/webhooks"
       newHref="/webhooks/new"
       matches={(
         entry,

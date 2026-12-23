@@ -4,15 +4,16 @@ export const DetailHeader = twc(
   'div',
   `
     flex
+    flex-wrap
     items-center
     justify-between
     shrink-0
     gap-2
-    h-14
-    px-6
+    min-h-14
+    px-4
+    py-2
+    md:px-6
     border-b
-    border-ctp-crust
-    bg-ctp-mantle
-    shadow-lg
+    border-line
   `,
 );

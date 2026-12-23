@@ -16,6 +16,7 @@ import {
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol';
 import { Select } from '@/components/ui/Select';
 import { createActionRunner } from '@/lib/createActionRunner';
+import { createFormErrors } from '@/lib/createFormErrors';
 import {
   Panel,
   PanelBody,
@@ -31,7 +32,16 @@ const SEVERITIES: NotificationSeverity[] = [
 ];
 
 export function NotifyCard(): JSX.Element {
-  const actions = createActionRunner();
+  const errors = createFormErrors({
+    fields: [
+      'title',
+      'body',
+      'severity',
+      'duration',
+    ],
+    codes: { invalid_duration: 'duration' },
+  });
+  const actions = createActionRunner(errors);
   const [
     title,
     setTitle,
@@ -59,7 +69,11 @@ export function NotifyCard(): JSX.Element {
       const text = body().trim();
       const heading = title().trim();
       if (heading === '' && text === '') {
-        throw new Error('Give the notification a title or a body');
+        errors.set(
+          'title',
+          'Give the notification a title or a body',
+        );
+        return;
       }
       await notifications.show({
         ...(heading !== '' ? { title: heading } : {}),
@@ -92,18 +106,21 @@ export function NotifyCard(): JSX.Element {
           label="Title"
           placeholder="Fire drill at 14:00"
           value={title()}
+          error={errors.of('title')}
           onInput={(e) => setTitle(e.currentTarget.value)}
         />
         <Field
           label="Body"
           placeholder="optional"
           value={body()}
+          error={errors.of('body')}
           onInput={(e) => setBody(e.currentTarget.value)}
         />
         <Fields>
           <Select
             label="Severity"
             value={severity()}
+            error={errors.of('severity')}
             options={SEVERITIES.map((value) => ({ value }))}
             onChange={(value) => setSeverity(SEVERITIES.find((s) => s === value) ?? 'info')}
           />
@@ -111,6 +128,7 @@ export function NotifyCard(): JSX.Element {
             label="Show for"
             placeholder="15s"
             value={duration()}
+            error={errors.of('duration')}
             onInput={(e) => setDuration(e.currentTarget.value)}
           />
         </Fields>

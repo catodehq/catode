@@ -13,11 +13,25 @@ import {
   createEditorControlledValue,
 } from 'solid-codemirror';
 import type { JSX } from 'solid-js';
+import { FieldFrame } from '@/components/ui/FieldFrame';
+import type { FieldFrameProps } from '@/components/ui/FieldFrame';
 import { twc } from '@/styles/twc';
 
-const Wrapper = twc(
+const Editor = twc(
   'div',
-  'flex flex-col gap-1.5 text-sm text-slate-300',
+  `
+    rounded-md
+  `,
+  {
+    variants: {
+      isInvalid: {
+        true: `
+          outline-2
+          outline-danger
+        `,
+      },
+    },
+  },
 );
 
 const LANGUAGE = {
@@ -37,16 +51,15 @@ const appearance = EditorView.theme({
     resize: 'vertical',
     overflow: 'hidden',
     borderRadius: '0.375rem',
-    border: '1px solid #5b6078',
     fontSize: '0.8125rem',
-    backgroundColor: 'var(--color-ctp-surface0, #1e293b)',
+    backgroundColor: 'var(--color-raised)',
   },
   '&.cm-editor.cm-focused': {
-    outline: '2px solid var(--color-ctp-sapphire)',
+    outline: '2px solid var(--color-accent)',
     outlineOffset: '0',
   },
   '&.cm-editor .cm-gutters': {
-    backgroundColor: 'var(--color-ctp-crust, #1e293b)',
+    backgroundColor: 'var(--color-raised)',
     border: 'none',
   },
   '.cm-scroller': {
@@ -57,8 +70,7 @@ const appearance = EditorView.theme({
 
 export type CodeLang = keyof typeof LANGUAGE;
 
-export function CodeField(props: {
-  label: string;
+export function CodeField(props: FieldFrameProps & {
   lang: CodeLang;
   value: string;
   readOnly?: boolean;
@@ -88,9 +100,16 @@ export function CodeField(props: {
     : []));
 
   return (
-    <Wrapper>
-      <span>{props.label}</span>
-      <div ref={ref} />
-    </Wrapper>
+    <FieldFrame
+      label={props.label}
+      help={props.help}
+      error={props.error}
+      isGroup
+    >
+      <Editor
+        ref={ref}
+        isInvalid={props.error !== undefined}
+      />
+    </FieldFrame>
   );
 }

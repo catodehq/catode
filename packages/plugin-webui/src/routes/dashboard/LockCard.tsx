@@ -11,6 +11,7 @@ import { Field } from '@/components/ui/Field';
 import { Actions } from '@/components/ui/flow';
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol';
 import { createActionRunner } from '@/lib/createActionRunner';
+import { createFormErrors } from '@/lib/createFormErrors';
 import {
   Panel,
   PanelBody,
@@ -27,7 +28,11 @@ type Props = {
 };
 
 export function LockCard(props: Props): JSX.Element {
-  const actions = createActionRunner();
+  const errors = createFormErrors({
+    fields: ['duration'],
+    codes: { invalid_duration: 'duration' },
+  });
+  const actions = createActionRunner(errors);
   const [
     duration,
     setDuration,
@@ -76,6 +81,7 @@ export function LockCard(props: Props): JSX.Element {
                 label="Auto-unlock after (optional)"
                 placeholder='e.g. "30min", "2h" — blank locks indefinitely'
                 value={duration()}
+                error={errors.of('duration')}
                 onInput={(e) => setDuration(e.currentTarget.value)}
               />
               <Actions>

@@ -3,18 +3,9 @@ import {
   Show,
 } from 'solid-js';
 import type { JSX } from 'solid-js';
+import { FieldFrame } from '@/components/ui/FieldFrame';
+import type { FieldFrameProps } from '@/components/ui/FieldFrame';
 import { twc } from '@/styles/twc';
-
-const Wrapper = twc(
-  'label',
-  `
-    flex
-    flex-col
-    gap-1.5
-    text-sm
-    text-ctp-text
-  `,
-);
 
 const Native = twc(
   'select',
@@ -22,13 +13,13 @@ const Native = twc(
     h-10
     px-3
     rounded-md
-    border
-    border-ctp-surface2
-    bg-ctp-surface0
+    bg-raised
     text-sm
-    text-slate-200
+    text-fg
     focus:outline-2
-    focus:outline-ctp-sapphire
+    focus:outline-accent
+    aria-invalid:outline-2
+    aria-invalid:outline-danger
   `,
 );
 
@@ -37,19 +28,20 @@ export type SelectOption = {
   label?: string;
 };
 
-export function Select(props: {
-  label?: string;
+export function Select(props: FieldFrameProps & {
   value: string;
   options: SelectOption[];
   placeholder?: string | undefined;
   onChange: (value: string) => void;
 }): JSX.Element {
   return (
-    <Wrapper>
-      <Show when={props.label}>
-        <span>{props.label}</span>
-      </Show>
+    <FieldFrame
+      label={props.label}
+      help={props.help}
+      error={props.error}
+    >
       <Native
+        aria-invalid={props.error !== undefined}
         value={props.value}
         onChange={(event) => props.onChange(event.currentTarget.value)}
       >
@@ -67,6 +59,6 @@ export function Select(props: {
           )}
         </For>
       </Native>
-    </Wrapper>
+    </FieldFrame>
   );
 }

@@ -9,6 +9,6 @@ export const EmptyState = twc(
     p-6
     text-center
     text-sm
-    text-ctp-text
+    text-fg-muted
   `,
 );

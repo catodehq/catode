@@ -6,12 +6,16 @@ import {
   Switch,
 } from 'solid-js';
 import type { JSX } from 'solid-js';
-import { describeError } from '@/api/client';
+import {
+  ApiError,
+  describeError,
+} from '@/api/client';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { CodeField } from '@/components/ui/CodeField';
 import { Field } from '@/components/ui/Field';
+import { FieldError } from '@/components/ui/FieldFrame';
 import {
   Form,
   Row,
@@ -49,7 +53,7 @@ const Group = twc(
     p-4
     rounded-lg
     border
-    border-ctp-surface1
+    border-line
   `,
 );
 
@@ -59,7 +63,7 @@ const GroupLegend = twc(
     px-1
     text-sm
     font-semibold
-    text-ctp-subtext1
+    text-fg
   `,
 );
 
@@ -68,7 +72,7 @@ const Help = twc(
   `
     m-0
     text-xs
-    text-ctp-subtext0
+    text-fg-muted
   `,
 );
 
@@ -228,10 +232,38 @@ function FreeformField(props: FieldProps): JSX.Element {
   );
 }
 
+// The deepest form field an API issue belongs to, and what is left of its path below that field.
+function locateField(
+  schema: JsonSchema,
+  path: string[],
+): { field: string;
+  rest: string[]; } | undefined {
+  let current = schema;
+  let depth = 0;
+  for (const segment of path) {
+    const next = current.properties?.[segment];
+    if (next === undefined) {
+      break;
+    }
+    current = unwrapNullable(asSchema(next));
+    depth += 1;
+  }
+  return depth === 0
+    ? undefined
+    : {
+        field: path.slice(
+          0,
+          depth,
+        ).join('.'),
+        rest: path.slice(depth),
+      };
+}
+
 function ObjectFields(props: {
   path: Path;
   schema: JsonSchema;
   root: Mapping;
+  errors: Record<string, string>;
   onChange: (path: Path, value: unknown) => void;
 }): JSX.Element {
   return (
@@ -279,6 +311,7 @@ function ObjectFields(props: {
                     path={path}
                     schema={schema}
                     root={props.root}
+                    errors={props.errors}
                     onChange={props.onChange}
                   />
                 </Group>
@@ -320,6 +353,9 @@ function ObjectFields(props: {
                 />
               </Match>
             </Switch>
+            <Show when={props.errors[path.join('.')]}>
+              <FieldError role="alert">{props.errors[path.join('.')]}</FieldError>
+            </Show>
             <Show when={fieldKind(schema) !== 'object' && schema.description}>
               <Help>{schema.description}</Help>
             </Show>
@@ -347,6 +383,10 @@ export function SchemaForm(props: Props): JSX.Element {
     setError,
   ] = createSignal<string | null>(null);
   const [
+    fieldErrors,
+    setFieldErrors,
+  ] = createSignal<Record<string, string>>({});
+  const [
     busy,
     setBusy,
   ] = createSignal(false);
@@ -367,15 +407,43 @@ export function SchemaForm(props: Props): JSX.Element {
     ));
   };
 
+  const fail = (err: unknown): void => {
+    const issues = err instanceof ApiError ? err.issues : [];
+    if (issues.length === 0) {
+      setError(describeError(err));
+      return;
+    }
+    const placed: Record<string, string> = {};
+    const unplaced: string[] = [];
+    for (const issue of issues) {
+      const located = locateField(
+        props.schema,
+        issue.path,
+      );
+      if (located === undefined) {
+        unplaced.push(issue.path.length > 0 ? `${issue.path.join('.')}: ${issue.message}` : issue.message);
+      } else {
+        const message = located.rest.length > 0 ? `${located.rest.join('.')}: ${issue.message}` : issue.message;
+        const existing = placed[located.field];
+        placed[located.field] = existing === undefined ? message : `${existing}; ${message}`;
+      }
+    }
+    setFieldErrors(placed);
+    if (unplaced.length > 0) {
+      setError(unplaced.join('; '));
+    }
+  };
+
   const submit = async (event: Event): Promise<void> => {
     event.preventDefault();
     setError(null);
+    setFieldErrors({});
     setBusy(true);
     try {
       await props.onSubmit(draft());
       setSaved(true);
     } catch (err) {
-      setError(describeError(err));
+      fail(err);
     } finally {
       setBusy(false);
     }
@@ -391,6 +459,7 @@ export function SchemaForm(props: Props): JSX.Element {
           path={[]}
           schema={props.schema}
           root={draft()}
+          errors={fieldErrors()}
           onChange={change}
         />
       </Stack>

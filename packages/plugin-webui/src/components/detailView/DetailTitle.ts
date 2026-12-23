@@ -4,7 +4,8 @@ export const DetailTitle = twc(
   'h2',
   `
     truncate
-    text-base
-    font-semibold
+    text-lg
+    font-bold
+    tracking-tight
   `,
 );

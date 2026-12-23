@@ -66,12 +66,19 @@ export type PluginSettings = {
   schema: unknown;
 };
 
+export type ApiIssue = {
+  in: string;
+  path: string[];
+  message: string;
+};
+
 export type ApiErrorEnvelope = {
   error: {
     name: string;
     code: string;
     message: string;
     statusCode: number;
+    issues?: ApiIssue[];
   };
 };
 

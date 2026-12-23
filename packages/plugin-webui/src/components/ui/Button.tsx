@@ -13,8 +13,8 @@ const containerStyles = `
   items-center
   justify-center
   gap-2
-  rounded
-  font-bold
+  rounded-md
+  font-semibold
   transition-colors
   cursor-pointer
   whitespace-nowrap
@@ -27,79 +27,61 @@ const containerVariants = {
   variants: {
     layout: {
       primary: `
-        bg-ctp-sapphire-500
-        hover:bg-ctp-sapphire-400
-        active:bg-ctp-sapphire-300
-        text-shark-900
+        bg-accent
+        hover:bg-accent-hover
+        text-accent-fg
       `,
       secondary: `
-        bg-zinc-800
-        hover:bg-zinc-700
-        active:bg-zinc-600
-        border
-        border-zinc-700
-        text-shark-100
-      `,
-      shark: `
-        bg-shark-700
-        hover:bg-shark-600
-        active:bg-shark-500
-        border
-        border-shark-500
-        text-cyan-400
-        hover:text-cyan-500
+        bg-raised
+        hover:bg-raised-hover
+        text-fg
       `,
       ghost: `
-        hover:bg-zinc-700
-        active:bg-zinc-600
-        text-shark-200
+        hover:bg-raised
+        text-fg-muted
+        hover:text-fg
       `,
       'ghost-success': `
-        hover:bg-zinc-700
-        active:bg-zinc-600
-        text-emerald-400
+        hover:bg-raised
+        text-ok
       `,
       danger: `
-        bg-ctp-red-800
-        text-white
-        hover:bg-ctp-red-700
-        active:bg-ctp-red
+        bg-danger/15
+        hover:bg-danger/25
+        text-danger
       `,
       nav: `
         px-2
-        text-ctp-text
+        text-fg-muted
         no-underline
-        transition-colors
-        hover:bg-ctp-blue/10
-        aria-[current=page]:bg-ctp-blue/10
-        aria-[current=page]:text-ctp-blue
+        hover:bg-raised
+        hover:text-fg
         font-normal
       `,
       'nav-link': `
         w-full
         justify-start
         px-2
-        text-ctp-text
+        text-fg-muted
         no-underline
-        transition-colors
-        hover:bg-ctp-blue/10
-        aria-[current=page]:bg-ctp-blue/10
-        aria-[current=page]:text-ctp-blue
+        hover:bg-raised/60
+        hover:text-fg
+        [&.active]:bg-raised
+        [&.active]:text-fg
+        [&.active]:font-semibold
         font-normal
       `,
       list: `
         justify-start
-        text-shark-100
-        hover:bg-zinc-700
-        active:bg-zinc-600
+        text-fg
+        hover:bg-raised
         px-2
         font-normal
       `,
       'list-success': `
         justify-start
-        text-emerald-400
-        hover:bg-zinc-700
-        active:bg-zinc-600
+        text-ok
+        hover:bg-raised
         px-2
         font-normal
       `,
@@ -155,18 +137,18 @@ const Overlay = twc(
     flex
     items-center
     justify-center
-    rounded
+    rounded-md
   `,
   {
     variants: {
       status: {
         success: `
-          bg-emerald-300
-          text-emerald-800
+          bg-ok
+          text-accent-fg
         `,
         processing: `
-          bg-sky-600
-          text-shark-200
+          bg-raised
+          text-fg
         `,
       },
     },
@@ -203,7 +185,6 @@ const Label = twc(
 type Layout
   = | 'primary'
     | 'secondary'
-    | 'shark'
     | 'ghost'
     | 'ghost-success'
     | 'danger'
@@ -237,6 +218,7 @@ type Props
   | (CommonProps & {
     renderAs: 'link';
     href: string;
+    end?: boolean;
     onClick?: () => void;
   });
 
@@ -288,6 +270,7 @@ export function Button(props: Props): JSX.Element {
           layout={props.layout}
           size={props.size}
           href={props.href}
+          end={props.end ?? false}
           title={props.title}
           onClick={props.onClick}
         >

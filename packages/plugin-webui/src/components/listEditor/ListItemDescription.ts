@@ -5,6 +5,6 @@ export const ListItemDescription = twc(
   `
     truncate
     text-sm
-    text-ctp-subtext0
+    text-fg-muted
   `,
 );

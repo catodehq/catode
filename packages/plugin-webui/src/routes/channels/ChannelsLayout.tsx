@@ -17,6 +17,7 @@ export function ChannelsLayout(props: { children?: JSX.Element }): JSX.Element {
       fetch={channels.list}
       slices={['channels']}
       label="channels"
+      basePath="/channels"
       newHref="/channels/new"
       matches={(
         channel,

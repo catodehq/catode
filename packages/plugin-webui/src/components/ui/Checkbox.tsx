@@ -9,7 +9,7 @@ const Wrapper = twc(
     gap-2
     select-none
     text-sm
-    text-ctp-text
+    text-fg
   `,
 );
 
@@ -18,7 +18,7 @@ const Box = twc(
   `
     h-5
     w-5
-    accent-ctp-sapphire
+    accent-accent
   `,
 );
 

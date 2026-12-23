@@ -10,9 +10,7 @@ const Notice = twc(
     flex
     flex-col
     gap-1
-    border
-    border-ctp-red/40
-    bg-ctp-red/15
+    bg-danger/10
     px-6
     py-3
     text-sm
@@ -33,7 +31,7 @@ const Heading = twc(
   'strong',
   `
     font-semibold
-    text-ctp-red
+    text-danger
   `,
 );
 

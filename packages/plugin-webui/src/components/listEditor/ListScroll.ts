@@ -7,6 +7,5 @@ export const ListScroll = twc(
     min-h-0
     p-2
     overflow-y-scroll
-    scrollbar-thin
   `,
 );

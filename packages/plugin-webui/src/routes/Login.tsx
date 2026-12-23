@@ -12,12 +12,12 @@ import { twc } from '@/styles/twc';
 
 const Screen = twc(
   'div',
-  'grid h-screen w-screen place-items-center bg-slate-950 p-6',
+  'grid h-screen w-screen place-items-center bg-ground p-6',
 );
 
 const Panel = twc(
   'div',
-  'flex w-full max-w-sm flex-col gap-4 rounded-lg border border-slate-800 bg-slate-900/50 p-6',
+  'flex w-full max-w-sm flex-col gap-4 rounded-xl bg-surface p-6',
 );
 
 const Title = twc(

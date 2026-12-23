@@ -5,7 +5,6 @@ import {
 } from 'solid-js';
 import type { JSX } from 'solid-js';
 import { createStore } from 'solid-js/store';
-import { describeError } from '@/api/client';
 import type {
   Layout,
   LayoutInput,
@@ -14,34 +13,194 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Field } from '@/components/ui/Field';
+import { FieldError } from '@/components/ui/FieldFrame';
 import {
-  Actions,
   Fields,
   Form,
   Row,
   SectionTitle,
   Stack,
 } from '@/components/ui/flow';
+import { Muted } from '@/components/ui/text';
+import {
+  createFormErrors,
+  describeIssue,
+} from '@/lib/createFormErrors';
+import type { FieldIssue } from '@/lib/createFormErrors';
 import { AreaPreview } from '@/routes/layouts/AreaPreview';
 import { twc } from '@/styles/twc';
 
-const AreaGrid = twc(
+const Editor = twc(
   'div',
   `
-    grid
-    grid-cols-[1fr_5rem_5rem_5rem_5rem_1fr_auto]
+    flex
+    flex-col
+    gap-6
+    @3xl:flex-row
+    @3xl:items-start
+  `,
+);
+
+const EditorMain = twc(
+  'div',
+  `
+    flex
+    flex-col
+    gap-4
+    min-w-0
+    @3xl:flex-1
+  `,
+);
+
+const PreviewPane = twc(
+  'div',
+  `
+    sticky
+    top-0
+    z-10
+    order-first
+    flex
+    flex-col
+    gap-2
+    min-w-0
+    bg-ground
+    pb-3
+    @3xl:order-none
+    @3xl:flex-[1.3]
+    @3xl:gap-4
+    @3xl:rounded-xl
+    @3xl:bg-surface
+    @3xl:p-4
+  `,
+);
+
+const AreaList = twc(
+  'div',
+  `
+    flex
+    flex-col
+    gap-2
+  `,
+);
+
+const AreaCard = twc(
+  'div',
+  `
+    flex
+    flex-col
+    gap-2.5
+    rounded-xl
+    bg-ground
+    p-3
+  `,
+  {
+    variants: {
+      isSelected: {
+        true: `
+          bg-accent/10
+          outline-2
+          -outline-offset-2
+          outline-accent
+        `,
+      },
+    },
+  },
+);
+
+const AreaIdentity = twc(
+  'div',
+  `
+    flex
     items-end
     gap-2
   `,
 );
 
-const AreaHeading = twc(
-  'span',
+const AreaCell = twc(
+  'div',
   `
-    text-xs
-    text-ctp-subtext0
+    flex
+    flex-col
+    flex-1
+    min-w-0
   `,
 );
+
+const AreaNumbers = twc(
+  'div',
+  `
+    grid
+    grid-cols-4
+    gap-2
+  `,
+);
+
+const NumberBox = twc(
+  'label',
+  `
+    flex
+    items-center
+    gap-1.5
+    h-10
+    px-2.5
+    rounded-md
+    bg-raised
+    text-xs
+    text-fg-muted
+    focus-within:outline-2
+    focus-within:outline-accent
+  `,
+  {
+    variants: {
+      isInvalid: {
+        true: `
+          outline-2
+          outline-danger
+        `,
+      },
+    },
+  },
+);
+
+const NumberInput = twc(
+  'input',
+  `
+    flex-1
+    min-w-0
+    w-full
+    bg-transparent
+    text-right
+    font-mono
+    text-sm
+    text-fg
+    outline-none
+    [appearance:textfield]
+    [&::-webkit-inner-spin-button]:appearance-none
+  `,
+);
+
+const NUMBERS = [
+  {
+    field: 'x',
+    label: 'X',
+    min: 0,
+  },
+  {
+    field: 'y',
+    label: 'Y',
+    min: 0,
+  },
+  {
+    field: 'width',
+    label: 'W',
+    min: 1,
+  },
+  {
+    field: 'height',
+    label: 'H',
+    min: 1,
+  },
+] as const;
 
 type AreaRow = {
   key: string;
@@ -84,7 +243,8 @@ type Built
   = | { ok: true;
     areas: NonNullable<LayoutInput['areas']>; }
     | { ok: false;
-      error: string; };
+      error: string;
+      path: string[]; };
 
 function buildAreas(rows: AreaRow[]): Built {
   const areas: NonNullable<LayoutInput['areas']> = {};
@@ -93,33 +253,32 @@ function buildAreas(rows: AreaRow[]): Built {
     if (key === '') {
       return {
         ok: false,
-        error: 'Every area needs a name',
+        error: 'Name the area',
+        path: [key],
       };
     }
     if (key in areas) {
       return {
         ok: false,
-        error: `Area '${key}' is listed twice`,
+        error: `Two areas are named '${key}'`,
+        path: [key],
       };
     }
-    const numbers = [
-      row.x,
-      row.y,
-      row.width,
-      row.height,
-    ].map(Number);
-    if (numbers.some((n) => Number.isNaN(n))) {
+    const notNumeric = NUMBERS.find((number) => row[number.field].trim() === '' || Number.isNaN(Number(row[number.field])));
+    if (notNumeric !== undefined) {
       return {
         ok: false,
-        error: `Area '${key}' has a non-numeric position or size`,
+        error: 'Not a number',
+        path: [
+          key,
+          notNumeric.field,
+        ],
       };
     }
-    const [
-      x,
-      y,
-      width,
-      height,
-    ] = numbers as [number, number, number, number];
+    const x = Number(row.x);
+    const y = Number(row.y);
+    const width = Number(row.width);
+    const height = Number(row.height);
     const output = row.output.trim();
     areas[key] = {
       x,
@@ -152,17 +311,39 @@ export function LayoutForm(props: Props): JSX.Element {
     rows,
     setRows,
   ] = createStore<AreaRow[]>(rowsFrom(props.initial));
-  const [
-    error,
-    setError,
-  ] = createSignal<string | null>(null);
+  const errors = createFormErrors({
+    fields: [
+      'name',
+      'order',
+      'areas',
+    ],
+    codes: { layout_already_exists: 'name' },
+  });
   const [
     busy,
     setBusy,
   ] = createSignal(false);
 
+  const [
+    selected,
+    setSelected,
+  ] = createSignal<number | null>(null);
+
+  const areaIssues = (key: string): FieldIssue[] => errors.issues('areas').filter((issue) => issue.path[0] === key.trim());
+  const otherAreaIssues = (): string => {
+    const keys = new Set(rows.map((row) => row.key.trim()));
+    return errors.issues('areas')
+      .filter((issue) => issue.path[0] === undefined || !keys.has(issue.path[0]))
+      .map((issue) => describeIssue(
+        issue.path,
+        issue.message,
+      ))
+      .join('; ');
+  };
+
   const preview = () => rows.map((row) => ({
     key: row.key || '?',
+    output: row.output || row.key,
     x: Number(row.x) || 0,
     y: Number(row.y) || 0,
     width: Number(row.width) || 0,
@@ -180,15 +361,22 @@ export function LayoutForm(props: Props): JSX.Element {
 
   const submit = async (event: Event): Promise<void> => {
     event.preventDefault();
-    setError(null);
+    errors.clear();
     const orderValue = Number(order());
     if (Number.isNaN(orderValue)) {
-      setError('Order must be a number');
+      errors.set(
+        'order',
+        'Order must be a number',
+      );
       return;
     }
     const built = buildAreas(rows);
     if (!built.ok) {
-      setError(built.error);
+      errors.set(
+        'areas',
+        built.error,
+        built.path,
+      );
       return;
     }
     setBusy(true);
@@ -200,7 +388,7 @@ export function LayoutForm(props: Props): JSX.Element {
         areas: built.areas,
       });
     } catch (err) {
-      setError(describeError(err));
+      errors.fail(err);
     } finally {
       setBusy(false);
     }
@@ -208,152 +396,167 @@ export function LayoutForm(props: Props): JSX.Element {
 
   return (
     <Form onSubmit={submit}>
-      <Fields>
-        <Field
-          label="Name"
-          placeholder="split"
-          value={name()}
-          disabled={props.nameDisabled ?? false}
-          onInput={(e) => setName(e.currentTarget.value)}
-        />
-        <Field
-          label="Stacking order (higher paints on top)"
-          type="number"
-          value={order()}
-          onInput={(e) => setOrder(e.currentTarget.value)}
-        />
-      </Fields>
-      <Checkbox
-        label="Visible"
-        checked={visible()}
-        onChange={setVisible}
-      />
+      <Editor>
+        <EditorMain>
+          <Card>
+            <Stack>
+              <SectionTitle>Layout</SectionTitle>
+              <Fields>
+                <Field
+                  label="Name"
+                  placeholder="split"
+                  value={name()}
+                  disabled={props.nameDisabled ?? false}
+                  error={errors.of('name')}
+                  onInput={(e) => setName(e.currentTarget.value)}
+                />
+                <Field
+                  label="Stacking order"
+                  type="number"
+                  value={order()}
+                  error={errors.of('order')}
+                  onInput={(e) => setOrder(e.currentTarget.value)}
+                />
+              </Fields>
+              <Checkbox
+                label="Visible"
+                checked={visible()}
+                onChange={setVisible}
+              />
+            </Stack>
+          </Card>
 
-      <Stack>
-        <SectionTitle>Areas</SectionTitle>
-        <AreaPreview areas={preview()} />
-        <Show when={rows.length > 0}>
-          <AreaGrid>
-            <AreaHeading>Area</AreaHeading>
-            <AreaHeading>X %</AreaHeading>
-            <AreaHeading>Y %</AreaHeading>
-            <AreaHeading>W %</AreaHeading>
-            <AreaHeading>H %</AreaHeading>
-            <AreaHeading>Output (defaults to the area name)</AreaHeading>
-            <span />
-            <For each={rows}>
-              {(
-                row,
-                index,
-              ) => (
-                <>
-                  <Field
-                    label=""
-                    placeholder="left"
-                    value={row.key}
-                    onInput={(e) => setRows(
-                      index(),
-                      'key',
-                      e.currentTarget.value,
+          <Card>
+            <Stack>
+              <Row>
+                <SectionTitle>Areas</SectionTitle>
+                <Button
+                  renderAs="button"
+                  layout="ghost-success"
+                  size="md"
+                  label="Add area"
+                  msIcon="add"
+                  onClick={addRow}
+                />
+              </Row>
+              <Show when={otherAreaIssues()}>
+                <FieldError role="alert">{otherAreaIssues()}</FieldError>
+              </Show>
+              <Show when={rows.length > 0}>
+                <AreaList>
+                  <For each={rows}>
+                    {(
+                      row,
+                      index,
+                    ) => (
+                      <AreaCard
+                        isSelected={selected() === index()}
+                        onFocusIn={() => setSelected(index())}
+                      >
+                        <AreaIdentity>
+                          <AreaCell>
+                            <Field
+                              label="Area name"
+                              aria-invalid={areaIssues(row.key).some((issue) => issue.path.length === 1)}
+                              placeholder="left"
+                              value={row.key}
+                              onInput={(e) => setRows(
+                                index(),
+                                'key',
+                                e.currentTarget.value,
+                              )}
+                            />
+                          </AreaCell>
+                          <AreaCell>
+                            <Field
+                              label="Output"
+                              aria-invalid={areaIssues(row.key).some((issue) => issue.path[1] === 'output')}
+                              placeholder="same as name"
+                              value={row.output}
+                              onInput={(e) => setRows(
+                                index(),
+                                'output',
+                                e.currentTarget.value,
+                              )}
+                            />
+                          </AreaCell>
+                          <Button
+                            renderAs="button"
+                            layout="ghost"
+                            size="md"
+                            msIcon="delete"
+                            title="Remove area"
+                            onClick={() => removeRow(index())}
+                          />
+                        </AreaIdentity>
+                        <AreaNumbers>
+                          <For each={NUMBERS}>
+                            {(number) => (
+                              <NumberBox isInvalid={areaIssues(row.key).some((issue) => issue.path[1] === number.field)}>
+                                {number.label}
+                                <NumberInput
+                                  aria-invalid={areaIssues(row.key).some((issue) => issue.path[1] === number.field)}
+                                  type="number"
+                                  inputmode="decimal"
+                                  min={number.min}
+                                  max={100}
+                                  value={row[number.field]}
+                                  onInput={(e) => setRows(
+                                    index(),
+                                    number.field,
+                                    e.currentTarget.value,
+                                  )}
+                                />
+                              </NumberBox>
+                            )}
+                          </For>
+                        </AreaNumbers>
+                        <For each={areaIssues(row.key)}>
+                          {(issue) => (
+                            <FieldError role="alert">
+                              {describeIssue(
+                                issue.path.slice(1),
+                                issue.message,
+                              )}
+                            </FieldError>
+                          )}
+                        </For>
+                      </AreaCard>
                     )}
-                  />
-                  <Field
-                    label=""
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={row.x}
-                    onInput={(e) => setRows(
-                      index(),
-                      'x',
-                      e.currentTarget.value,
-                    )}
-                  />
-                  <Field
-                    label=""
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={row.y}
-                    onInput={(e) => setRows(
-                      index(),
-                      'y',
-                      e.currentTarget.value,
-                    )}
-                  />
-                  <Field
-                    label=""
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={row.width}
-                    onInput={(e) => setRows(
-                      index(),
-                      'width',
-                      e.currentTarget.value,
-                    )}
-                  />
-                  <Field
-                    label=""
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={row.height}
-                    onInput={(e) => setRows(
-                      index(),
-                      'height',
-                      e.currentTarget.value,
-                    )}
-                  />
-                  <Field
-                    label=""
-                    placeholder={row.key || 'output'}
-                    value={row.output}
-                    onInput={(e) => setRows(
-                      index(),
-                      'output',
-                      e.currentTarget.value,
-                    )}
-                  />
-                  <Button
-                    renderAs="button"
-                    layout="ghost"
-                    size="md"
-                    msIcon="delete"
-                    title="Remove area"
-                    onClick={() => removeRow(index())}
-                  />
-                </>
-              )}
-            </For>
-          </AreaGrid>
-        </Show>
-        <Actions>
-          <Button
-            renderAs="button"
-            layout="secondary"
-            size="md"
-            label="Add area"
-            msIcon="add"
-            onClick={addRow}
+                  </For>
+                </AreaList>
+              </Show>
+              <Muted>
+                Positions are a percentage of the display. An area without an output shows the output named like the area.
+              </Muted>
+            </Stack>
+          </Card>
+
+          <Show when={errors.form()}>
+            <Card tone="danger">{errors.form()}</Card>
+          </Show>
+          <Row>
+            <Button
+              renderAs="button"
+              type="submit"
+              layout="primary"
+              label={props.submitLabel}
+              msIcon="save"
+              status={busy() ? 'processing' : undefined}
+              isDisabled={busy()}
+            />
+          </Row>
+        </EditorMain>
+
+        <PreviewPane>
+          <SectionTitle>Preview</SectionTitle>
+          <AreaPreview
+            areas={preview()}
+            selected={selected()}
+            onSelect={setSelected}
           />
-        </Actions>
-      </Stack>
-
-      <Show when={error()}>
-        <Card tone="danger">{error()}</Card>
-      </Show>
-      <Row>
-        <Button
-          renderAs="button"
-          type="submit"
-          layout="primary"
-          label={props.submitLabel}
-          msIcon="save"
-          status={busy() ? 'processing' : undefined}
-          isDisabled={busy()}
-        />
-      </Row>
+        </PreviewPane>
+      </Editor>
     </Form>
   );
 }

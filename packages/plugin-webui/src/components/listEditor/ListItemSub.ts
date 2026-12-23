@@ -5,6 +5,6 @@ export const ListItemSub = twc(
   `
     truncate
     text-xs
-    text-ctp-subtext0/60
+    text-fg-faint
   `,
 );

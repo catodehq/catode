@@ -3,7 +3,6 @@ import {
   Show,
 } from 'solid-js';
 import type { JSX } from 'solid-js';
-import { describeError } from '@/api/client';
 import type { Channel } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -14,6 +13,7 @@ import {
   Form,
   Row,
 } from '@/components/ui/flow';
+import { createFormErrors } from '@/lib/createFormErrors';
 import {
   mappingToYaml,
   parseMapping,
@@ -70,10 +70,17 @@ export function ChannelForm(props: Props): JSX.Element {
     interactive,
     setInteractive,
   ] = createSignal(props.initial?.interactive ?? false);
-  const [
-    error,
-    setError,
-  ] = createSignal<string | null>(null);
+  const errors = createFormErrors({
+    fields: [
+      'name',
+      'url',
+      'description',
+      'script',
+      'css',
+      'env',
+    ],
+    codes: { channel_already_exists: 'name' },
+  });
   const [
     busy,
     setBusy,
@@ -81,14 +88,17 @@ export function ChannelForm(props: Props): JSX.Element {
 
   const submit = async (event: Event): Promise<void> => {
     event.preventDefault();
-    setError(null);
+    errors.clear();
 
     const env = parseMapping(
       envText(),
       'Env',
     );
     if (!env.ok) {
-      setError(env.error);
+      errors.set(
+        'env',
+        env.error,
+      );
       return;
     }
 
@@ -110,7 +120,7 @@ export function ChannelForm(props: Props): JSX.Element {
     try {
       await props.onSubmit(values);
     } catch (err) {
-      setError(describeError(err));
+      errors.fail(err);
     } finally {
       setBusy(false);
     }
@@ -123,6 +133,7 @@ export function ChannelForm(props: Props): JSX.Element {
         placeholder="weather"
         value={name()}
         disabled={props.nameDisabled ?? false}
+        error={errors.of('name')}
         onInput={(e) => setName(e.currentTarget.value)}
       />
       <Field
@@ -130,12 +141,14 @@ export function ChannelForm(props: Props): JSX.Element {
         type="url"
         placeholder="https://example.com"
         value={url()}
+        error={errors.of('url')}
         onInput={(e) => setUrl(e.currentTarget.value)}
       />
       <Field
         label="Description"
         placeholder="optional"
         value={description()}
+        error={errors.of('description')}
         onInput={(e) => setDescription(e.currentTarget.value)}
       />
       <Checkbox
@@ -152,22 +165,25 @@ export function ChannelForm(props: Props): JSX.Element {
         label="Script (JavaScript)"
         lang="js"
         value={script()}
+        error={errors.of('script')}
         onChange={setScript}
       />
       <CodeField
         label="CSS"
         lang="css"
         value={css()}
+        error={errors.of('css')}
         onChange={setCss}
       />
       <CodeField
         label="Env (YAML)"
         lang="yaml"
         value={envText()}
+        error={errors.of('env')}
         onChange={setEnvText}
       />
-      <Show when={error()}>
-        <Card tone="danger">{error()}</Card>
+      <Show when={errors.form()}>
+        <Card tone="danger">{errors.form()}</Card>
       </Show>
       <Row>
         <Button

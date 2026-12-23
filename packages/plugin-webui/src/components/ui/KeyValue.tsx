@@ -14,7 +14,7 @@ export const KeyValueList = twc(
 export const Key = twc(
   'dt',
   `
-    text-ctp-subtext0
+    text-fg-muted
   `,
 );
 
@@ -25,6 +25,6 @@ export const Value = twc(
     m-0
     break-all
     font-mono
-    text-ctp-text
+    text-fg
   `,
 );

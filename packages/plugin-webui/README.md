@@ -43,8 +43,8 @@ and one page per operator-facing resource:
 |-----------|-------------------------------------------------------------------|---------------------------------------------------------------------------------|
 | Dashboard | `GET /`, `/host-info`, `/outputs`, `/layouts`, `/lock`, `/screenshots`, `/cron`, `/webhooks`, `POST /commands` | Live overview (pushed over `GET /changes`): latest renderer screenshot + capture, per-output channel switcher with refresh/clear/cancel-flash, layout visibility toggles, lock/unlock, send a notification, fire crons / trigger webhooks |
 | Channels  | `/channels` CRUD                                                  | Create / edit / delete; script, CSS, env (YAML)                                 |
-| Outputs   | `/outputs` reads, `PUT /outputs/:name/channel`, `POST /commands`  | Display or flash a channel on an output (with env override), clear, refresh, cancel flash |
-| Layouts   | `/layouts` CRUD                                                   | Create / edit / delete; row editor for areas with a live percent-box preview; show/hide |
+| Outputs   | `/outputs` reads, `PUT /outputs/:name/channel`, `POST /commands`  | See what an output shows (channel, each env key marked as override or channel default); display or flash a channel on it with an env override, clear, reload the page, cancel flash |
+| Layouts   | `/layouts` CRUD                                                   | Create / edit / delete; area cards beside a live preview (above them when the pane is narrow); show/hide |
 | Cron      | `/cron` CRUD, `POST /commands` → `cron:fire`                      | Create / edit / delete; enable/disable; fire now                                |
 | Webhooks  | `/webhooks` CRUD, `POST /webhooks/:name/trigger`                  | Create / edit / delete; enable/disable; trigger; shows the trigger URL          |
 | Settings  | `GET /settings`, `PATCH /settings`                                | Per-plugin form generated from the settings JSON Schema (see below)            |
@@ -74,8 +74,12 @@ sentinel, so the merge-based patch actually drops it. `title` / `description`
 - **Tailwind CSS v4** via `@tailwindcss/vite` — CSS-first, no `tailwind.config.js`.
 - **twc** ([src/styles/twc.tsx](src/styles/twc.tsx)) — `cva` + `tailwind-merge`
   component factory; the primary styling path (see [src/components/ui/](src/components/ui/)).
-- **solid-styled-components** — CSS-in-JS for the components that want it
-  (example: [src/components/ui/Field.tsx](src/components/ui/Field.tsx)).
+- **Colours** are the semantic tokens in [src/index.css](src/index.css) (`ground`,
+  `surface`, `bar`, `raised`, `line`, `fg`, `accent`, `ok`, `warn`, `danger`).
+  Tailwind's own palette is switched off there, so `bg-zinc-800` produces no CSS;
+  a test fails on any palette class in the source. Dark only.
+- **Layout**: a sidebar from `md` up, a bottom tab bar below it. List sections show
+  list and detail side by side from `md` up and one at a time on a phone.
 
 ## Develop
 

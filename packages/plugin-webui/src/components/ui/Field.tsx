@@ -1,20 +1,8 @@
 import type { JSX } from 'solid-js';
-import {
-  Show,
-  splitProps,
-} from 'solid-js';
+import { splitProps } from 'solid-js';
+import { FieldFrame } from '@/components/ui/FieldFrame';
+import type { FieldFrameProps } from '@/components/ui/FieldFrame';
 import { twc } from '@/styles/twc';
-
-const Wrapper = twc(
-  'label',
-  `
-    flex
-    flex-col
-    gap-1.5
-    text-sm
-    text-ctp-text
-  `,
-);
 
 const Input = twc(
   'input',
@@ -22,20 +10,20 @@ const Input = twc(
     h-10
     px-3
     rounded-md
-    border
-    border-ctp-surface2
-    bg-ctp-surface0
+    bg-raised
     text-sm
-    text-slate-200
+    text-fg
+    placeholder:text-fg-faint
     focus:outline-2
-    focus:outline-ctp-sapphire
+    focus:outline-accent
+    aria-invalid:outline-2
+    aria-invalid:outline-danger
 
-    disabled:bg-ctp-surface0/40
-    disabled:text-ctp-text/40
+    disabled:opacity-50
   `,
 );
 
-export type FieldProps = { label?: string } & Omit<JSX.InputHTMLAttributes<HTMLInputElement>, 'class'>;
+export type FieldProps = FieldFrameProps & Omit<JSX.InputHTMLAttributes<HTMLInputElement>, 'class'>;
 
 export function Field(props: FieldProps): JSX.Element {
   const [
@@ -43,14 +31,22 @@ export function Field(props: FieldProps): JSX.Element {
     rest,
   ] = splitProps(
     props,
-    ['label'],
+    [
+      'label',
+      'help',
+      'error',
+    ],
   );
   return (
-    <Wrapper>
-      <Show when={local.label}>
-        <span>{local.label}</span>
-      </Show>
-      <Input {...rest} />
-    </Wrapper>
+    <FieldFrame
+      label={local.label}
+      help={local.help}
+      error={local.error}
+    >
+      <Input
+        aria-invalid={local.error !== undefined}
+        {...rest}
+      />
+    </FieldFrame>
   );
 }

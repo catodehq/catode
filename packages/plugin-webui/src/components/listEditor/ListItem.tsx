@@ -14,9 +14,10 @@ export const Container = twc(
     no-underline
     rounded-md
     transition-colors
-    text-ctp-text
-    hover:bg-ctp-sapphire/5
-    aria-[current=page]:bg-ctp-blue/10`,
+    text-fg
+    hover:bg-surface/60
+    aria-[current=page]:bg-surface
+  `,
 );
 
 const IconWrapper = twc(
@@ -30,7 +31,8 @@ const IconWrapper = twc(
     items-center
     mt-1
     rounded-full
-    bg-ctp-blue/30
+    bg-raised
+    text-fg-muted
   `,
 );
 

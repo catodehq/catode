@@ -1,5 +1,8 @@
 import { servedGatewayUrl } from '@/api/runtimeConfig';
-import type { ApiErrorEnvelope } from '@/api/types';
+import type {
+  ApiErrorEnvelope,
+  ApiIssue,
+} from '@/api/types';
 import {
   apiUrl,
   signalUnauthorized,
@@ -12,18 +15,21 @@ export class ApiError extends Error {
   readonly code: string;
   readonly status: number;
   readonly serverName: string;
+  readonly issues: ApiIssue[];
 
   constructor(params: {
     message: string;
     code: string;
     status: number;
     serverName: string;
+    issues: ApiIssue[];
   }) {
     super(params.message);
     this.name = 'ApiError';
     this.code = params.code;
     this.status = params.status;
     this.serverName = params.serverName;
+    this.issues = params.issues;
   }
 }
 
@@ -36,7 +42,7 @@ export function apiBaseUrl(): string {
 }
 
 export function describeError(error: unknown): string {
-  return error instanceof ApiError ? error.message : String(error);
+  return error instanceof Error ? error.message : String(error);
 }
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
@@ -116,5 +122,6 @@ async function toApiError(response: Response): Promise<ApiError> {
     code: envelope?.code ?? 'unknown_error',
     status: envelope?.statusCode ?? response.status,
     serverName: envelope?.name ?? 'Error',
+    issues: envelope?.issues ?? [],
   });
 }

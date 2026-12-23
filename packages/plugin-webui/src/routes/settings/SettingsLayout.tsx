@@ -15,6 +15,7 @@ export function SettingsLayout(props: { children?: JSX.Element }): JSX.Element {
       fetch={settings.list}
       slices={['settings']}
       label="plugins"
+      basePath="/settings"
       matches={(
         plugin,
         term,

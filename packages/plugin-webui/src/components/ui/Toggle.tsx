@@ -15,11 +15,11 @@ const Track = twc(
     rounded-full
     border-2
     border-transparent
-    bg-ctp-surface2
+    bg-raised-hover
     transition-colors
     focus-visible:outline-2
-    focus-visible:outline-ctp-sapphire
-    aria-[checked=true]:bg-ctp-green
+    focus-visible:outline-accent
+    aria-[checked=true]:bg-accent
     disabled:cursor-default
     disabled:opacity-50
   `,
@@ -33,8 +33,8 @@ const Knob = twc(
     h-5
     w-5
     rounded-full
-    bg-ctp-crust
-    shadow
+    bg-fg-muted
+    group-aria-[checked=true]:bg-accent-fg
     transition-transform
     translate-x-0
     group-aria-[checked=true]:translate-x-5

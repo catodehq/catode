@@ -36,6 +36,7 @@ export function OutputsLayout(props: { children?: JSX.Element }): JSX.Element {
       fetch={outputs.list}
       slices={['outputs']}
       label="outputs"
+      basePath="/outputs"
       newHref="/outputs/new"
       matches={(
         output,

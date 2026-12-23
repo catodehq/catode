@@ -9,9 +9,6 @@ export const ListHeader = twc(
     items-center
     justify-between
     gap-2
-    border-b
-    border-ctp-mantle
-    px-4
-    shadow-lg
+    px-3
   `,
 );

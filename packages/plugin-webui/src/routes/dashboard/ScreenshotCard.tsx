@@ -1,8 +1,6 @@
 import {
   createMemo,
-  createResource,
   createSignal,
-  onCleanup,
   Show,
 } from 'solid-js';
 import type { JSX } from 'solid-js';
@@ -13,6 +11,7 @@ import { Card } from '@/components/ui/Card';
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol';
 import { Select } from '@/components/ui/Select';
 import { createActionRunner } from '@/lib/createActionRunner';
+import { createScreenshotImage } from '@/lib/createScreenshotImage';
 import {
   formatBytes,
   formatRelative,
@@ -44,18 +43,7 @@ export function ScreenshotCard(props: Props): JSX.Element {
   const selected = () => renderer() ?? renderers()[0] ?? 'main';
   const latest = createMemo(() => (props.list ?? []).find((shot) => shot.renderer === selected() && shot.latest));
 
-  const [image] = createResource(
-    () => latest()?.id,
-    async () => {
-      const entry = latest();
-      if (entry === undefined) {
-        return null;
-      }
-      const url = URL.createObjectURL(await screenshots.image(entry));
-      onCleanup(() => URL.revokeObjectURL(url));
-      return url;
-    },
-  );
+  const image = createScreenshotImage(latest);
 
   // Fire-and-forget on the server: the new entry arrives via the change stream.
   const capture = actions.run(

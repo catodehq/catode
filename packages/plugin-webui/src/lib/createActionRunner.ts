@@ -1,11 +1,9 @@
 import { createSignal } from 'solid-js';
-import { describeError } from '@/api/client';
+import { createFormErrors } from '@/lib/createFormErrors';
+import type { FormErrors } from '@/lib/createFormErrors';
 
-export function createActionRunner() {
-  const [
-    error,
-    setError,
-  ] = createSignal<string | null>(null);
+// Pass the form's own errors when the action submits fields, so a field's error shows at the field.
+export function createActionRunner<F extends string = never>(errors: FormErrors<F> = createFormErrors<F>()) {
   const [
     pending,
     setPending,
@@ -15,12 +13,12 @@ export function createActionRunner() {
     id: string,
     action: () => Promise<unknown>,
   ) => async (): Promise<void> => {
-    setError(null);
+    errors.clear();
     setPending(id);
     try {
       await action();
     } catch (err) {
-      setError(describeError(err));
+      errors.fail(err);
     } finally {
       setPending(null);
     }
@@ -29,7 +27,7 @@ export function createActionRunner() {
   const status = (id: string): 'processing' | undefined => (pending() === id ? 'processing' : undefined);
 
   return {
-    error,
+    error: errors.form,
     pending,
     status,
     run,

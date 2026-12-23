@@ -13,12 +13,10 @@ const Wrapper = twc(
     gap-2
     px-3
     rounded-md
-    border
-    border-ctp-surface2
-    bg-ctp-surface0
-    text-slate-400
+    bg-raised
+    text-fg-muted
     focus-within:outline-2
-    focus-within:outline-ctp-sapphire
+    focus-within:outline-accent
   `,
 );
 
@@ -29,9 +27,9 @@ const Input = twc(
     flex-1
     bg-transparent
     text-sm
-    text-slate-200
+    text-fg
     outline-none
-    placeholder:text-slate-400
+    placeholder:text-fg-faint
   `,
 );
 

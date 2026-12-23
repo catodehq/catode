@@ -6,8 +6,8 @@ export const Badge = twc(
     inline-flex
     items-center
     self-start
-    rounded
-    px-1.5
+    rounded-full
+    px-2
     py-0.5
     text-xs
     font-medium
@@ -17,16 +17,16 @@ export const Badge = twc(
     variants: {
       tone: {
         on: `
-          bg-ctp-green/20
-          text-ctp-green
+          bg-ok/15
+          text-ok
         `,
         off: `
-          bg-ctp-overlay0/30
-          text-ctp-subtext0
+          bg-raised
+          text-fg-muted
         `,
         accent: `
-          bg-ctp-peach/20
-          text-ctp-peach
+          bg-warn/15
+          text-warn
         `,
       },
     },

@@ -9,51 +9,93 @@ const Frame = twc(
     w-full
     aspect-video
     overflow-hidden
-    rounded-md
-    border
-    border-ctp-surface2
-    bg-ctp-crust
+    rounded-lg
+    bg-sunken
   `,
 );
 
 const Box = twc(
-  'div',
+  'button',
   `
     absolute
     flex
-    items-center
+    flex-wrap
+    content-center
+    items-baseline
     justify-center
+    gap-x-2
     overflow-hidden
-    rounded-sm
-    border
-    border-ctp-sapphire/70
-    bg-ctp-sapphire/20
+    rounded-md
+    border-2
+    border-sunken
+    bg-raised
     text-xs
-    text-ctp-text
+    text-fg-muted
+    cursor-pointer
+  `,
+  {
+    variants: {
+      isSelected: {
+        true: `
+          bg-accent/15
+          text-accent
+          outline-2
+          -outline-offset-4
+          outline-accent
+        `,
+      },
+    },
+  },
+);
+
+const AreaName = twc(
+  'span',
+  `
+    font-semibold
+  `,
+);
+
+const AreaOutput = twc(
+  'span',
+  `
+    font-mono
   `,
 );
 
 export type PreviewArea = {
   key: string;
+  output: string;
   x: number;
   y: number;
   width: number;
   height: number;
 };
 
-export function AreaPreview(props: { areas: PreviewArea[] }): JSX.Element {
+export function AreaPreview(props: {
+  areas: PreviewArea[];
+  selected: number | null;
+  onSelect: (index: number) => void;
+}): JSX.Element {
   return (
     <Frame>
       <For each={props.areas}>
-        {(area) => (
-          <Box style={{
-            left: `${area.x.toString()}%`,
-            top: `${area.y.toString()}%`,
-            width: `${area.width.toString()}%`,
-            height: `${area.height.toString()}%`,
-          }}
+        {(
+          area,
+          index,
+        ) => (
+          <Box
+            type="button"
+            isSelected={props.selected === index()}
+            style={{
+              left: `${area.x.toString()}%`,
+              top: `${area.y.toString()}%`,
+              width: `${area.width.toString()}%`,
+              height: `${area.height.toString()}%`,
+            }}
+            onClick={() => props.onSelect(index())}
           >
-            {area.key}
+            <AreaName>{area.key}</AreaName>
+            <AreaOutput>{area.output}</AreaOutput>
           </Box>
         )}
       </For>

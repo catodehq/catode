@@ -19,6 +19,7 @@ export function CronLayout(props: { children?: JSX.Element }): JSX.Element {
       fetch={cron.list}
       slices={['cron']}
       label="crons"
+      basePath="/cron"
       newHref="/cron/new"
       matches={(
         entry,

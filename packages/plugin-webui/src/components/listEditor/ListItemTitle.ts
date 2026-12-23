@@ -5,7 +5,7 @@ export const ListItemTitle = twc(
   `
     truncate
     text-sm
-    font-medium
-    text-ctp-blue
+    font-semibold
+    text-fg
   `,
 );

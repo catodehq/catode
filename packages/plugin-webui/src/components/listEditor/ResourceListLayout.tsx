@@ -1,4 +1,8 @@
 import {
+  A,
+  useMatch,
+} from '@solidjs/router';
+import {
   createMemo,
   createSignal,
   For,
@@ -16,14 +20,33 @@ import {
   ListSearch,
 } from '@/components/listEditor';
 import { Button } from '@/components/ui/Button';
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol';
 import { createLiveResource } from '@/lib/createLiveResource';
 import type { ResourceContext } from '@/lib/resourceContext';
+import { twc } from '@/styles/twc';
+
+const BackLink = twc(
+  A,
+  `
+    flex
+    @3xl/panes:hidden
+    shrink-0
+    items-center
+    gap-1
+    h-11
+    px-3
+    text-sm
+    text-fg-muted
+    no-underline
+  `,
+);
 
 type Props<T> = {
   context: ResourceContext<T>;
   fetch: () => Promise<T[]>;
   slices: readonly string[];
   label: string;
+  basePath: string;
   matches: (item: T, term: string) => boolean;
   item: (item: T) => JSX.Element;
   newHref?: string;
@@ -41,6 +64,8 @@ export function ResourceListLayout<T>(props: Props<T>): JSX.Element {
     setQuery,
   ] = createSignal('');
 
+  const atList = useMatch(() => props.basePath);
+
   const filtered = createMemo(() => {
     const term = query().trim().toLowerCase();
     const all = list() ?? [];
@@ -54,7 +79,7 @@ export function ResourceListLayout<T>(props: Props<T>): JSX.Element {
 
   return (
     <props.context.Context.Provider value={{ list }}>
-      <ListColumn>
+      <ListColumn isHiddenWhenNarrow={atList() === undefined}>
         <ListHeader>
           <ListSearch
             value={query()}
@@ -88,7 +113,16 @@ export function ResourceListLayout<T>(props: Props<T>): JSX.Element {
         </ListScroll>
       </ListColumn>
 
-      <DetailColumn>{props.children}</DetailColumn>
+      <DetailColumn isHiddenWhenNarrow={atList() !== undefined}>
+        <BackLink href={props.basePath}>
+          <MaterialSymbol
+            size={24}
+            symbol="chevron_left"
+          />
+          {`All ${props.label}`}
+        </BackLink>
+        {props.children}
+      </DetailColumn>
     </props.context.Context.Provider>
   );
 }

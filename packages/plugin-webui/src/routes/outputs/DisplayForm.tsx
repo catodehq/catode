@@ -3,7 +3,6 @@ import {
   Show,
 } from 'solid-js';
 import type { JSX } from 'solid-js';
-import { describeError } from '@/api/client';
 import type {
   Channel,
   OutputChannelBody,
@@ -18,6 +17,7 @@ import {
   Row,
 } from '@/components/ui/flow';
 import { Select } from '@/components/ui/Select';
+import { createFormErrors } from '@/lib/createFormErrors';
 import {
   mappingToYaml,
   parseMapping,
@@ -31,8 +31,8 @@ export type DisplayFormValues = {
 type Props = {
   mode: 'display' | 'flash';
   channels: Channel[];
-  initialOutput?: string;
-  outputDisabled?: boolean;
+  fixedOutput?: string;
+  outputError?: (name: string) => string | null;
   initialChannel?: string | undefined;
   initialEnv?: Record<string, unknown> | undefined;
   onSubmit: (values: DisplayFormValues) => Promise<void>;
@@ -42,7 +42,7 @@ export function DisplayForm(props: Props): JSX.Element {
   const [
     output,
     setOutput,
-  ] = createSignal(props.initialOutput ?? '');
+  ] = createSignal(props.fixedOutput ?? '');
   const [
     channel,
     setChannel,
@@ -59,10 +59,23 @@ export function DisplayForm(props: Props): JSX.Element {
     delay,
     setDelay,
   ] = createSignal('');
-  const [
-    error,
-    setError,
-  ] = createSignal<string | null>(null);
+  const errors = createFormErrors({
+    fields: [
+      'channel',
+      'env',
+    ],
+    paths: {
+      'params.name': 'output',
+      'body.duration': 'delay',
+      'body.until': 'delay',
+    },
+    codes: {
+      channel_not_found: 'channel',
+      invalid_duration: 'delay',
+      invalid_until: 'delay',
+      until_in_past: 'delay',
+    },
+  });
   const [
     busy,
     setBusy,
@@ -70,9 +83,20 @@ export function DisplayForm(props: Props): JSX.Element {
 
   const submit = async (event: Event): Promise<void> => {
     event.preventDefault();
-    setError(null);
+    errors.clear();
+    const outputError = props.outputError?.(output().trim()) ?? null;
+    if (outputError !== null) {
+      errors.set(
+        'output',
+        outputError,
+      );
+      return;
+    }
     if (channel() === '') {
-      setError('Pick a channel');
+      errors.set(
+        'channel',
+        'Pick a channel',
+      );
       return;
     }
     const env = parseMapping(
@@ -80,7 +104,10 @@ export function DisplayForm(props: Props): JSX.Element {
       'Env',
     );
     if (!env.ok) {
-      setError(env.error);
+      errors.set(
+        'env',
+        env.error,
+      );
       return;
     }
     const base = {
@@ -91,7 +118,10 @@ export function DisplayForm(props: Props): JSX.Element {
     if (props.mode === 'flash') {
       const value = delay().trim();
       if (value === '') {
-        setError(delayKind() === 'duration' ? 'Duration is required (e.g. "90s", "1h 30min")' : 'Until is required (e.g. "16:00", "midnight")');
+        errors.set(
+          'delay',
+          delayKind() === 'duration' ? 'Duration is required (e.g. "90s", "1h 30min")' : 'Until is required (e.g. "16:00", "midnight")',
+        );
         return;
       }
       body = delayKind() === 'duration'
@@ -111,24 +141,32 @@ export function DisplayForm(props: Props): JSX.Element {
         body,
       });
     } catch (err) {
-      setError(describeError(err));
+      errors.fail(err);
     } finally {
       setBusy(false);
     }
   };
 
+  const submitLabel = (): string => {
+    const verb = props.mode === 'flash' ? 'Flash' : 'Display';
+    return props.fixedOutput === undefined ? verb : `${verb} on ${props.fixedOutput}`;
+  };
+
   return (
     <Form onSubmit={submit}>
-      <Field
-        label="Output"
-        placeholder="main"
-        value={output()}
-        disabled={props.outputDisabled ?? false}
-        onInput={(e) => setOutput(e.currentTarget.value)}
-      />
+      <Show when={props.fixedOutput === undefined}>
+        <Field
+          label="Output name"
+          placeholder="main"
+          value={output()}
+          error={errors.of('output')}
+          onInput={(e) => setOutput(e.currentTarget.value)}
+        />
+      </Show>
       <Select
         label="Channel"
         value={channel()}
+        error={errors.of('channel')}
         placeholder="— pick a channel —"
         options={props.channels.map((c) => ({ value: c.name }))}
         onChange={setChannel}
@@ -154,6 +192,7 @@ export function DisplayForm(props: Props): JSX.Element {
             label={delayKind() === 'duration' ? 'Duration' : 'Until'}
             placeholder={delayKind() === 'duration' ? '90s, 1h 30min' : '16:00, midnight, tomorrow 9am'}
             value={delay()}
+            error={errors.of('delay')}
             onInput={(e) => setDelay(e.currentTarget.value)}
           />
         </Fields>
@@ -162,17 +201,19 @@ export function DisplayForm(props: Props): JSX.Element {
         label="Env override (YAML)"
         lang="yaml"
         value={envText()}
+        help="Only what should differ from the channel. Empty uses the channel's env as it is."
+        error={errors.of('env')}
         onChange={setEnvText}
       />
-      <Show when={error()}>
-        <Card tone="danger">{error()}</Card>
+      <Show when={errors.form()}>
+        <Card tone="danger">{errors.form()}</Card>
       </Show>
       <Row>
         <Button
           renderAs="button"
           type="submit"
           layout="primary"
-          label={props.mode === 'flash' ? 'Flash' : 'Display'}
+          label={submitLabel()}
           msIcon={props.mode === 'flash' ? 'bolt' : 'play_arrow'}
           status={busy() ? 'processing' : undefined}
           isDisabled={busy()}

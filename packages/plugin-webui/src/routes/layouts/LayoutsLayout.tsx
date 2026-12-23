@@ -17,6 +17,7 @@ export function LayoutsLayout(props: { children?: JSX.Element }): JSX.Element {
       fetch={layouts.list}
       slices={['layouts']}
       label="layouts"
+      basePath="/layouts"
       newHref="/layouts/new"
       matches={(
         layout,

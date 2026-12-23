@@ -19,26 +19,122 @@ import {
 } from '@/components/detailView';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { CodeField } from '@/components/ui/CodeField';
 import {
   Actions,
   SectionTitle,
   Stack,
 } from '@/components/ui/flow';
-import {
-  Key,
-  KeyValueList,
-  Value,
-} from '@/components/ui/KeyValue';
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol';
+import { Segmented } from '@/components/ui/Segmented';
+import { Muted } from '@/components/ui/text';
 import { createActionRunner } from '@/lib/createActionRunner';
 import { createLiveResource } from '@/lib/createLiveResource';
-import { mappingToYaml } from '@/lib/yaml';
 import {
   findFlash,
   useOutputs,
 } from '@/routes/outputs/context';
 import { DisplayForm } from '@/routes/outputs/DisplayForm';
 import type { DisplayFormValues } from '@/routes/outputs/DisplayForm';
+import { NowShowing } from '@/routes/outputs/NowShowing';
+import { OnScreen } from '@/routes/outputs/OnScreen';
+import { twc } from '@/styles/twc';
+
+type Mode = 'display' | 'flash';
+
+const MODES = [
+  {
+    value: 'display',
+    label: 'Display',
+    msIcon: 'play_arrow',
+  },
+  {
+    value: 'flash',
+    label: 'Flash',
+    msIcon: 'bolt',
+  },
+] as const;
+
+const Split = twc(
+  'div',
+  `
+    flex
+    flex-col
+    gap-4
+    @3xl:flex-row
+    @3xl:items-start
+    @3xl:gap-6
+  `,
+);
+
+const StatusPane = twc(
+  'div',
+  `
+    flex
+    flex-col
+    gap-3
+    min-w-0
+    @3xl:order-last
+    @3xl:flex-1
+  `,
+);
+
+const DisplayPane = twc(
+  'div',
+  `
+    min-w-0
+    @3xl:flex-[1.15]
+  `,
+);
+
+const FlashStrip = twc(
+  'div',
+  `
+    flex
+    items-center
+    gap-3
+    py-3
+    pl-4
+    pr-3
+    rounded-xl
+    bg-warn/10
+  `,
+);
+
+const FlashIcon = twc(
+  'div',
+  `
+    flex
+    shrink-0
+    text-warn
+  `,
+);
+
+const FlashText = twc(
+  'div',
+  `
+    flex
+    flex-1
+    flex-col
+    min-w-0
+  `,
+);
+
+const FlashTitle = twc(
+  'span',
+  `
+    text-sm
+    font-semibold
+    text-warn
+  `,
+);
+
+const FlashNote = twc(
+  'span',
+  `
+    text-sm
+    text-fg-muted
+  `,
+);
 
 export function OutputDetail(): JSX.Element {
   const params = useParams();
@@ -59,7 +155,7 @@ export function OutputDetail(): JSX.Element {
   const [
     mode,
     setMode,
-  ] = createSignal<'display' | 'flash'>('display');
+  ] = createSignal<Mode>('display');
 
   const submit = async ({
     output: name,
@@ -111,7 +207,7 @@ export function OutputDetail(): JSX.Element {
                   renderAs="button"
                   layout="secondary"
                   size="md"
-                  label="Refresh"
+                  label="Reload page"
                   msIcon="refresh"
                   status={actions.status('refresh')}
                   onClick={() => void refresh(current.name)()}
@@ -133,91 +229,79 @@ export function OutputDetail(): JSX.Element {
                   <Card tone="danger">{actions.error()}</Card>
                 </Show>
 
-                <Card>
-                  <Stack>
-                    <SectionTitle>Now showing</SectionTitle>
-                    <KeyValueList>
-                      <Key>Channel</Key>
-                      <Value>{current.channel}</Value>
-                    </KeyValueList>
-                    <Show when={current.env && Object.keys(current.env).length > 0}>
-                      <CodeField
-                        label="Resolved env"
-                        lang="yaml"
-                        value={mappingToYaml(current.env)}
-                        readOnly
-                      />
-                    </Show>
-                  </Stack>
-                </Card>
-
-                <Show when={flash()}>
-                  {(active) => (
-                    <Card>
-                      <Stack>
-                        <SectionTitle>Flashing</SectionTitle>
-                        <KeyValueList>
-                          <Key>Channel</Key>
-                          <Value>{active().channel}</Value>
-                        </KeyValueList>
-                        <Actions>
+                <Split>
+                  <StatusPane>
+                    <NowShowing
+                      output={current}
+                      channel={channelList()?.find((channel) => channel.name === current.channel)}
+                    />
+                    <Show when={flash()}>
+                      {(active) => (
+                        <FlashStrip>
+                          <FlashIcon>
+                            <MaterialSymbol
+                              size={24}
+                              symbol="bolt"
+                            />
+                          </FlashIcon>
+                          <FlashText>
+                            <FlashTitle>{`Flashing ${active().channel} on top`}</FlashTitle>
+                            <FlashNote>{`Returns to ${current.channel} when the flash ends.`}</FlashNote>
+                          </FlashText>
                           <Button
                             renderAs="button"
                             layout="secondary"
                             size="md"
                             label="Cancel flash"
-                            msIcon="flash_off"
                             status={actions.status('cancel-flash')}
                             onClick={() => void cancelFlash(current.name)()}
                           />
-                        </Actions>
-                      </Stack>
-                    </Card>
-                  )}
-                </Show>
-
-                <Actions>
-                  <Button
-                    renderAs="button"
-                    layout={mode() === 'display' ? 'primary' : 'ghost'}
-                    size="md"
-                    label="Display"
-                    msIcon="play_arrow"
-                    onClick={() => setMode('display')}
-                  />
-                  <Button
-                    renderAs="button"
-                    layout={mode() === 'flash' ? 'primary' : 'ghost'}
-                    size="md"
-                    label="Flash"
-                    msIcon="bolt"
-                    onClick={() => setMode('flash')}
-                  />
-                </Actions>
-
-                <Show
-                  when={channelList()}
-                  fallback={<EmptyState>Loading channels…</EmptyState>}
-                >
-                  {(available) => (
-                    <Show
-                      when={mode()}
-                      keyed
-                    >
-                      {(kind) => (
-                        <DisplayForm
-                          mode={kind}
-                          channels={available()}
-                          initialOutput={current.name}
-                          outputDisabled
-                          initialChannel={kind === 'display' ? current.channel : undefined}
-                          initialEnv={kind === 'display' ? current.env : undefined}
-                          onSubmit={submit}
-                        />
+                        </FlashStrip>
                       )}
                     </Show>
-                  )}
-                </Show>
+                    <OnScreen output={current.name} />
+                  </StatusPane>
+                  <DisplayPane>
+                    <Card>
+                      <Stack>
+                        <SectionTitle>Display</SectionTitle>
+                        <Segmented
+                          label="How to show it"
+                          value={mode()}
+                          options={MODES}
+                          onChange={setMode}
+                        />
+                        <Muted>
+                          {mode() === 'display'
+                            ? `Replaces what ${current.name} shows, until you change it again.`
+                            : `Shows a channel on top of ${current.channel} for a while, then returns to it.`}
+                        </Muted>
+                        <Show
+                          when={channelList()}
+                          fallback={<EmptyState>Loading channels…</EmptyState>}
+                        >
+                          {(available) => (
+                            <Show
+                              when={mode()}
+                              keyed
+                            >
+                              {(kind) => (
+                                <DisplayForm
+                                  mode={kind}
+                                  channels={available()}
+                                  fixedOutput={current.name}
+                                  initialChannel={kind === 'display' ? current.channel : undefined}
+                                  initialEnv={kind === 'display' ? current.env : undefined}
+                                  onSubmit={submit}
+                                />
+                              )}
+                            </Show>
+                          )}
+                        </Show>
+                      </Stack>
+                    </Card>
+                  </DisplayPane>
+                </Split>
               </Stack>
             </DetailBody>
           </>

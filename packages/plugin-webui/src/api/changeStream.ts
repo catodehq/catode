@@ -83,17 +83,45 @@ async function run(signal: AbortSignal): Promise<void> {
   }
 }
 
+function open(): void {
+  connection = new AbortController();
+  void run(connection.signal);
+}
+
+function close(): void {
+  connection?.abort();
+  connection = null;
+}
+
+// Open only while someone listens and the page is visible. A hidden page,
+// including one kept in the back/forward cache, would otherwise hold one of the
+// six connections the browser allows to the gateway.
+function sync(): void {
+  if (listeners.size === 0 || document.visibilityState !== 'visible') {
+    close();
+  } else if (connection === null) {
+    open();
+  }
+}
+
+document.addEventListener(
+  'visibilitychange',
+  sync,
+);
+window.addEventListener(
+  'pagehide',
+  close,
+);
+window.addEventListener(
+  'pageshow',
+  sync,
+);
+
 export function subscribeToChanges(listener: ChangeListener): () => void {
   listeners.add(listener);
-  if (connection === null) {
-    connection = new AbortController();
-    void run(connection.signal);
-  }
+  sync();
   return () => {
     listeners.delete(listener);
-    if (listeners.size === 0) {
-      connection?.abort();
-      connection = null;
-    }
+    sync();
   };
 }

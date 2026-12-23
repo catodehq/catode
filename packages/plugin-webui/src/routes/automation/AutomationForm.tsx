@@ -3,7 +3,6 @@ import {
   Show,
 } from 'solid-js';
 import type { JSX } from 'solid-js';
-import { describeError } from '@/api/client';
 import type { CommandEnvelope } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -14,6 +13,7 @@ import {
   Form,
   Row,
 } from '@/components/ui/flow';
+import { createFormErrors } from '@/lib/createFormErrors';
 import {
   mappingToYaml,
   parseCommandEnvelope,
@@ -58,10 +58,20 @@ export function AutomationForm(props: Props): JSX.Element {
     commandText,
     setCommandText,
   ] = createSignal(props.initial?.command !== undefined ? mappingToYaml(props.initial.command) : COMMAND_PLACEHOLDER);
-  const [
-    error,
-    setError,
-  ] = createSignal<string | null>(null);
+  const errors = createFormErrors({
+    fields: [
+      'name',
+      'schedule',
+      'description',
+      'command',
+    ],
+    codes: {
+      cron_already_exists: 'name',
+      webhook_already_exists: 'name',
+      cron_command_role_exceeded: 'command',
+      webhook_command_role_exceeded: 'command',
+    },
+  });
   const [
     busy,
     setBusy,
@@ -69,17 +79,23 @@ export function AutomationForm(props: Props): JSX.Element {
 
   const submit = async (event: Event): Promise<void> => {
     event.preventDefault();
-    setError(null);
+    errors.clear();
     const command = parseCommandEnvelope(
       commandText(),
       'Command',
     );
     if (!command.ok) {
-      setError(command.error);
+      errors.set(
+        'command',
+        command.error,
+      );
       return;
     }
     if (command.value === undefined) {
-      setError('Command is required');
+      errors.set(
+        'command',
+        'Command is required',
+      );
       return;
     }
     const desc = description().trim();
@@ -94,7 +110,7 @@ export function AutomationForm(props: Props): JSX.Element {
     try {
       await props.onSubmit(values);
     } catch (err) {
-      setError(describeError(err));
+      errors.fail(err);
     } finally {
       setBusy(false);
     }
@@ -107,6 +123,7 @@ export function AutomationForm(props: Props): JSX.Element {
         placeholder="nightly-refresh"
         value={name()}
         disabled={props.nameDisabled ?? false}
+        error={errors.of('name')}
         onInput={(e) => setName(e.currentTarget.value)}
       />
       <Show when={props.withSchedule}>
@@ -114,6 +131,7 @@ export function AutomationForm(props: Props): JSX.Element {
           label="Schedule (cron expression)"
           placeholder="0 3 * * *"
           value={schedule()}
+          error={errors.of('schedule')}
           onInput={(e) => setSchedule(e.currentTarget.value)}
         />
       </Show>
@@ -121,6 +139,7 @@ export function AutomationForm(props: Props): JSX.Element {
         label="Description"
         placeholder="optional"
         value={description()}
+        error={errors.of('description')}
         onInput={(e) => setDescription(e.currentTarget.value)}
       />
       <Checkbox
@@ -132,10 +151,11 @@ export function AutomationForm(props: Props): JSX.Element {
         label="Command (YAML, one command)"
         lang="yaml"
         value={commandText()}
+        error={errors.of('command')}
         onChange={setCommandText}
       />
-      <Show when={error()}>
-        <Card tone="danger">{error()}</Card>
+      <Show when={errors.form()}>
+        <Card tone="danger">{errors.form()}</Card>
       </Show>
       <Row>
         <Button

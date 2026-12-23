@@ -14,11 +14,13 @@ import {
   EmptyState,
 } from '@/components/detailView';
 import { createLiveResource } from '@/lib/createLiveResource';
+import { useOutputs } from '@/routes/outputs/context';
 import { DisplayForm } from '@/routes/outputs/DisplayForm';
 import type { DisplayFormValues } from '@/routes/outputs/DisplayForm';
 
 export function OutputCreate(): JSX.Element {
   const navigate = useNavigate();
+  const { list: existing } = useOutputs();
   const channelList = createLiveResource(
     channels.list,
     ['channels'],
@@ -35,10 +37,19 @@ export function OutputCreate(): JSX.Element {
     navigate(`/outputs/${encodeURIComponent(output)}`);
   };
 
+  const outputError = (name: string): string | null => {
+    if (name === '') {
+      return 'Name the output';
+    }
+    return existing()?.some((entry) => entry.name === name)
+      ? `An output named '${name}' already exists. Open it to change what it shows.`
+      : null;
+  };
+
   return (
     <>
       <DetailHeader>
-        <DetailTitle>Display a channel</DetailTitle>
+        <DetailTitle>New output</DetailTitle>
       </DetailHeader>
       <DetailBody>
         <Show
@@ -49,6 +60,7 @@ export function OutputCreate(): JSX.Element {
             <DisplayForm
               mode="display"
               channels={list()}
+              outputError={outputError}
               onSubmit={display}
             />
           )}
