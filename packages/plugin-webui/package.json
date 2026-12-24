@@ -1,6 +1,6 @@
 {
   "name": "@catode/plugin-webui",
-  "version": "0.0.4",
+  "version": "0.1.0",
   "description": "Web admin/operator interface for catode",
   "license": "MIT",
   "homepage": "https://github.com/catodehq/catode#readme",
@@ -34,7 +34,7 @@
     "sirv": "^3.0.0"
   },
   "peerDependencies": {
-    "@catode/catode": "~0.0.1"
+    "@catode/catode": "~0.1.0"
   },
   "devDependencies": {
     "@catode/catode": "*",
