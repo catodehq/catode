@@ -5,14 +5,38 @@ import {
 import type { JSX } from 'solid-js';
 import { FieldFrame } from '@/components/ui/FieldFrame';
 import type { FieldFrameProps } from '@/components/ui/FieldFrame';
+import { MaterialSymbol } from '@/components/ui/MaterialSymbol';
 import { groupItems } from '@/lib/groupItems';
 import { twc } from '@/styles/twc';
+
+const Control = twc(
+  'div',
+  `
+    relative
+  `,
+);
+
+const Chevron = twc(
+  'span',
+  `
+    absolute
+    top-1/2
+    right-2.5
+    flex
+    -translate-y-1/2
+    text-fg-muted
+    pointer-events-none
+  `,
+);
 
 const Native = twc(
   'select',
   `
+    w-full
     h-10
-    px-3
+    pr-9
+    pl-3
+    appearance-none
     rounded-md
     bg-raised
     text-sm
@@ -61,39 +85,47 @@ export function Select(props: FieldFrameProps & {
       help={props.help}
       error={props.error}
     >
-      <Native
-        aria-invalid={props.error !== undefined}
-        value={props.value}
-        onChange={(event) => props.onChange(event.currentTarget.value)}
-      >
-        <Show when={props.placeholder}>
-          <option value="">{props.placeholder}</option>
-        </Show>
-        <For each={groupItems(
-          props.options,
-          (option) => option.group,
-        )}
+      <Control>
+        <Native
+          aria-invalid={props.error !== undefined}
+          value={props.value}
+          onChange={(event) => props.onChange(event.currentTarget.value)}
         >
-          {(group) => (
-            <Show
-              when={group.name}
-              fallback={(
-                <Options
-                  options={group.items}
-                  value={props.value}
-                />
-              )}
-            >
-              <optgroup label={group.name}>
-                <Options
-                  options={group.items}
-                  value={props.value}
-                />
-              </optgroup>
-            </Show>
+          <Show when={props.placeholder}>
+            <option value="">{props.placeholder}</option>
+          </Show>
+          <For each={groupItems(
+            props.options,
+            (option) => option.group,
           )}
-        </For>
-      </Native>
+          >
+            {(group) => (
+              <Show
+                when={group.name}
+                fallback={(
+                  <Options
+                    options={group.items}
+                    value={props.value}
+                  />
+                )}
+              >
+                <optgroup label={group.name}>
+                  <Options
+                    options={group.items}
+                    value={props.value}
+                  />
+                </optgroup>
+              </Show>
+            )}
+          </For>
+        </Native>
+        <Chevron>
+          <MaterialSymbol
+            size={16}
+            symbol="expand_more"
+          />
+        </Chevron>
+      </Control>
     </FieldFrame>
   );
 }
