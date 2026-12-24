@@ -249,7 +249,7 @@ async function replaceDirectory(
   );
 }
 
-function notInstalled(packageName: string): Error {
+export function notInstalled(packageName: string): Error {
   return createError({
     name: 'PluginNotInstalledError',
     component: 'plugin',

@@ -8,8 +8,8 @@ import { resourceCliTools } from '@/plugins/rest-api';
 async function main(): Promise<void> {
   const argv = hideBin(process.argv);
 
-  // `catode plugins …` must keep working when an installed plugin is the problem.
-  const managingPlugins = argv[0] === 'plugins';
+  // `catode plugins …` and `catode update` must keep working when an installed plugin is the problem.
+  const managingPlugins = argv[0] === 'plugins' || argv[0] === 'update';
   const installed = managingPlugins
     ? {
         plugins: [],

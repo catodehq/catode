@@ -6,11 +6,14 @@ import type {
 } from '@/cli';
 import { currentInstallation } from '@/core/installation';
 import {
+  formatPluginUpdates,
   inspectInstalledPlugins,
   installPlugin,
+  npmPluginSource,
   removePlugin,
   resolvePluginsDir,
   setPluginEnabled,
+  updateInstalledPlugins,
 } from '@/core/installedPlugins';
 import type { InstalledPlugin } from '@/core/installedPlugins';
 import {
@@ -154,6 +157,44 @@ export const pluginsTool: Tool = {
           }
           for (const entry of installed) {
             process.stdout.write(`${entry.packageName}@${entry.version ?? '?'}  ${status(entry)}\n`);
+          }
+        },
+        ctx,
+      ),
+    )
+    .command(
+      'update [package]',
+      'Bring installed plugins, or one of them, to the newest version. Pinned and disabled plugins are skipped.',
+      (sub) => sub.positional(
+        'package',
+        {
+          type: 'string',
+          describe: 'npm package name of an installed plugin',
+        },
+      ),
+      reporting(
+        async (
+          argv,
+          pluginsDir,
+        ) => {
+          const updates = await updateInstalledPlugins(
+            pluginsDir,
+            {
+              source: npmPluginSource,
+              bundled: ctx.plugins,
+              only: typeof argv['package'] === 'string' ? argv['package'] : undefined,
+            },
+          );
+          if (updates.length === 0) {
+            process.stdout.write('no plugins installed\n');
+            return;
+          }
+          process.stdout.write(`${formatPluginUpdates(updates).join('\n')}\n`);
+          if (updates.some((update) => update.result === 'updated')) {
+            process.stdout.write(`${RESTART_NOTE}\n`);
+          }
+          if (updates.some((update) => update.result === 'failed')) {
+            process.exitCode = 1;
           }
         },
         ctx,

@@ -1,7 +1,10 @@
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Tool } from '@/cli';
+import type {
+  Tool,
+  ToolContext,
+} from '@/cli';
 import {
   catodeHome,
   HOME_ENV,
@@ -10,18 +13,33 @@ import {
   appPrefix,
   installedAppRoot,
   isInstallation,
+  requireInstallation,
 } from '@/core/installation';
 import {
   findHostRoot,
+  formatPluginUpdates,
   HOST_PACKAGE,
+  npmPluginSource,
+  resolvePluginsDir,
   runNpmIn,
+  updateInstalledPlugins,
 } from '@/core/installedPlugins';
+import type {
+  PluginSource,
+  PluginUpdate,
+} from '@/core/installedPlugins';
+import type { Plugin } from '@/core/plugin';
 import {
+  controlService,
   runningServices,
   serviceHostFor,
   unitName,
 } from '@/core/service';
+import type { ServiceHost } from '@/core/service';
 import { createError } from '@/lib/errors';
+
+/** Sub-command an older version runs on the one it just installed. Renaming it strands every installation. */
+const FINISH_COMMAND = 'finish';
 
 async function readVersion(packageRoot: string): Promise<string> {
   const manifest = JSON.parse(await readFile(
@@ -49,6 +67,7 @@ export type UpdateOptions = {
  * install is updated the way it was installed, not from here.
  */
 export async function updateInstallation(options: UpdateOptions): Promise<{
+  home: string;
   from: string;
   to: string;
 }> {
@@ -78,13 +97,110 @@ export async function updateInstallation(options: UpdateOptions): Promise<{
     ],
   );
   return {
+    home,
     from,
     to: await readVersion(installedAppRoot(home)),
   };
 }
 
-// The running process is still the old version; only the new one can say what it accepts.
-function listPluginsWithNewVersion(home: string): Promise<void> {
+export type FinishOptions = {
+  pluginsDir: string;
+  /** The composer's own plugins. */
+  bundled: readonly Plugin[];
+  source: PluginSource;
+  /** The installation's services. */
+  serviceHost: ServiceHost;
+  /** Whether the service package itself was replaced. */
+  serviceReplaced: boolean;
+};
+
+export type FinishResult = {
+  plugins: PluginUpdate[];
+  /** Tools whose service was restarted and is running. */
+  restarted: string[];
+  /** Tools whose service did not come back up. */
+  down: string[];
+};
+
+const gatewayFirst = (tools: string[]): string[] => [
+  ...tools.filter((tool) => tool === 'gateway'),
+  ...tools.filter((tool) => tool !== 'gateway'),
+];
+
+/**
+ * What follows replacing the service package: installed plugins are brought to
+ * their newest version, and when anything changed, every service of the
+ * installation that is running is restarted. A stopped service stays stopped.
+ */
+export async function finishUpdate(options: FinishOptions): Promise<FinishResult> {
+  const plugins = await updateInstalledPlugins(
+    options.pluginsDir,
+    {
+      source: options.source,
+      bundled: options.bundled,
+    },
+  );
+  const result: FinishResult = {
+    plugins,
+    restarted: [],
+    down: [],
+  };
+  if (!options.serviceReplaced && !plugins.some((plugin) => plugin.result === 'updated')) {
+    return result;
+  }
+  const running = await runningServices(options.serviceHost).catch(() => []);
+  for (const tool of gatewayFirst(running)) {
+    const isUp = await controlService(
+      options.serviceHost,
+      tool,
+      'restart',
+    ).catch(() => false);
+    (isUp ? result.restarted : result.down).push(tool);
+  }
+  return result;
+}
+
+export const isComplete = (result: FinishResult): boolean => result.down.length === 0
+  && !result.plugins.some((plugin) => plugin.result === 'failed');
+
+export function formatFinish(result: FinishResult): string {
+  const lines: string[] = [];
+  if (result.plugins.length > 0) {
+    lines.push(
+      'Plugins:',
+      ...formatPluginUpdates(result.plugins).map((line) => `  ${line}`),
+    );
+  }
+  if (result.restarted.length > 0) {
+    lines.push(`Restarted ${result.restarted.map(unitName).join(', ')}.`);
+  }
+  for (const tool of result.down) {
+    lines.push(`${unitName(tool)} is not running after the restart. See: catode ${tool} logs`);
+  }
+  return lines.join('\n');
+}
+
+async function finishAndReport(
+  ctx: ToolContext,
+  home: string,
+  serviceReplaced: boolean,
+): Promise<number> {
+  const result = await finishUpdate({
+    pluginsDir: await resolvePluginsDir(ctx.argv),
+    bundled: ctx.plugins,
+    source: npmPluginSource,
+    serviceHost: serviceHostFor(home),
+    serviceReplaced,
+  });
+  const report = formatFinish(result);
+  if (report !== '') {
+    process.stdout.write(`${report}\n`);
+  }
+  return isComplete(result) ? 0 : 1;
+}
+
+// The running process is still the old version; what follows the replacement is the new one's to decide.
+function finishWithNewVersion(home: string): Promise<number> {
   return new Promise((done) => {
     spawn(
       process.execPath,
@@ -94,39 +210,36 @@ function listPluginsWithNewVersion(home: string): Promise<void> {
           'dist',
           'main.js',
         ),
-        'plugins',
-        'list',
+        'update',
+        FINISH_COMMAND,
       ],
       { stdio: 'inherit' },
     ).on(
       'exit',
-      () => {
-        done();
+      (code) => {
+        done(code ?? 1);
       },
     ).on(
       'error',
       () => {
-        done();
+        done(1);
       },
     );
   });
 }
 
-async function restartNote(home: string): Promise<string> {
-  const running = await runningServices(serviceHostFor(home)).catch(() => []);
-  if (running.length === 0) {
-    return 'A gateway that is already running keeps the old version until it is restarted.';
-  }
-  return [
-    'Still running the old version:',
-    ...running.map((tool) => `  ${unitName(tool)}  restart with: catode ${tool} restart`),
-  ].join('\n');
-}
+const reportFailure = (error: unknown): number => {
+  process.stderr.write(`error: ${error instanceof Error ? error.message : String(error)}\n`);
+  return 1;
+};
 
 export const updateTool: Tool = {
   name: 'update',
-  description: 'Update an installer-made catode installation to the latest (or a given) version',
-  builder: (yargs) => yargs
+  description: 'Update an installer-made catode installation and its plugins to the latest version, and restart its services',
+  builder: (
+    yargs,
+    ctx,
+  ) => yargs
     .option(
       'to',
       {
@@ -134,32 +247,53 @@ export const updateTool: Tool = {
         default: `${HOST_PACKAGE}@latest`,
         describe: 'What to install: a version (`@catode/catode@3.1.0`), a tarball, or any other npm spec',
       },
+    )
+    // Not for people: the version just installed is asked to do everything after the replacement.
+    .command(
+      FINISH_COMMAND,
+      false,
+      (sub) => sub,
+      async () => {
+        process.exitCode = await requireInstallation('catode update')
+          .then((home) => finishAndReport(
+            ctx,
+            home,
+            true,
+          ))
+          .catch(reportFailure);
+      },
     ),
-  async run(argv) {
-    const home = catodeHome();
+  async run(
+    argv,
+    ctx,
+  ) {
     try {
       const {
+        home,
         from,
         to,
       } = await updateInstallation({
-        home,
+        home: catodeHome(),
         hostRoot: await findHostRoot(),
         spec: String(argv['to']),
       });
       if (from === to) {
         process.stdout.write(`catode ${to} is already installed.\n`);
-        return 0;
+        return await finishAndReport(
+          ctx,
+          home,
+          false,
+        );
       }
       process.stdout.write(`catode ${from} -> ${to}.\n`);
-      if (home !== undefined) {
-        process.stdout.write(`${await restartNote(home)}\n`);
-        process.stdout.write('\nInstalled plugins under the new version:\n');
-        await listPluginsWithNewVersion(home);
+      const code = await finishWithNewVersion(home);
+      if (code !== 0) {
+        process.stderr.write(`catode ${to} is installed, but the update was not completed. `
+          + 'Check `catode plugins list` and restart what is running with `catode <tool> restart`.\n');
       }
-      return 0;
+      return code;
     } catch (error) {
-      process.stderr.write(`error: ${error instanceof Error ? error.message : String(error)}\n`);
-      return 1;
+      return reportFailure(error);
     }
   },
 };
