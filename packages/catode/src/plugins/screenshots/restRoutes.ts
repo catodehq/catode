@@ -12,6 +12,7 @@ import {
 } from '@/plugins/rest-api';
 import { rendererNameSchema } from '@/schemas';
 import {
+  DEFAULT_RENDERER,
   findLatestScreenshot,
   findScreenshot,
   listScreenshots,
@@ -20,8 +21,6 @@ import type {
   ScreenshotEntry,
   ScreenshotsState,
 } from './types';
-
-const DEFAULT_RENDERER = 'main';
 
 export function registerScreenshotsRestRoutes(
   app: HttpServer,

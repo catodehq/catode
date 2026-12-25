@@ -8,9 +8,11 @@ import { createError } from '@/lib/errors';
 export type Operation
   = | { kind: 'command';
     name: string; }
-    | { kind: 'read';
-      name?: string; }
-      | { kind: 'write' };
+    | { kind: 'query';
+      name: string; }
+      | { kind: 'read';
+        name?: string; }
+        | { kind: 'write' };
 
 export type AuthzDecision
   = | { allowed: true }
@@ -19,6 +21,7 @@ export type AuthzDecision
 
 export type AuthorizerOptions = {
   commandRole: (name: string) => Role;
+  queryRole: (name: string) => Role;
 };
 
 const DEFAULT_READ_ROLE: Role = 'viewer';
@@ -26,10 +29,12 @@ const DEFAULT_WRITE_ROLE: Role = 'operator';
 
 export class Authorizer {
   private readonly commandRole: (name: string) => Role;
+  private readonly queryRole: (name: string) => Role;
   private readonly readRoles = new Map<string, Role>();
 
   constructor(options: AuthorizerOptions) {
     this.commandRole = options.commandRole;
+    this.queryRole = options.queryRole;
   }
 
   registerReadRole(
@@ -78,6 +83,9 @@ export class Authorizer {
   private requiredRole(operation: Operation): Role {
     if (operation.kind === 'command') {
       return this.commandRole(operation.name);
+    }
+    if (operation.kind === 'query') {
+      return this.queryRole(operation.name);
     }
     if (operation.kind === 'write') {
       return DEFAULT_WRITE_ROLE;

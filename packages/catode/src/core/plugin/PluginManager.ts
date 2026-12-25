@@ -91,6 +91,7 @@ export class PluginManager {
       }
     }
     this.context.content.seal();
+    this.context.queries.assertSlices();
     this.setupDone = true;
   }
 

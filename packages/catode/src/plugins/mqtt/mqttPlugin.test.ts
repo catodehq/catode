@@ -282,7 +282,10 @@ describe(
       'counter:increment': 'operator',
     };
     const buildAuthz = (): Authorizer =>
-      new Authorizer({ commandRole: (name) => COMMAND_ROLES[name] ?? 'operator' });
+      new Authorizer({
+        commandRole: (name) => COMMAND_ROLES[name] ?? 'operator',
+        queryRole: () => 'viewer',
+      });
 
     it(
       'auth off (no handler) → allows everything, even an admin command',

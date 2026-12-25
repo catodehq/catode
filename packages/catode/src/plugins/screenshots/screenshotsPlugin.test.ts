@@ -22,7 +22,10 @@ import {
 } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { screenshotsPlugin } from './screenshotsPlugin';
-import type { ScreenshotsState } from './types';
+import type {
+  ScreenshotEntry,
+  ScreenshotsState,
+} from './types';
 
 const setup = async (): Promise<{
   harness: TestHarness;
@@ -385,6 +388,122 @@ describe(
             expect(entries[0]!.latest).toBe(true);
             expect(entries[1]!.latest).toBe(false);
             expect(entries[2]!.latest).toBe(false);
+          },
+        );
+      },
+    );
+
+    describe(
+      'queries',
+      () => {
+        const entry = (
+          renderer: string,
+          id: string,
+          latest: boolean,
+        ): ScreenshotEntry => ({
+          id,
+          renderer,
+          takenAt: '2026-12-25T04:37:39.176Z',
+          path: `/data/screenshots/${renderer}/${id}.png`,
+          thumbPath: `/data/screenshots/${renderer}/${id}.thumb.png`,
+          width: 1920,
+          height: 1080,
+          bytes: 1234,
+          latest,
+        });
+
+        const seeded = async (): Promise<TestHarness> => {
+          const { harness } = await setup();
+          dataDir = harness.dataDir;
+          harness.bus.emit(
+            'screenshots:loaded',
+            {
+              byRenderer: {
+                main: [
+                  entry(
+                    'main',
+                    'main-new',
+                    true,
+                  ),
+                  entry(
+                    'main',
+                    'main-old',
+                    false,
+                  ),
+                ],
+                kitchen: [
+                  entry(
+                    'kitchen',
+                    'kitchen-new',
+                    true,
+                  ),
+                ],
+              },
+            },
+          );
+          return harness;
+        };
+
+        it(
+          'screenshots:list returns every entry of every renderer',
+          async () => {
+            const harness = await seeded();
+            expect(harness.queries.read('screenshots:list').map((item) => item.id)).toEqual([
+              'main-new',
+              'main-old',
+              'kitchen-new',
+            ]);
+          },
+        );
+
+        it(
+          'screenshots:get returns the entry with that id, or nothing',
+          async () => {
+            const harness = await seeded();
+            expect(harness.queries.read(
+              'screenshots:get',
+              { id: 'main-old' },
+            )?.renderer).toBe('main');
+            expect(harness.queries.read(
+              'screenshots:get',
+              { id: 'nope' },
+            )).toBeUndefined();
+          },
+        );
+
+        it(
+          'screenshots:latest returns the newest entry of the renderer, main unless named',
+          async () => {
+            const harness = await seeded();
+            expect(harness.queries.read('screenshots:latest')?.id).toBe('main-new');
+            expect(harness.queries.read(
+              'screenshots:latest',
+              { renderer: 'kitchen' },
+            )?.id).toBe('kitchen-new');
+            expect(harness.queries.read(
+              'screenshots:latest',
+              { renderer: 'hallway' },
+            )).toBeUndefined();
+          },
+        );
+
+        it(
+          'screenshots:get does not compile without its id',
+          async () => {
+            const harness = await seeded();
+            // @ts-expect-error -- `id` is required
+            expect(() => harness.queries.read('screenshots:get')).toThrow(/Invalid args for query 'screenshots:get': id: /);
+          },
+        );
+
+        it(
+          'screenshots:latest refuses a renderer name that is not one',
+          async () => {
+            const harness = await seeded();
+            expect(() => harness.queries.read(
+              'screenshots:latest',
+              { renderer: '../etc' },
+            )).toThrow(/Invalid args for query 'screenshots:latest': renderer: /);
           },
         );
       },

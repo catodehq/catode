@@ -6,6 +6,12 @@ import { createReducer } from '@/core/storage';
 import { z } from '@/core/zod';
 import { rendererNameSchema } from '@/schemas';
 import { registerScreenshotsRestRoutes } from './restRoutes';
+import {
+  DEFAULT_RENDERER,
+  findLatestScreenshot,
+  findScreenshot,
+  listScreenshots,
+} from './selectors';
 import type {
   ScreenshotEntry,
   ScreenshotsState,
@@ -46,6 +52,10 @@ export const cleanupSchema = z
     (value) => value.keepLast !== undefined || value.keepFor !== undefined,
     { message: 'Provide at least one of `keepLast` or `keepFor`' },
   );
+
+export const latestSchema = z.object({ renderer: rendererNameSchema.default(DEFAULT_RENDERER) });
+
+type ScreenshotsSlices = { screenshots: ScreenshotsState };
 
 export const screenshotsPlugin: Plugin = {
   name: 'screenshots',
@@ -96,6 +106,42 @@ export const screenshotsPlugin: Plugin = {
           }));
         },
       }),
+    });
+
+    context.queries.register({
+      name: 'screenshots:list',
+      description: 'Every archived screenshot of every renderer, newest first per renderer.',
+      slices: ['screenshots'],
+      schema: z.object({}),
+      select: ({ screenshots }: ScreenshotsSlices) => listScreenshots(screenshots),
+    });
+
+    context.queries.register({
+      name: 'screenshots:get',
+      description: 'One archived screenshot by its id.',
+      slices: ['screenshots'],
+      schema: z.object({ id: z.string().min(1) }),
+      select: (
+        { screenshots }: ScreenshotsSlices,
+        { id },
+      ) => findScreenshot(
+        screenshots,
+        id,
+      ),
+    });
+
+    context.queries.register({
+      name: 'screenshots:latest',
+      description: 'The newest screenshot of one renderer (`main` unless named).',
+      slices: ['screenshots'],
+      schema: latestSchema,
+      select: (
+        { screenshots }: ScreenshotsSlices,
+        { renderer },
+      ) => findLatestScreenshot(
+        screenshots,
+        renderer,
+      ),
     });
 
     context.commands.register({

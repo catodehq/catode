@@ -14,6 +14,7 @@ import { createLogger } from '@/core/logger';
 import type { Logger } from '@/core/logger';
 import { PluginManager } from '@/core/plugin';
 import type { Plugin } from '@/core/plugin';
+import { QueryRegistry } from '@/core/query';
 import { Scheduler } from '@/core/scheduler';
 import { Settings } from '@/core/settings';
 import {
@@ -40,6 +41,7 @@ export type App = {
   bus: EventBus;
   store: Store;
   commands: CommandRegistry;
+  queries: QueryRegistry;
   authn: Authenticator;
   authz: Authorizer;
   settings: Settings;
@@ -93,10 +95,13 @@ export async function createApp(options: CreateAppOptions): Promise<App> {
 
   const commands = new CommandRegistry();
 
+  const queries = new QueryRegistry({ store });
+
   const authn = new Authenticator();
 
   const authz = new Authorizer({
     commandRole: (name) => commands.getRequiredRole(name),
+    queryRole: (name) => queries.getReadRole(name),
   });
   authz.registerReadRole(
     'settings',
@@ -127,6 +132,7 @@ export async function createApp(options: CreateAppOptions): Promise<App> {
       logger,
       config,
       commands,
+      queries,
       authn,
       authz,
       settings,
@@ -247,6 +253,7 @@ export async function createApp(options: CreateAppOptions): Promise<App> {
     bus,
     store,
     commands,
+    queries,
     authn,
     authz,
     settings,

@@ -15,6 +15,7 @@ import type { TestHarness } from '@/core/testing';
 import { plugin as authPlugin } from '@/plugins/auth';
 import { plugin as channelsPlugin } from '@/plugins/channels';
 import { plugin as managedChannelsPlugin } from '@/plugins/managed-channels';
+import { pairAccessClient } from '@/test-fixtures/pairAccessClient';
 import { buildServer } from './runtime';
 
 const REMOTE = '203.0.113.5';
@@ -22,8 +23,6 @@ const sample = {
   name: 'news',
   url: 'https://example.com/news',
 };
-
-type Role = 'viewer' | 'operator' | 'admin';
 
 function bearer(secret: string): Record<string, string> {
   return { authorization: `Bearer ${secret}` };
@@ -60,25 +59,6 @@ async function setup(authEnabled: boolean): Promise<{
     harness,
     api,
   };
-}
-
-async function pair(
-  harness: TestHarness,
-  role: Role,
-): Promise<string> {
-  const secret = randomBytes(24).toString('base64url');
-  const id = randomUUID();
-  await harness.commands.execute({
-    'auth:request': {
-      id,
-      name: `${role}-client`,
-      requestedRole: role,
-      tokenHash: createHash('sha256').update(secret)
-        .digest('hex'),
-    },
-  });
-  await harness.commands.execute({ 'auth:approve': { id } });
-  return secret;
 }
 
 async function setupTrustProxy(trustProxy: string[]): Promise<{
@@ -177,7 +157,7 @@ describe(
         const s = await setup(true);
         harness = s.harness;
         api = s.api;
-        const token = await pair(
+        const token = await pairAccessClient(
           harness,
           'viewer',
         );
@@ -205,7 +185,7 @@ describe(
         const s = await setup(true);
         harness = s.harness;
         api = s.api;
-        const token = await pair(
+        const token = await pairAccessClient(
           harness,
           'operator',
         );
@@ -226,7 +206,7 @@ describe(
         const s = await setup(true);
         harness = s.harness;
         api = s.api;
-        const token = await pair(
+        const token = await pairAccessClient(
           harness,
           'operator',
         );
@@ -247,11 +227,11 @@ describe(
         const s = await setup(true);
         harness = s.harness;
         api = s.api;
-        const operator = await pair(
+        const operator = await pairAccessClient(
           harness,
           'operator',
         );
-        const admin = await pair(
+        const admin = await pairAccessClient(
           harness,
           'admin',
         );
@@ -278,7 +258,7 @@ describe(
         const s = await setup(true);
         harness = s.harness;
         api = s.api;
-        const operator = await pair(
+        const operator = await pairAccessClient(
           harness,
           'operator',
         );
@@ -498,7 +478,7 @@ describe(
               true,
               async (s) => ({
                 remoteAddress: REMOTE,
-                headers: bearer(await pair(
+                headers: bearer(await pairAccessClient(
                   s.harness,
                   'operator',
                 )),

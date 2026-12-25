@@ -21,6 +21,7 @@ import type {
   Plugin,
   PluginContext,
 } from '@/core/plugin';
+import { QueryRegistry } from '@/core/query';
 import { Scheduler } from '@/core/scheduler';
 import { Settings } from '@/core/settings';
 import { Store } from '@/core/storage';
@@ -31,6 +32,7 @@ export type TestHarness = {
   bus: EventBus;
   store: Store;
   commands: CommandRegistry;
+  queries: QueryRegistry;
   authn: Authenticator;
   authz: Authorizer;
   logger: Logger;
@@ -105,9 +107,11 @@ export async function createTestHarness(options: TestHarnessOptions = {}): Promi
     { logger },
   );
   const commands = new CommandRegistry();
+  const queries = new QueryRegistry({ store });
   const authn = new Authenticator();
   const authz = new Authorizer({
     commandRole: (name) => commands.getRequiredRole(name),
+    queryRole: (name) => queries.getReadRole(name),
   });
   authz.registerReadRole(
     'settings',
@@ -153,6 +157,7 @@ export async function createTestHarness(options: TestHarnessOptions = {}): Promi
     logger,
     config,
     commands,
+    queries,
     authn,
     authz,
     settings,
@@ -166,6 +171,7 @@ export async function createTestHarness(options: TestHarnessOptions = {}): Promi
     bus,
     store,
     commands,
+    queries,
     authn,
     authz,
     logger,

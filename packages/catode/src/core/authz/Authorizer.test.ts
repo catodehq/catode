@@ -14,9 +14,14 @@ const COMMAND_ROLES: Record<string, Role> = {
   'auth:approve': 'admin',
 };
 
+const QUERY_ROLES: Record<string, Role> = {
+  'access:pending': 'admin',
+};
+
 function build(): Authorizer {
   const authz = new Authorizer({
     commandRole: (name) => COMMAND_ROLES[name] ?? 'operator',
+    queryRole: (name) => QUERY_ROLES[name] ?? 'viewer',
   });
   authz.registerReadRole(
     'access',
@@ -88,6 +93,37 @@ describe(
           {
             kind: 'command',
             name: 'channels:create',
+          },
+        )).toEqual({ allowed: true });
+      },
+    );
+
+    it(
+      'query op: resolves the role from the query',
+      () => {
+        const authz = build();
+        expect(authz.authorize(
+          principal('operator'),
+          {
+            kind: 'query',
+            name: 'access:pending',
+          },
+        )).toEqual({
+          allowed: false,
+          reason: 'forbidden',
+        });
+        expect(authz.authorize(
+          principal('admin'),
+          {
+            kind: 'query',
+            name: 'access:pending',
+          },
+        )).toEqual({ allowed: true });
+        expect(authz.authorize(
+          principal('viewer'),
+          {
+            kind: 'query',
+            name: 'screenshots:latest',
           },
         )).toEqual({ allowed: true });
       },

@@ -3,6 +3,8 @@ import type {
   ScreenshotsState,
 } from './types';
 
+export const DEFAULT_RENDERER = 'main';
+
 export function listScreenshots(state: ScreenshotsState): ScreenshotEntry[] {
   return Object.values(state).flat();
 }
