@@ -5,7 +5,10 @@ import {
   vi,
 } from 'vitest';
 import { z } from 'zod';
-import { CommandRegistry } from './CommandRegistry';
+import {
+  cmd,
+  CommandRegistry,
+} from './CommandRegistry';
 
 describe(
   'CommandRegistry',
@@ -427,6 +430,62 @@ describe(
             await expect(registry.execute({ 'managed-channels:delete': { name: 42 } }))
               .rejects.toMatchObject({ name: 'InvalidCommandArgsError' });
             expect(guard).not.toHaveBeenCalled();
+          },
+        );
+      },
+    );
+  },
+);
+
+describe(
+  'cmd',
+  () => {
+    it(
+      'builds the envelope for a declared command',
+      () => {
+        expect(cmd(
+          'outputs:display',
+          {
+            output: 'main',
+            channel: 'menu',
+          },
+        )).toEqual({
+          'outputs:display': {
+            output: 'main',
+            channel: 'menu',
+          },
+        });
+      },
+    );
+
+    it(
+      'takes a name that is only known at run time',
+      () => {
+        const name: string = 'outputs:'.concat('display');
+        expect(cmd(
+          name,
+          { output: 'main' },
+        )).toEqual({ 'outputs:display': { output: 'main' } });
+      },
+    );
+
+    it(
+      'does not compile with a mistyped name or with args of the wrong type',
+      () => {
+        cmd(
+          // @ts-expect-error -- no command has this name
+          'outputs:dsplay',
+          {
+            output: 'main',
+            channel: 'menu',
+          },
+        );
+        // @ts-expect-error -- `output` is a string
+        cmd(
+          'outputs:display',
+          {
+            output: 5,
+            channel: 'menu',
           },
         );
       },

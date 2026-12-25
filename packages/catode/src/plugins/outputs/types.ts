@@ -1,5 +1,9 @@
 import type { z } from '@/core/zod';
-import type { outputStateSchema } from './outputsPlugin';
+import type {
+  displaySchema,
+  flashSchema,
+  outputStateSchema,
+} from './outputsPlugin';
 
 export type OutputState = z.infer<typeof outputStateSchema>;
 
@@ -20,18 +24,8 @@ declare module '@catode/catode' {
 declare module '@catode/catode/wire' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface CommandMap {
-    'outputs:display': {
-      output: string;
-      channel: string | null;
-      env?: Record<string, unknown>;
-    };
-    'outputs:flash': {
-      output: string;
-      channel: string;
-      env?: Record<string, unknown>;
-      duration?: string;
-      until?: string;
-    };
+    'outputs:display': z.input<typeof displaySchema>;
+    'outputs:flash': z.input<typeof flashSchema>;
     'outputs:cancel-flash': { output: string };
     'outputs:refresh': { output: string };
   }

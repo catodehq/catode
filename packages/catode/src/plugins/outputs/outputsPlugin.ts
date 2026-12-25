@@ -19,6 +19,18 @@ export const outputStateSchema = z.object({
   env: envSchema.optional(),
 });
 
+export const displaySchema = z.object({
+  output: outputNameSchema,
+  channel: channelRefSchema.nullable(),
+  env: envSchema.optional(),
+});
+
+export const flashSchema = withDelay({
+  output: outputNameSchema,
+  channel: channelRefSchema,
+  env: envSchema.optional(),
+});
+
 function outputsShowing(
   state: OutputsState,
   channel: string,
@@ -112,11 +124,7 @@ export const outputsPlugin: Plugin = {
     context.commands.register({
       name: 'outputs:display',
       description: 'Assign a channel to an output, or clear it (channel=null)',
-      schema: z.object({
-        output: outputNameSchema,
-        channel: channelRefSchema.nullable(),
-        env: envSchema.optional(),
-      }),
+      schema: displaySchema,
       handler: ({
         output,
         channel,
@@ -150,11 +158,7 @@ export const outputsPlugin: Plugin = {
     context.commands.register({
       name: 'outputs:flash',
       description: 'Display a channel on the flash:<output> sibling until a `duration` (e.g. "1h", "90s") elapses or `until` (e.g. "16:00", "midnight") is reached',
-      schema: withDelay({
-        output: outputNameSchema,
-        channel: channelRefSchema,
-        env: envSchema.optional(),
-      }),
+      schema: flashSchema,
       handler: ({
         output,
         channel,

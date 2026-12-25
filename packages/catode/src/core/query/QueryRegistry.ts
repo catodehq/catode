@@ -69,7 +69,7 @@ export class QueryRegistry {
     ...args: QueryArgsParameter<K>
   ): QueryMap[K]['result'];
   read<N extends string>(
-    name: N extends keyof QueryMap ? never : N,
+    name: string extends N ? N : never,
     args?: Record<string, unknown>,
   ): unknown;
   read(
