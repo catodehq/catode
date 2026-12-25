@@ -6,22 +6,12 @@ import { certsTool } from './certsTool';
 import { certsConfigSchema } from './configSchema';
 import { fetchCertificate } from './fetchCertificate';
 import { registerCertsRestRoutes } from './restRoutes';
+import { certNameSchema } from './schemas';
 import type {
   CertsConfig,
   CertsState,
   Certificate,
 } from './types';
-
-const NAME_MAX_LENGTH = 64;
-
-export const certNameSchema = z
-  .string()
-  .min(1)
-  .max(NAME_MAX_LENGTH)
-  .regex(
-    /^[a-zA-Z0-9](?:[a-zA-Z0-9_-]*[a-zA-Z0-9])?$/,
-    'cert name must be alphanumeric, with `-` or `_` allowed in the middle',
-  );
 
 export const fingerprintSchema = z
   .string()
