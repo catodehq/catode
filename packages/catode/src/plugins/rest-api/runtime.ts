@@ -30,6 +30,7 @@ import {
   apiNames,
   RESERVED_API_NAMES,
 } from '@/core/resource';
+import type { ReservedApiName } from '@/core/resource';
 import {
   describeIssues,
   issueMessage,
@@ -113,13 +114,44 @@ export async function buildServer(
     }),
   );
 
-  fastify.addHook(
-    'onClose',
-    registerChangeStream(
-      app,
-      context,
-    ),
-  );
+  const ownRoutes: Record<ReservedApiName, (scope: HttpServer) => void> = {
+    changes: (scope) => {
+      scope.addHook(
+        'onClose',
+        registerChangeStream(
+          scope,
+          context,
+        ),
+      );
+    },
+    commands: (scope) => {
+      registerCommandRoutes(
+        scope,
+        context,
+      );
+    },
+    queries: (scope) => {
+      registerQueryRoutes(
+        scope,
+        context,
+        authenticate,
+      );
+    },
+    settings: (scope) => {
+      registerSettingsRoutes(
+        scope,
+        context,
+      );
+    },
+  };
+  for (const name of RESERVED_API_NAMES) {
+    await fastify.register(
+      async (scope) => {
+        ownRoutes[name](scope.withTypeProvider<ZodTypeProvider>());
+      },
+      { prefix: `${API_PREFIX}/${name}` },
+    );
+  }
 
   assertApiNamesFree(context);
 
@@ -139,8 +171,15 @@ export async function buildServer(
     context,
   );
 
-  app.get(
-    `${API_PREFIX}/settings`,
+  return fastify;
+}
+
+function registerSettingsRoutes(
+  scope: HttpServer,
+  context: PluginContext,
+): void {
+  scope.get(
+    '/',
     { config: { read: 'settings' } },
     async () => {
       const values: Record<string, unknown> = {};
@@ -154,8 +193,8 @@ export async function buildServer(
     },
   );
 
-  app.patch(
-    `${API_PREFIX}/settings`,
+  scope.patch(
+    '/',
     {
       config: { command: 'settings:set' },
       schema: {
@@ -187,9 +226,14 @@ export async function buildServer(
       return { values };
     },
   );
+}
 
-  app.post(
-    `${API_PREFIX}/commands`,
+function registerCommandRoutes(
+  scope: HttpServer,
+  context: PluginContext,
+): void {
+  scope.post(
+    '/',
     {
       config: { commandInBody: true },
       schema: {
@@ -208,9 +252,15 @@ export async function buildServer(
       return { ok: true };
     },
   );
+}
 
-  app.get(
-    `${API_PREFIX}/queries`,
+function registerQueryRoutes(
+  scope: HttpServer,
+  context: PluginContext,
+  authenticate: (request: unknown) => Promise<AuthResult>,
+): void {
+  scope.get(
+    '/',
     async (request) => {
       const auth = await authenticate(request);
       return context.queries.describe().filter((query) => context.authz.authorize(
@@ -223,8 +273,8 @@ export async function buildServer(
     },
   );
 
-  app.post(
-    `${API_PREFIX}/queries`,
+  scope.post(
+    '/',
     {
       config: { queryInBody: true },
       schema: {
@@ -247,19 +297,17 @@ export async function buildServer(
       };
     },
   );
-
-  return fastify;
 }
 
 function assertApiNamesFree(context: PluginContext): void {
-  const owners = new Map(RESERVED_API_NAMES.map((name) => [
+  const owners = new Map<string, string>(RESERVED_API_NAMES.map((name) => [
     name,
     context.pluginName,
   ]));
   for (const plugin of context.plugins) {
     for (const name of apiNames(plugin)) {
-      const owner = owners.get(name) ?? plugin.name;
-      if (owner !== plugin.name) {
+      const owner = owners.get(name);
+      if (owner !== undefined && owner !== plugin.name) {
         throw context.createError({
           name: 'ApiPathTakenError',
           message: `Plugin '${plugin.name}' cannot serve ${API_PREFIX}/${name}: the path belongs to '${owner}'`,
@@ -272,7 +320,7 @@ function assertApiNamesFree(context: PluginContext): void {
       }
       owners.set(
         name,
-        owner,
+        plugin.name,
       );
     }
   }

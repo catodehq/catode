@@ -1,7 +1,6 @@
 import type { ServerResponse } from 'node:http';
 import type { HttpServer } from '@/core/http';
 import type { PluginContext } from '@/core/plugin';
-import { API_PREFIX } from './httpHelpers';
 
 const HEARTBEAT_INTERVAL_MS = 30_000;
 
@@ -39,7 +38,7 @@ export function registerChangeStream(
   );
 
   app.get(
-    `${API_PREFIX}/changes`,
+    '/',
     (
       request,
       reply,

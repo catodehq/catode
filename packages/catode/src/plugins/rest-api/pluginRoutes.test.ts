@@ -5,7 +5,6 @@ import {
   it,
 } from 'vitest';
 import type { Plugin } from '@/core/plugin';
-import { RESERVED_API_NAMES } from '@/core/resource';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { plugin as authPlugin } from '@/plugins/auth';
@@ -68,13 +67,17 @@ describe(
     ): Promise<Api> => {
       harness = await createTestHarness({
         prefix: 'catode-restapi-routes-',
-        plugins: [
-          authPlugin,
-          ...plugins,
-        ],
-        ...(authEnabled ? { configRaw: { auth: { enabled: true } } } : {}),
+        plugins: authEnabled
+          ? [
+              authPlugin,
+              ...plugins,
+            ]
+          : plugins,
+        configRaw: { auth: { enabled: authEnabled } },
       });
-      await authPlugin.onRegister?.(harness.pluginContextFor('auth'));
+      if (authEnabled) {
+        await authPlugin.onRegister?.(harness.pluginContextFor('auth'));
+      }
       api = await buildServer(
         harness.pluginContextFor('rest-api'),
         {
@@ -117,7 +120,6 @@ describe(
         expect((await server.inject({ url: '/api/v1/alpha' })).headers['x-alpha']).toBe('yes');
         expect((await server.inject({ url: '/api/v1/beta' })).headers['x-alpha']).toBeUndefined();
         expect((await server.inject({ url: '/api/v1' })).headers['x-alpha']).toBeUndefined();
-        expect((await server.inject({ url: '/api/v1/auth/access' })).headers['x-alpha']).toBeUndefined();
       },
     );
 
@@ -149,7 +151,11 @@ describe(
           },
         ])).rejects.toMatchObject({
           name: 'ApiPathTakenError',
-          message: expect.stringContaining('Plugin \'settings\' cannot serve /api/v1/settings: the path belongs to \'rest-api\'') as string,
+          metadata: {
+            plugin: 'settings',
+            owner: 'rest-api',
+            path: '/api/v1/settings',
+          },
         });
       },
     );
@@ -200,18 +206,8 @@ describe(
         ])).rejects.toMatchObject({
           name: 'PluginRoutesFailedError',
           component: 'plugin:twice',
-          message: expect.stringContaining('Routes of plugin \'twice\' cannot be served') as string,
+          metadata: { plugin: 'twice' },
         });
-      },
-    );
-
-    it(
-      'reserves every path the REST API serves itself',
-      async () => {
-        const server = await start([]);
-        const served = [...server.printRoutes({ commonPrefix: false }).matchAll(/^ {4}[├└]── \/([^/ ]+)/gm)]
-          .map((match) => match[1]);
-        expect(served.filter((name) => name !== authPlugin.name).sort()).toEqual([...RESERVED_API_NAMES].sort());
       },
     );
   },
