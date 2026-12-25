@@ -237,10 +237,7 @@ export const settings = {
 };
 
 export const screenshots = {
-  capture: (): Promise<{ ok: true }> => request(
-    'POST',
-    '/screenshots',
-  ),
+  capture: (): Promise<unknown> => commands.execute({ 'screenshots:capture': {} }),
   image: (id: string): Promise<Blob> => requestBlob(`/screenshots/${encode(id)}`),
 };
 
