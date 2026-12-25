@@ -12,6 +12,8 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   splitting: true,
+  // Keeps this import in dist/index.d.ts, so whoever loads the main entry's types loads the wire entry's too.
+  external: ['@catode/catode/wire'],
   dts: {
     entry: [
       'src/index.ts',

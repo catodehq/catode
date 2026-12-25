@@ -7,7 +7,7 @@ import {
 } from '@/core/utils';
 import { z } from '@/core/zod';
 import { createError } from '@/lib/errors';
-import type { CommandMap } from '@catode/catode';
+import type { CommandMap } from '@catode/catode/wire';
 import type {
   Command,
   CommandDefinition,

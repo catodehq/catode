@@ -20,7 +20,7 @@ export type PluginSettingsApi = {
 
 export type SettingsState = Record<string, unknown>;
 
-declare module '@catode/catode' {
+declare module '@catode/catode/wire' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface CommandMap {
     'settings:set': {

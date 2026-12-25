@@ -26,6 +26,13 @@ declare module '@catode/catode' {
       channels: ChannelsState;
     };
   }
+}
+
+declare module '@catode/catode/wire' {
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
+  interface RendererStateMap {
+    channels: ChannelsState;
+  }
 
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface QueryMap {
@@ -33,12 +40,5 @@ declare module '@catode/catode' {
       args: { name: string };
       result: Channel | undefined;
     };
-  }
-}
-
-declare module '@catode/catode/wire' {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
-  interface RendererStateMap {
-    channels: ChannelsState;
   }
 }
