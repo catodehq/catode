@@ -269,7 +269,8 @@ describe(
           },
         });
         await manager.setupAll();
-        expect(harness.queries.read('asker:count')).toBe(7);
+        const name: string = 'asker:count';
+        expect(harness.queries.read(name)).toBe(7);
       },
     );
 

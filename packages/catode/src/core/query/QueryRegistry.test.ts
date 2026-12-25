@@ -51,6 +51,14 @@ describe(
   () => {
     let harness: TestHarness;
 
+    const read = (
+      name: string,
+      args?: Record<string, unknown>,
+    ): unknown => harness.queries.read(
+      name,
+      args,
+    );
+
     beforeEach(async () => {
       harness = await createTestHarness({ prefix: 'catode-query-' });
       harness.store.register<RoomsState>({
@@ -97,11 +105,11 @@ describe(
       'reads through select with the declared slices and the parsed args',
       () => {
         registerFree();
-        expect(harness.queries.read(
+        expect(read(
           'rooms:free',
           { floor: 0 },
         )).toEqual(['cellar']);
-        expect(harness.queries.read(
+        expect(read(
           'rooms:free',
           { floor: 3 },
         )).toEqual([]);
@@ -112,11 +120,11 @@ describe(
       'fills schema defaults, also when no args are passed',
       () => {
         registerFree();
-        expect(harness.queries.read(
+        expect(read(
           'rooms:free',
           {},
         )).toEqual(['cellar']);
-        expect(harness.queries.read('rooms:free')).toEqual(['cellar']);
+        expect(read('rooms:free')).toEqual(['cellar']);
       },
     );
 
@@ -133,7 +141,7 @@ describe(
             return null;
           },
         });
-        harness.queries.read('rooms:keys');
+        read('rooms:keys');
         expect(Object.keys(received)).toEqual(['rooms']);
       },
     );
@@ -156,12 +164,12 @@ describe(
           schema: z.object({}),
           select: ({ counter }: { counter: { count: number } }) => counter.count,
         });
-        expect(harness.queries.read('counter:value')).toBe(0);
+        expect(read('counter:value')).toBe(0);
         harness.bus.emit(
           'counter:incremented',
           {},
         );
-        expect(harness.queries.read('counter:value')).toBe(1);
+        expect(read('counter:value')).toBe(1);
       },
     );
 
@@ -177,7 +185,7 @@ describe(
     it(
       'refuses an unknown query',
       () => {
-        const error = caught(() => harness.queries.read('rooms:nope'));
+        const error = caught(() => read('rooms:nope'));
         expect(error).toMatchObject({
           name: 'UnknownQueryError',
           message: '[query] Unknown query: \'rooms:nope\'',
@@ -189,7 +197,7 @@ describe(
       'refuses args that do not fit the schema, naming the field',
       () => {
         registerFree();
-        const error = caught(() => harness.queries.read(
+        const error = caught(() => read(
           'rooms:free',
           { floor: 'ground' },
         ));
@@ -210,7 +218,7 @@ describe(
           schema: z.object({}),
           select: async () => 'later',
         });
-        const error = caught(() => harness.queries.read('rooms:later'));
+        const error = caught(() => read('rooms:later'));
         expect(error).toMatchObject({ name: 'QueryNotSynchronousError' });
       },
     );
@@ -236,7 +244,7 @@ describe(
             return room;
           },
         });
-        const error = caught(() => harness.queries.read(
+        const error = caught(() => read(
           'rooms:get',
           { name: 'roof' },
         ));
@@ -289,9 +297,22 @@ describe(
               select: () => null,
             }));
             expect(error).toMatchObject({ name: 'QuerySliceMissingError' });
-            expect(caught(() => harness.queries.read('rooms:booked'))).toMatchObject({ name: 'UnknownQueryError' });
+            expect(caught(() => read('rooms:booked'))).toMatchObject({ name: 'UnknownQueryError' });
           },
         );
+      },
+    );
+
+    it(
+      'does not compile with a mistyped name or with args of the wrong type',
+      () => {
+        // @ts-expect-error -- no query has this name
+        expect(caught(() => harness.queries.read('channels:gte'))).toMatchObject({ name: 'UnknownQueryError' });
+        // @ts-expect-error -- `name` is a string
+        expect(caught(() => harness.queries.read(
+          'channels:get',
+          { name: 5 },
+        ))).toMatchObject({ name: 'UnknownQueryError' });
       },
     );
 
