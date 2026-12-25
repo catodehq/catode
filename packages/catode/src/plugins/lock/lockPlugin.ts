@@ -3,7 +3,6 @@ import type { Plugin } from '@/core/plugin';
 import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
 import { z } from '@/core/zod';
-import { findChannel } from '@/plugins/channels';
 import {
   channelRefSchema,
   envSchema,
@@ -158,9 +157,9 @@ export const lockPlugin: Plugin = {
           return;
         }
 
-        if (findChannel(
-          context.store,
-          channel,
+        if (context.queries.read(
+          'channels:get',
+          { name: channel },
         ) === undefined) {
           context.logger.warn(
             { channel },
