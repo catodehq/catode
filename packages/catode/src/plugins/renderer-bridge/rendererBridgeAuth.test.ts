@@ -1,9 +1,4 @@
 import {
-  createHash,
-  randomBytes,
-  randomUUID,
-} from 'node:crypto';
-import {
   describe,
   expect,
   it,
@@ -12,11 +7,10 @@ import type { HttpRequest } from '@/core/http';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { plugin as authPlugin } from '@/plugins/auth';
+import { pairAccessClient } from '@/test-fixtures/pairAccessClient';
 import { authorizeBridgeConnection } from './runtime';
 
 const REMOTE = '203.0.113.5';
-
-type Role = 'viewer' | 'operator' | 'admin';
 
 function upgrade(options: {
   ip: string;
@@ -45,25 +39,6 @@ async function setup(authEnabled: boolean): Promise<TestHarness> {
   });
   await authPlugin.onRegister?.(harness.pluginContextFor('auth'));
   return harness;
-}
-
-async function pair(
-  harness: TestHarness,
-  role: Role,
-): Promise<string> {
-  const secret = randomBytes(24).toString('base64url');
-  const id = randomUUID();
-  await harness.commands.execute({
-    'auth:request': {
-      id,
-      name: `${role}-client`,
-      requestedRole: role,
-      tokenHash: createHash('sha256').update(secret)
-        .digest('hex'),
-    },
-  });
-  await harness.commands.execute({ 'auth:approve': { id } });
-  return secret;
 }
 
 describe(
@@ -134,7 +109,7 @@ describe(
       'auth on, remote with a valid viewer token in the query param → allowed',
       async () => {
         const harness = await setup(true);
-        const secret = await pair(
+        const secret = await pairAccessClient(
           harness,
           'viewer',
         );
@@ -154,7 +129,7 @@ describe(
       'auth on, remote with a valid token in a Bearer header → allowed',
       async () => {
         const harness = await setup(true);
-        const secret = await pair(
+        const secret = await pairAccessClient(
           harness,
           'viewer',
         );

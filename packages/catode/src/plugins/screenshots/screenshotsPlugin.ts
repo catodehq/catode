@@ -7,6 +7,7 @@ import { z } from '@/core/zod';
 import { rendererNameSchema } from '@/schemas';
 import { registerScreenshotsRestRoutes } from './restRoutes';
 import {
+  DEFAULT_RENDERER,
   findLatestScreenshot,
   findScreenshot,
   listScreenshots,
@@ -52,7 +53,7 @@ export const cleanupSchema = z
     { message: 'Provide at least one of `keepLast` or `keepFor`' },
   );
 
-export const latestSchema = z.object({ renderer: rendererNameSchema.default('main') });
+export const latestSchema = z.object({ renderer: rendererNameSchema.default(DEFAULT_RENDERER) });
 
 type ScreenshotsSlices = { screenshots: ScreenshotsState };
 

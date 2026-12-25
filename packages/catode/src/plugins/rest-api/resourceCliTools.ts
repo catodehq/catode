@@ -20,6 +20,7 @@ import {
   fail,
   jsonOption,
   parseJsonObject,
+  runRead,
 } from './cliOutput';
 
 export function resourceCliTools(plugins: Plugin[]): Tool[] {
@@ -183,18 +184,6 @@ function bodyPositional(y: Argv): Argv {
       demandOption: true,
       describe: 'JSON request body',
     },
-  );
-}
-
-async function runRead(
-  ctx: ToolContext,
-  path: string,
-  json: boolean,
-): Promise<void> {
-  const base = await resolveRestBaseUrl(ctx.argv);
-  await emit(
-    await restRequest(`${base}/${path}`),
-    json,
   );
 }
 

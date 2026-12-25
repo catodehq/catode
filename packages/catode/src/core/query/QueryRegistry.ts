@@ -9,7 +9,6 @@ import { z } from '@/core/zod';
 import { createError } from '@/lib/errors';
 import type { QueryMap } from '@catode/catode';
 import type {
-  Query,
   QueryDefinition,
   QueryDescription,
 } from './types';
@@ -18,13 +17,9 @@ export type QueryRegistryOptions = {
   store: Store;
 };
 
-type QueryArgs<K extends keyof QueryMap> = QueryMap[K] extends { args: infer A } ? A : never;
-type QueryResult<K extends keyof QueryMap> = QueryMap[K] extends { result: infer R } ? R : never;
-type QueryArgsParameter<K extends keyof QueryMap> = Record<string, never> extends QueryArgs<K>
-  ? [args?: QueryArgs<K>]
-  : [args: QueryArgs<K>];
-
-const DEFAULT_READ_ROLE: Role = 'viewer';
+type QueryArgsParameter<K extends keyof QueryMap> = Record<string, never> extends QueryMap[K]['args']
+  ? [args?: QueryMap[K]['args']]
+  : [args: QueryMap[K]['args']];
 
 export class QueryRegistry {
   private readonly definitions = new Map<string, QueryDefinition>();
@@ -44,9 +39,12 @@ export class QueryRegistry {
         metadata: { query: definition.name },
       });
     }
-    const stored = definition as unknown as QueryDefinition;
+    const stored = definition as QueryDefinition;
     if (this.slicesChecked) {
-      this.assertSlicesOf(stored);
+      this.assertSlicesOf(
+        stored,
+        this.sliceNames(),
+      );
     }
     this.definitions.set(
       definition.name,
@@ -56,8 +54,12 @@ export class QueryRegistry {
 
   // Called once every plugin has registered its slices; a query registered later is checked on the spot.
   assertSlices(): void {
+    const registered = this.sliceNames();
     for (const definition of this.definitions.values()) {
-      this.assertSlicesOf(definition);
+      this.assertSlicesOf(
+        definition,
+        registered,
+      );
     }
     this.slicesChecked = true;
   }
@@ -65,7 +67,7 @@ export class QueryRegistry {
   read<K extends keyof QueryMap>(
     name: K,
     ...args: QueryArgsParameter<K>
-  ): QueryResult<K>;
+  ): QueryMap[K]['result'];
   read<N extends string>(
     name: N extends keyof QueryMap ? never : N,
     args?: Record<string, unknown>,
@@ -120,7 +122,7 @@ export class QueryRegistry {
     return [...this.definitions.values()].map((definition) => ({
       name: definition.name,
       ...(definition.description === undefined ? {} : { description: definition.description }),
-      slices: [...definition.slices],
+      slices: definition.slices,
       schema: z.toJSONSchema(
         definition.schema,
         {
@@ -133,11 +135,17 @@ export class QueryRegistry {
 
   // Unknown query → viewer default, not open: the read fails with UnknownQueryError.
   getReadRole(name: string): Role {
-    return this.definitions.get(name)?.readRole ?? DEFAULT_READ_ROLE;
+    return this.definitions.get(name)?.readRole ?? 'viewer';
   }
 
-  private assertSlicesOf(definition: QueryDefinition): void {
-    const registered = new Set(this.store.getSliceNames());
+  private sliceNames(): Set<string> {
+    return new Set(this.store.getSliceNames());
+  }
+
+  private assertSlicesOf(
+    definition: QueryDefinition,
+    registered: Set<string>,
+  ): void {
     const missing = definition.slices.filter((slice) => !registered.has(slice));
     if (missing.length > 0) {
       throw createError({
@@ -153,8 +161,7 @@ export class QueryRegistry {
   }
 }
 
-// The wire form of one read, `{ name: args }`, as `POST /commands` takes a command.
-export function parseQuery(query: Query): {
+export function parseQuery(query: Record<string, unknown>): {
   name: string;
   args: Record<string, unknown>;
 } {

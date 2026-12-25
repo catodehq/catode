@@ -40,7 +40,6 @@ export {
   parseQuery,
 } from './core/query';
 export type {
-  Query,
   QueryDefinition,
   QueryDescription,
   QueryRegistryOptions,

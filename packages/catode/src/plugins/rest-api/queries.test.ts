@@ -1,148 +1,101 @@
 import {
-  createHash,
-  randomBytes,
-  randomUUID,
-} from 'node:crypto';
-import {
   afterEach,
   describe,
   expect,
   it,
 } from 'vitest';
-import { createReducer } from '@/core/storage';
+import type { Role } from '@/core/auth';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { z } from '@/core/zod';
 import { plugin as authPlugin } from '@/plugins/auth';
+import { pairAccessClient } from '@/test-fixtures/pairAccessClient';
+import { registerRoomsQueries } from '@/test-fixtures/roomsQueries';
+import type { RoomsState } from '@/test-fixtures/roomsQueries';
+import { authHeaders } from './client';
 import { buildServer } from './runtime';
 
 const REMOTE = '203.0.113.5';
 
-type RoomsState = Record<string, { floor: number }>;
-type Role = 'viewer' | 'operator' | 'admin';
 type Api = Awaited<ReturnType<typeof buildServer>>;
-
-function bearer(secret: string): Record<string, string> {
-  return { authorization: `Bearer ${secret}` };
-}
-
-async function setup(authEnabled = false): Promise<{
-  harness: TestHarness;
-  api: Api;
-}> {
-  const harness = await createTestHarness({
-    prefix: 'catode-restapi-queries-',
-    plugins: [authPlugin],
-    ...(authEnabled ? { configRaw: { auth: { enabled: true } } } : {}),
-  });
-  await authPlugin.onRegister?.(harness.pluginContextFor('auth'));
-  harness.store.register<RoomsState>({
-    name: 'rooms',
-    initialState: {
-      attic: { floor: 3 },
-      cellar: { floor: 0 },
-    },
-    persistent: false,
-    reducer: createReducer<RoomsState>({}),
-  });
-  const rooms = harness.pluginContextFor('rooms');
-  harness.queries.register({
-    name: 'rooms:on-floor',
-    slices: ['rooms'],
-    schema: z.object({ floor: z.number().int().default(0) }),
-    select: (
-      { rooms: state }: { rooms: RoomsState },
-      { floor },
-    ) => Object.keys(state).filter((name) => state[name]!.floor === floor),
-  });
-  harness.queries.register({
-    name: 'rooms:floor-of',
-    slices: ['rooms'],
-    schema: z.object({ name: z.string() }),
-    select: (
-      { rooms: state }: { rooms: RoomsState },
-      { name },
-    ) => state[name]?.floor,
-  });
-  harness.queries.register({
-    name: 'rooms:require',
-    slices: ['rooms'],
-    schema: z.object({ name: z.string() }),
-    select: (
-      { rooms: state }: { rooms: RoomsState },
-      { name },
-    ) => {
-      if (state[name] === undefined) {
-        throw rooms.createError({
-          name: 'RoomNotFoundError',
-          message: `No room '${name}'`,
-        });
-      }
-      return state[name];
-    },
-  });
-  harness.queries.register({
-    name: 'rooms:door-codes',
-    slices: ['rooms'],
-    schema: z.object({}),
-    select: () => ({ attic: '4711' }),
-    readRole: 'admin',
-  });
-  const api = await buildServer(
-    harness.pluginContextFor('rest-api'),
-    {
-      host: '127.0.0.1',
-      port: 0,
-      cors: false,
-      trustProxy: [],
-    },
-  );
-  return {
-    harness,
-    api,
-  };
-}
-
-async function pair(
-  harness: TestHarness,
-  role: Role,
-): Promise<string> {
-  const secret = randomBytes(24).toString('base64url');
-  const id = randomUUID();
-  await harness.commands.execute({
-    'auth:request': {
-      id,
-      name: `${role}-client`,
-      requestedRole: role,
-      tokenHash: createHash('sha256').update(secret)
-        .digest('hex'),
-    },
-  });
-  await harness.commands.execute({ 'auth:approve': { id } });
-  return secret;
-}
+type InjectResponse = Awaited<ReturnType<Api['inject']>>;
 
 describe(
   'rest-api queries',
   () => {
-    let harness: TestHarness | undefined;
-    let api: Api | undefined;
+    let harness: TestHarness;
+    let api: Api;
 
-    const start = async (authEnabled = false): Promise<{
-      harness: TestHarness;
-      api: Api;
-    }> => {
-      const made = await setup(authEnabled);
-      harness = made.harness;
-      api = made.api;
-      return made;
+    const start = async (authEnabled = false): Promise<void> => {
+      harness = await createTestHarness({
+        prefix: 'catode-restapi-queries-',
+        plugins: [authPlugin],
+        ...(authEnabled ? { configRaw: { auth: { enabled: true } } } : {}),
+      });
+      await authPlugin.onRegister?.(harness.pluginContextFor('auth'));
+      registerRoomsQueries(harness);
+      const rooms = harness.pluginContextFor('rooms');
+      harness.queries.register({
+        name: 'rooms:require',
+        slices: ['rooms'],
+        schema: z.object({ name: z.string() }),
+        select: (
+          { rooms: state }: { rooms: RoomsState },
+          { name },
+        ) => {
+          if (state[name] === undefined) {
+            throw rooms.createError({
+              name: 'RoomNotFoundError',
+              message: `No room '${name}'`,
+            });
+          }
+          return state[name];
+        },
+      });
+      harness.queries.register({
+        name: 'rooms:door-codes',
+        slices: ['rooms'],
+        schema: z.object({}),
+        select: () => ({ attic: '4711' }),
+        readRole: 'admin',
+      });
+      api = await buildServer(
+        harness.pluginContextFor('rest-api'),
+        {
+          host: '127.0.0.1',
+          port: 0,
+          cors: false,
+          trustProxy: [],
+        },
+      );
     };
 
+    const as = async (role: Role): Promise<Record<string, string>> => authHeaders(await pairAccessClient(
+      harness,
+      role,
+    ));
+
+    const read = (
+      payload: Record<string, unknown>,
+      headers?: Record<string, string>,
+    ): Promise<InjectResponse> => api.inject({
+      method: 'POST',
+      url: '/api/v1/queries',
+      payload,
+      ...(headers === undefined ? {} : { headers }),
+      remoteAddress: REMOTE,
+    });
+
+    const list = (headers?: Record<string, string>): Promise<InjectResponse> => api.inject({
+      method: 'GET',
+      url: '/api/v1/queries',
+      ...(headers === undefined ? {} : { headers }),
+      remoteAddress: REMOTE,
+    });
+
     afterEach(async () => {
-      await api?.close();
-      await harness?.cleanup();
-      api = undefined;
-      harness = undefined;
+      await api.close();
+      await harness.cleanup();
     });
 
     describe(
@@ -151,12 +104,8 @@ describe(
         it(
           'answers { result } for { name: args }',
           async () => {
-            const { api: server } = await start();
-            const response = await server.inject({
-              method: 'POST',
-              url: '/api/v1/queries',
-              payload: { 'rooms:on-floor': { floor: 3 } },
-            });
+            await start();
+            const response = await read({ 'rooms:on-floor': { floor: 3 } });
             expect(response.statusCode).toBe(200);
             expect(response.json()).toEqual({ result: ['attic'] });
           },
@@ -165,12 +114,8 @@ describe(
         it(
           'fills the schema defaults for empty args',
           async () => {
-            const { api: server } = await start();
-            const response = await server.inject({
-              method: 'POST',
-              url: '/api/v1/queries',
-              payload: { 'rooms:on-floor': {} },
-            });
+            await start();
+            const response = await read({ 'rooms:on-floor': {} });
             expect(response.json()).toEqual({ result: ['cellar'] });
           },
         );
@@ -178,12 +123,8 @@ describe(
         it(
           'answers { result: null } when select returns undefined',
           async () => {
-            const { api: server } = await start();
-            const response = await server.inject({
-              method: 'POST',
-              url: '/api/v1/queries',
-              payload: { 'rooms:floor-of': { name: 'roof' } },
-            });
+            await start();
+            const response = await read({ 'rooms:floor-of': { name: 'roof' } });
             expect(response.statusCode).toBe(200);
             expect(response.json()).toEqual({ result: null });
           },
@@ -192,12 +133,8 @@ describe(
         it(
           'unknown query → 404',
           async () => {
-            const { api: server } = await start();
-            const response = await server.inject({
-              method: 'POST',
-              url: '/api/v1/queries',
-              payload: { 'rooms:nope': {} },
-            });
+            await start();
+            const response = await read({ 'rooms:nope': {} });
             expect(response.statusCode).toBe(404);
             expect(response.json()).toMatchObject({
               error: {
@@ -212,12 +149,8 @@ describe(
         it(
           'args that do not fit → 400 with the issue at the field',
           async () => {
-            const { api: server } = await start();
-            const response = await server.inject({
-              method: 'POST',
-              url: '/api/v1/queries',
-              payload: { 'rooms:on-floor': { floor: 'ground' } },
-            });
+            await start();
+            const response = await read({ 'rooms:on-floor': { floor: 'ground' } });
             expect(response.statusCode).toBe(400);
             const body = response.json() as { error: { name: string;
               issues: { in: string;
@@ -254,12 +187,8 @@ describe(
             _label,
             payload,
           ) => {
-            const { api: server } = await start();
-            const response = await server.inject({
-              method: 'POST',
-              url: '/api/v1/queries',
-              payload,
-            });
+            await start();
+            const response = await read(payload);
             expect(response.statusCode).toBe(400);
             expect(response.json()).toMatchObject({ error: { name: 'MalformedQueryError' } });
           },
@@ -268,12 +197,8 @@ describe(
         it(
           'a …NotFoundError thrown by select → 404',
           async () => {
-            const { api: server } = await start();
-            const response = await server.inject({
-              method: 'POST',
-              url: '/api/v1/queries',
-              payload: { 'rooms:require': { name: 'roof' } },
-            });
+            await start();
+            const response = await read({ 'rooms:require': { name: 'roof' } });
             expect(response.statusCode).toBe(404);
             expect(response.json()).toMatchObject({
               error: {
@@ -289,15 +214,10 @@ describe(
     it(
       'GET /queries lists name, slices and the JSON Schema of the args',
       async () => {
-        const { api: server } = await start();
-        const response = await server.inject({
-          method: 'GET',
-          url: '/api/v1/queries',
-        });
+        await start();
+        const response = await list();
         expect(response.statusCode).toBe(200);
-        const body = response.json() as { name: string;
-          slices: string[];
-          schema: { properties: Record<string, unknown> }; }[];
+        const body = response.json() as { name: string }[];
         expect(body.map((query) => query.name)).toEqual([
           'rooms:on-floor',
           'rooms:floor-of',
@@ -320,38 +240,20 @@ describe(
         it(
           'no credentials from a remote address → 401 on both routes',
           async () => {
-            const { api: server } = await start(true);
-            const read = await server.inject({
-              method: 'POST',
-              url: '/api/v1/queries',
-              payload: { 'rooms:on-floor': {} },
-              remoteAddress: REMOTE,
-            });
-            const list = await server.inject({
-              method: 'GET',
-              url: '/api/v1/queries',
-              remoteAddress: REMOTE,
-            });
-            expect(read.statusCode).toBe(401);
-            expect(list.statusCode).toBe(401);
+            await start(true);
+            expect((await read({ 'rooms:on-floor': {} })).statusCode).toBe(401);
+            expect((await list()).statusCode).toBe(401);
           },
         );
 
         it(
           'a viewer reads a query without a readRole',
           async () => {
-            const made = await start(true);
-            const token = await pair(
-              made.harness,
-              'viewer',
+            await start(true);
+            const response = await read(
+              { 'rooms:on-floor': {} },
+              await as('viewer'),
             );
-            const response = await made.api.inject({
-              method: 'POST',
-              url: '/api/v1/queries',
-              payload: { 'rooms:on-floor': {} },
-              headers: bearer(token),
-              remoteAddress: REMOTE,
-            });
             expect(response.statusCode).toBe(200);
           },
         );
@@ -359,29 +261,15 @@ describe(
         it(
           'the query\'s readRole decides: operator → 403, admin → 200',
           async () => {
-            const made = await start(true);
-            const operator = await pair(
-              made.harness,
-              'operator',
+            await start(true);
+            const forbidden = await read(
+              { 'rooms:door-codes': {} },
+              await as('operator'),
             );
-            const admin = await pair(
-              made.harness,
-              'admin',
+            const allowed = await read(
+              { 'rooms:door-codes': {} },
+              await as('admin'),
             );
-            const forbidden = await made.api.inject({
-              method: 'POST',
-              url: '/api/v1/queries',
-              payload: { 'rooms:door-codes': {} },
-              headers: bearer(operator),
-              remoteAddress: REMOTE,
-            });
-            const allowed = await made.api.inject({
-              method: 'POST',
-              url: '/api/v1/queries',
-              payload: { 'rooms:door-codes': {} },
-              headers: bearer(admin),
-              remoteAddress: REMOTE,
-            });
             expect(forbidden.statusCode).toBe(403);
             expect(allowed.statusCode).toBe(200);
             expect(allowed.json()).toEqual({ result: { attic: '4711' } });
@@ -391,27 +279,13 @@ describe(
         it(
           'the listing holds only the queries the caller may read',
           async () => {
-            const made = await start(true);
-            const viewer = await pair(
-              made.harness,
-              'viewer',
-            );
-            const admin = await pair(
-              made.harness,
-              'admin',
-            );
-            const names = async (token: string): Promise<string[]> => {
-              const response = await made.api.inject({
-                method: 'GET',
-                url: '/api/v1/queries',
-                headers: bearer(token),
-                remoteAddress: REMOTE,
-              });
-              return (response.json() as { name: string }[]).map((query) => query.name);
-            };
-            expect(await names(viewer)).not.toContain('rooms:door-codes');
-            expect(await names(viewer)).toContain('rooms:on-floor');
-            expect(await names(admin)).toContain('rooms:door-codes');
+            await start(true);
+            const names = async (role: Role): Promise<string[]> =>
+              ((await list(await as(role))).json() as { name: string }[]).map((query) => query.name);
+            const viewer = await names('viewer');
+            expect(viewer).toContain('rooms:on-floor');
+            expect(viewer).not.toContain('rooms:door-codes');
+            expect(await names('admin')).toContain('rooms:door-codes');
           },
         );
       },

@@ -2,8 +2,16 @@ import {
   stderr,
   stdout,
 } from 'node:process';
-import type { Argv } from '@/cli';
+import type {
+  Argv,
+  ToolContext,
+} from '@/cli';
+import { isPlainObject } from '@/core/utils';
 import type { RestResult } from './client';
+import {
+  resolveRestBaseUrl,
+  restRequest,
+} from './client';
 
 export const JSON_HEADERS = { 'content-type': 'application/json' };
 
@@ -20,6 +28,18 @@ export function jsonOption(y: Argv): Argv {
 
 export function asJson(argv: unknown): boolean {
   return (argv as { json?: unknown }).json === true;
+}
+
+export async function runRead(
+  ctx: ToolContext,
+  path: string,
+  json: boolean,
+): Promise<void> {
+  const base = await resolveRestBaseUrl(ctx.argv);
+  await emit(
+    await restRequest(`${base}/${path}`),
+    json,
+  );
 }
 
 export async function emit(
@@ -66,11 +86,11 @@ export function parseJsonObject(
     fail(`invalid JSON: ${error instanceof Error ? error.message : String(error)}`);
     return undefined;
   }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+  if (!isPlainObject(parsed)) {
     fail(`${what} must be a JSON object`);
     return undefined;
   }
-  return parsed as Record<string, unknown>;
+  return parsed;
 }
 
 export function fail(message: string): void {

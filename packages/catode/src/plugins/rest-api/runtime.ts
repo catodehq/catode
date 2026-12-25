@@ -16,6 +16,7 @@ import {
 } from 'fastify-type-provider-zod';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { describeAccess } from '@/core/auth';
+import type { AuthResult } from '@/core/auth';
 import { httpAuthnRequest } from '@/core/authn';
 import type { Operation } from '@/core/authz';
 import type { Command } from '@/core/command';
@@ -25,7 +26,6 @@ import type {
 } from '@/core/http';
 import type { PluginContext } from '@/core/plugin';
 import { parseQuery } from '@/core/query';
-import type { Query } from '@/core/query';
 import {
   describeIssues,
   issueMessage,
@@ -85,10 +85,15 @@ export async function buildServer(
 
   const app = fastify.withTypeProvider<ZodTypeProvider>();
 
+  const authenticate = (request: unknown): Promise<AuthResult> => context.authn.authenticate(httpAuthnRequest(
+    request as HttpRequest,
+    trustProxy,
+  ));
+
   installAuthHook(
     app,
     context,
-    trustProxy,
+    authenticate,
   );
 
   app.get(
@@ -99,10 +104,7 @@ export async function buildServer(
       hostname: hostname(),
       uptime: uptime(),
       networks: filterNetworks(networkInterfaces()),
-      access: describeAccess(await context.authn.authenticate(httpAuthnRequest(
-        request as HttpRequest,
-        trustProxy,
-      ))),
+      access: describeAccess(await authenticate(request)),
     }),
   );
 
@@ -205,10 +207,7 @@ export async function buildServer(
   app.get(
     `${API_PREFIX}/queries`,
     async (request) => {
-      const auth = await context.authn.authenticate(httpAuthnRequest(
-        request as HttpRequest,
-        trustProxy,
-      ));
+      const auth = await authenticate(request);
       return context.queries.describe().filter((query) => context.authz.authorize(
         auth,
         {
@@ -234,7 +233,7 @@ export async function buildServer(
       const {
         name,
         args,
-      } = parseQuery(request.body as Query);
+      } = parseQuery(request.body);
       return {
         result: context.queries.read(
           name,
@@ -258,7 +257,7 @@ type RouteAuthConfig = {
 function installAuthHook(
   app: HttpServer,
   context: PluginContext,
-  trustProxy: boolean,
+  authenticate: (request: unknown) => Promise<AuthResult>,
 ): void {
   if (!context.authn.hasHandler()) {
     return;
@@ -275,10 +274,7 @@ function installAuthHook(
       if (operation === null) {
         return;
       }
-      const auth = await context.authn.authenticate(httpAuthnRequest(
-        request as HttpRequest,
-        trustProxy,
-      ));
+      const auth = await authenticate(request);
       const decision = context.authz.authorize(
         auth,
         operation,
@@ -451,7 +447,7 @@ function appErrorStatusCode(
     return fastifyStatus;
   }
   const name = error.name;
-  if (name.endsWith('NotFoundError') || name === 'UnknownCommandError' || name === 'UnknownQueryError') {
+  if (name.endsWith('NotFoundError') || name.startsWith('Unknown')) {
     return 404;
   }
   if (name.endsWith('UnauthorizedError')) {
@@ -467,8 +463,7 @@ function appErrorStatusCode(
     name.endsWith('InvalidError')
     || name.endsWith('ArgsError')
     || name.startsWith('Invalid')
-    || name === 'MalformedCommandError'
-    || name === 'MalformedQueryError'
+    || name.startsWith('Malformed')
     || name === 'MissingDelayInputError'
     || name === 'UntilInPastError'
   ) {

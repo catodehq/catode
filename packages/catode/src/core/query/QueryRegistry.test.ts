@@ -9,7 +9,6 @@ import { z } from 'zod';
 import { createReducer } from '@/core/storage';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
-import { isAppError } from '@/lib/errors';
 import { parseQuery } from './QueryRegistry';
 
 type Room = {
@@ -65,12 +64,6 @@ describe(
         initialState: { closed: [3] },
         persistent: false,
         reducer: createReducer<FloorsState>({}),
-      });
-      harness.store.register<{ secret: string }>({
-        name: 'vault',
-        initialState: { secret: 'hunter2' },
-        persistent: false,
-        reducer: createReducer<{ secret: string }>({}),
       });
     });
 
@@ -177,7 +170,7 @@ describe(
       () => {
         registerFree();
         const error = caught(registerFree);
-        expect(isAppError(error) && error.name).toBe('QueryAlreadyRegisteredError');
+        expect(error).toMatchObject({ name: 'QueryAlreadyRegisteredError' });
       },
     );
 
@@ -185,8 +178,10 @@ describe(
       'refuses an unknown query',
       () => {
         const error = caught(() => harness.queries.read('rooms:nope'));
-        expect(isAppError(error) && error.name).toBe('UnknownQueryError');
-        expect(isAppError(error) && error.message).toBe('[query] Unknown query: \'rooms:nope\'');
+        expect(error).toMatchObject({
+          name: 'UnknownQueryError',
+          message: '[query] Unknown query: \'rooms:nope\'',
+        });
       },
     );
 
@@ -198,9 +193,11 @@ describe(
           'rooms:free',
           { floor: 'ground' },
         ));
-        expect(isAppError(error) && error.name).toBe('InvalidQueryArgsError');
-        expect(isAppError(error) && error.message).toMatch(/^\[query\] Invalid args for query 'rooms:free': floor: /);
-        expect(isAppError(error) && error.cause).toBeInstanceOf(z.ZodError);
+        expect(error).toMatchObject({
+          name: 'InvalidQueryArgsError',
+          message: expect.stringMatching(/^\[query\] Invalid args for query 'rooms:free': floor: /),
+          cause: expect.any(z.ZodError),
+        });
       },
     );
 
@@ -214,7 +211,7 @@ describe(
           select: async () => 'later',
         });
         const error = caught(() => harness.queries.read('rooms:later'));
-        expect(isAppError(error) && error.name).toBe('QueryNotSynchronousError');
+        expect(error).toMatchObject({ name: 'QueryNotSynchronousError' });
       },
     );
 
@@ -243,7 +240,7 @@ describe(
           'rooms:get',
           { name: 'roof' },
         ));
-        expect(isAppError(error) && error.name).toBe('RoomNotFoundError');
+        expect(error).toMatchObject({ name: 'RoomNotFoundError' });
       },
     );
 
@@ -271,10 +268,12 @@ describe(
               select: () => null,
             });
             const error = caught(() => harness.queries.assertSlices());
-            expect(isAppError(error) && error.name).toBe('QuerySliceMissingError');
-            expect(isAppError(error) && error.metadata).toEqual({
-              query: 'rooms:booked',
-              missing: ['bookings'],
+            expect(error).toMatchObject({
+              name: 'QuerySliceMissingError',
+              metadata: {
+                query: 'rooms:booked',
+                missing: ['bookings'],
+              },
             });
           },
         );
@@ -289,7 +288,7 @@ describe(
               schema: z.object({}),
               select: () => null,
             }));
-            expect(isAppError(error) && error.name).toBe('QuerySliceMissingError');
+            expect(error).toMatchObject({ name: 'QuerySliceMissingError' });
             expect(caught(() => harness.queries.read('rooms:booked'))).toMatchObject({ name: 'UnknownQueryError' });
           },
         );
@@ -338,9 +337,9 @@ describe(
         registerFree();
         harness.queries.register({
           name: 'vault:secret',
-          slices: ['vault'],
+          slices: ['rooms'],
           schema: z.object({}),
-          select: ({ vault }: { vault: { secret: string } }) => vault.secret,
+          select: () => 'hunter2',
           readRole: 'admin',
         });
         expect(harness.queries.getReadRole('vault:secret')).toBe('admin');
@@ -405,7 +404,7 @@ describe(
         query,
       ) => {
         const error = caught(() => parseQuery(query));
-        expect(isAppError(error) && error.name).toBe('MalformedQueryError');
+        expect(error).toMatchObject({ name: 'MalformedQueryError' });
       },
     );
   },

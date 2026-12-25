@@ -12,17 +12,20 @@ import {
   emit,
   jsonOption,
   parseJsonObject,
+  runRead,
 } from './cliOutput';
+
+const DESCRIPTION = 'Read a query by name, or list the queries (via the REST API)';
 
 export const queryTool: Tool = {
   name: 'query',
-  description: 'Read a query by name, or list the queries (via the REST API)',
+  description: DESCRIPTION,
   builder: (
     yargs,
     ctx,
   ) => jsonOption(yargs).command(
     '$0 [name] [args]',
-    'Read a query by name, or list the queries',
+    DESCRIPTION,
     (sub) => sub
       .positional(
         'name',
@@ -54,10 +57,10 @@ async function runQuery(
   rawArgs: string,
   json: boolean,
 ): Promise<void> {
-  const base = await resolveRestBaseUrl(ctx.argv);
   if (name === undefined) {
-    await emit(
-      await restRequest(`${base}/queries`),
+    await runRead(
+      ctx,
+      'queries',
       json,
     );
     return;
@@ -70,7 +73,7 @@ async function runQuery(
     return;
   }
   const response = await restRequest(
-    `${base}/queries`,
+    `${await resolveRestBaseUrl(ctx.argv)}/queries`,
     {
       method: 'POST',
       headers: JSON_HEADERS,

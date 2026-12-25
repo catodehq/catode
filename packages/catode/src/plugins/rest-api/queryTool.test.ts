@@ -8,14 +8,11 @@ import {
   vi,
 } from 'vitest';
 import { runCli } from '@/cli';
-import { createReducer } from '@/core/storage';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
-import { z } from '@/core/zod';
+import { registerRoomsQueries } from '@/test-fixtures/roomsQueries';
 import { restApiPlugin } from './restApiPlugin';
 import { buildServer } from './runtime';
-
-type RoomsState = Record<string, { floor: number }>;
 
 describe(
   'catode query',
@@ -29,33 +26,7 @@ describe(
 
     beforeEach(async () => {
       harness = await createTestHarness({ prefix: 'catode-query-tool-' });
-      harness.store.register<RoomsState>({
-        name: 'rooms',
-        initialState: {
-          attic: { floor: 3 },
-          cellar: { floor: 0 },
-        },
-        persistent: false,
-        reducer: createReducer<RoomsState>({}),
-      });
-      harness.queries.register({
-        name: 'rooms:on-floor',
-        slices: ['rooms'],
-        schema: z.object({ floor: z.number().int().default(0) }),
-        select: (
-          { rooms }: { rooms: RoomsState },
-          { floor },
-        ) => Object.keys(rooms).filter((name) => rooms[name]!.floor === floor),
-      });
-      harness.queries.register({
-        name: 'rooms:floor-of',
-        slices: ['rooms'],
-        schema: z.object({ name: z.string() }),
-        select: (
-          { rooms }: { rooms: RoomsState },
-          { name },
-        ) => rooms[name]?.floor,
-      });
+      registerRoomsQueries(harness);
       api = await buildServer(
         harness.pluginContextFor('rest-api'),
         {

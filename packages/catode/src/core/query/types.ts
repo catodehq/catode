@@ -16,12 +16,10 @@ export type QueryDefinition<
   readRole?: Role;
 };
 
-export type Query = Record<string, unknown>;
-
 export type QueryDescription = {
   name: string;
   description?: string;
-  slices: string[];
+  slices: readonly string[];
   /** JSON Schema of the args a caller passes. */
   schema: unknown;
 };
