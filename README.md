@@ -27,10 +27,15 @@ catode runs on Linux only: x64, arm64 and 32-bit ARM, with glibc.
 ```sh
 catode gateway      # run the service in the foreground
 catode doctor       # validate the config and list the plugins
-catode update       # move to the newest version
+catode update       # newest catode and plugins, then restart what is running
 catode --version    # which version is installed
 catode --help       # everything else
 ```
+
+`catode update` also updates every plugin that was installed by its package
+name and restarts the services that are running. A plugin installed from a
+specific version, a tarball or a directory is pinned: it is left as it is and
+listed as skipped.
 
 `~/.catode/config.json` is read automatically when it exists. State lives in
 `~/.catode/data`. To remove catode, uninstall its services, then delete `~/.catode`

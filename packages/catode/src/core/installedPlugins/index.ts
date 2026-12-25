@@ -18,6 +18,16 @@ export {
 } from './host';
 export { runNpmIn } from './npm';
 export {
+  formatPluginUpdates,
+  npmPluginSource,
+  updateInstalledPlugins,
+} from './update';
+export type {
+  PluginSource,
+  PluginUpdate,
+  UpdatePluginsOptions,
+} from './update';
+export {
   pluginsDirFor,
   resolvePluginsDir,
 } from './registry';

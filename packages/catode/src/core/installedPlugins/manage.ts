@@ -249,7 +249,7 @@ async function replaceDirectory(
   );
 }
 
-function notInstalled(packageName: string): Error {
+export function notInstalled(packageName: string): Error {
   return createError({
     name: 'PluginNotInstalledError',
     component: 'plugin',
@@ -263,10 +263,13 @@ export type InstallOptions = {
   link?: boolean;
   /** The composer's own plugins; a package that clashes with them is refused. */
   bundled?: readonly Plugin[];
+  /** False keeps the plugin disabled, for replacing one that is. */
+  enabled?: boolean;
 };
 
 /**
- * Installs an npm spec (name, name@version, tarball, directory) and enables it.
+ * Installs an npm spec (name, name@version, tarball, directory) and enables it
+ * unless told otherwise.
  * Returns the package name. Every package gets an npm prefix of its own, built
  * in a staging directory and moved into place only once the plugin has loaded
  * and clashes with nothing; a failed install leaves what was there untouched.
@@ -330,7 +333,7 @@ export async function installPlugin(
         ...await readRegistry(pluginsDir),
         [packageName]: {
           spec: source,
-          enabled: true,
+          enabled: options.enabled ?? true,
         },
       },
     );

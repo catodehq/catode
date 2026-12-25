@@ -70,6 +70,19 @@ async function readManifest(
   }
 }
 
+export async function installedVersion(
+  pluginsDir: string,
+  packageName: string,
+): Promise<string | undefined> {
+  return (await readManifest(
+    packageDir(
+      pluginsDir,
+      packageName,
+    ),
+    packageName,
+  ))?.version;
+}
+
 /**
  * npm checks the peer range when a plugin is installed; this checks it again on
  * every load, because the service can be upgraded underneath an installed plugin.
