@@ -21,6 +21,7 @@ import { plugin as lockPlugin } from '@/plugins/lock';
 import { plugin as managedChannelsPlugin } from '@/plugins/managed-channels';
 import { plugin as notificationsPlugin } from '@/plugins/notifications';
 import { plugin as outputsPlugin } from '@/plugins/outputs';
+import { RENDERER_BRIDGE_TEST_PORT } from '@/test-fixtures/ports';
 import type { WSMessage } from '@/wire';
 import { rendererBridgePlugin } from './rendererBridgePlugin';
 import {
@@ -39,8 +40,7 @@ declare module '@catode/catode/wire' {
   }
 }
 
-const TEST_PORT = 51_200;
-const TEST_URL = `ws://127.0.0.1:${String(TEST_PORT)}/`;
+const TEST_URL = `ws://127.0.0.1:${String(RENDERER_BRIDGE_TEST_PORT)}/`;
 
 const openClient = (): Promise<{
   client: WebSocket;
@@ -645,7 +645,7 @@ describe(
             configRaw: {
               'renderer-bridge': {
                 host: '127.0.0.1',
-                port: TEST_PORT,
+                port: RENDERER_BRIDGE_TEST_PORT,
               },
             },
           });

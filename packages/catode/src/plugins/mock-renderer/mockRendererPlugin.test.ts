@@ -18,12 +18,12 @@ import { plugin as managedChannelsPlugin } from '@/plugins/managed-channels';
 import { plugin as notificationsPlugin } from '@/plugins/notifications';
 import { plugin as outputsPlugin } from '@/plugins/outputs';
 import { plugin as rendererBridgePlugin } from '@/plugins/renderer-bridge';
+import { MOCK_RENDERER_TEST_PORT } from '@/test-fixtures/ports';
 import { mockRendererPlugin } from './mockRendererPlugin';
 import { handleMessage } from './runtime';
 import type { MockRendererState } from './types';
 
-const TEST_PORT = 51_100;
-const TEST_URL = `ws://127.0.0.1:${String(TEST_PORT)}/`;
+const TEST_URL = `ws://127.0.0.1:${String(MOCK_RENDERER_TEST_PORT)}/`;
 
 const collectEvents = (bus: EventBus): { events: Array<{ name: string;
   payload: unknown; }>;
@@ -322,7 +322,7 @@ describe(
             configRaw: {
               'renderer-bridge': {
                 host: '127.0.0.1',
-                port: TEST_PORT,
+                port: MOCK_RENDERER_TEST_PORT,
               },
               'mock-renderer': {
                 enabled: true,

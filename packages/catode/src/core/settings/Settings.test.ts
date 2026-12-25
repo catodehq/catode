@@ -270,7 +270,10 @@ describe(
         await expect(harness.settings.update(
           'ghost',
           { x: 1 },
-        )).rejects.toThrow(/No settings registered/);
+        )).rejects.toMatchObject({
+          name: 'UnknownSettingsError',
+          metadata: { plugin: 'ghost' },
+        });
       },
     );
 

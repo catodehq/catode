@@ -45,6 +45,15 @@ function invalidSettings(
   });
 }
 
+function unknownSettings(plugin: string): Error {
+  return createError({
+    name: 'UnknownSettingsError',
+    component: 'settings',
+    message: `No settings registered for '${plugin}'`,
+    metadata: { plugin },
+  });
+}
+
 export class Settings {
   private readonly entries = new Map<string, Entry>();
   private readonly slice: SliceHandle<SettingsState>;
@@ -118,12 +127,7 @@ export class Settings {
   ): Promise<void> {
     const entry = this.entries.get(plugin);
     if (!entry) {
-      throw createError({
-        name: 'SettingsNotRegisteredError',
-        component: 'settings',
-        message: `No settings registered for '${plugin}'`,
-        metadata: { plugin },
-      });
+      throw unknownSettings(plugin);
     }
 
     const previous = this.read<Record<string, unknown>>(plugin);
@@ -288,12 +292,7 @@ export class Settings {
   ): DeepReadonly<S> {
     const entry = this.entries.get(plugin);
     if (!entry) {
-      throw createError({
-        name: 'SettingsNotRegisteredError',
-        component: 'settings',
-        message: `No settings registered for '${plugin}'`,
-        metadata: { plugin },
-      });
+      throw unknownSettings(plugin);
     }
 
     const slot = state[plugin];

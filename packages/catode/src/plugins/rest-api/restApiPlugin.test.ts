@@ -754,6 +754,22 @@ describe(
             expect(response.statusCode).toBe(400);
           },
         );
+
+        it(
+          'PATCH for a plugin without settings returns 404',
+          async () => {
+            const setup = await setupHarness();
+            harness = setup.harness;
+            api = setup.api;
+            const response = await api.inject({
+              method: 'PATCH',
+              url: '/api/v1/settings',
+              payload: { ghost: { color: 'green' } },
+            });
+            expect(response.statusCode).toBe(404);
+            expect(response.json()).toMatchObject({ error: { code: 'unknown_settings' } });
+          },
+        );
       },
     );
 
