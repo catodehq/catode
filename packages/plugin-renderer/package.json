@@ -1,6 +1,6 @@
 {
   "name": "@catode/plugin-renderer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Electron renderer for catode: paints the layouts a gateway tells it to on this machine's display",
   "license": "MIT",
   "homepage": "https://github.com/catodehq/catode#readme",
