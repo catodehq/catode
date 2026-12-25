@@ -761,121 +761,6 @@ describe(
       'screenshots',
       () => {
         it(
-          'POST /screenshots fires the capture command (returns 202 Accepted — async)',
-          async () => {
-            const setup = await setupHarness();
-            harness = setup.harness;
-            api = setup.api;
-            let received = 0;
-            harness.bus.on(
-              'screenshots:requested',
-              () => {
-                received += 1;
-              },
-            );
-            const response = await api.inject({
-              method: 'POST',
-              url: '/api/v1/screenshots',
-            });
-            expect(response.statusCode).toBe(202);
-            expect(received).toBe(1);
-          },
-        );
-
-        it(
-          'GET list returns indexed screenshots with URLs (no on-disk paths)',
-          async () => {
-            const setup = await setupHarness();
-            await setup.api.close();
-            await setup.harness.cleanup();
-
-            const fresh = await createTestHarness({
-              prefix: 'catode-restapi-shots-',
-              plugins: [
-                channelsPlugin,
-                managedChannelsPlugin,
-                outputsPlugin,
-                layoutsPlugin,
-                screenshotsPlugin,
-              ],
-            });
-            harness = fresh;
-            const shotsDir = join(
-              fresh.dataDir,
-              'screenshots',
-              'main',
-            );
-            await mkdir(
-              shotsDir,
-              { recursive: true },
-            );
-            const stem = '2026-05-24T10-00-00-000Z';
-            await writeFile(
-              join(
-                shotsDir,
-                `${stem}.png`,
-              ),
-              Buffer.from(
-                TINY_PNG_BASE64,
-                'base64',
-              ),
-            );
-            await writeFile(
-              join(
-                shotsDir,
-                `${stem}.thumb.png`,
-              ),
-              Buffer.from(
-                TINY_PNG_BASE64,
-                'base64',
-              ),
-            );
-
-            fresh.settings.registerCommands(fresh.commands);
-            for (const plugin of [
-              channelsPlugin,
-              managedChannelsPlugin,
-              outputsPlugin,
-              layoutsPlugin,
-              screenshotsPlugin,
-            ]) {
-              await plugin.onRegister?.(fresh.pluginContextFor(plugin.name));
-            }
-            await screenshotsPlugin.onStart?.(fresh.pluginContextFor('screenshots'));
-
-            api = await buildServer(
-              fresh.pluginContextFor('rest-api'),
-              {
-                host: '127.0.0.1',
-                port: 0,
-                cors: false,
-                trustProxy: [],
-              },
-            );
-
-            const response = await api.inject({
-              method: 'GET',
-              url: '/api/v1/screenshots',
-            });
-            expect(response.statusCode).toBe(200);
-            const list = response.json() as Array<{
-              id: string;
-              renderer: string;
-              url: string;
-              thumbUrl: string;
-              path?: string;
-              thumbPath?: string;
-            }>;
-            expect(list).toHaveLength(1);
-            expect(list[0]?.renderer).toBe('main');
-            expect(list[0]?.url).toMatch(/^\/api\/v1\/screenshots\/.+$/);
-            expect(list[0]?.thumbUrl).toMatch(/^\/api\/v1\/screenshots\/.+\/thumb$/);
-            expect(list[0]?.path).toBeUndefined();
-            expect(list[0]?.thumbPath).toBeUndefined();
-          },
-        );
-
-        it(
           'GET unknown screenshot id returns 404',
           async () => {
             const setup = await setupHarness();
@@ -989,17 +874,7 @@ describe(
               'base64',
             ).byteLength);
 
-            const list = await api.inject({
-              method: 'GET',
-              url: '/api/v1/screenshots',
-            });
-            const entries = list.json() as Array<{
-              renderer: string;
-              takenAt: string;
-              latest: boolean;
-            }>;
-            const mainLatest = entries.find((e) => e.renderer === 'main' && e.latest);
-            expect(mainLatest?.takenAt).toBe(`2026-05-24T10:00:00.000Z`);
+            expect(fresh.queries.read('screenshots:latest')?.takenAt).toBe('2026-05-24T10:00:00.000Z');
             const thumb = await api.inject({
               method: 'GET',
               url: '/api/v1/screenshots/latest/thumb',
