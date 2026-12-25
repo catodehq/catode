@@ -4,10 +4,10 @@ import {
 } from 'solid-js';
 import type { Resource } from 'solid-js';
 import { screenshots } from '@/api/resources';
-import type { Screenshot } from '@/api/types';
+import type { ScreenshotEntry } from '@/api/types';
 
 // The PNG needs the Authorization header, so it is fetched and shown through an object URL.
-export function createScreenshotImage(entry: () => Screenshot | undefined): Resource<string | null> {
+export function createScreenshotImage(entry: () => ScreenshotEntry | undefined): Resource<string | null> {
   let current: string | null = null;
   const release = (): void => {
     if (current !== null) {
@@ -25,7 +25,7 @@ export function createScreenshotImage(entry: () => Screenshot | undefined): Reso
         release();
         return null;
       }
-      const blob = await screenshots.image(shot);
+      const blob = await screenshots.image(shot.id);
       release();
       current = URL.createObjectURL(blob);
       return current;

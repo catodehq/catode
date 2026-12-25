@@ -23,7 +23,6 @@ import type {
   PluginSettings,
   OutputChannelBody,
   OutputEntry,
-  Screenshot,
   SettingsResponse,
   Script,
   ScriptInput,
@@ -238,19 +237,11 @@ export const settings = {
 };
 
 export const screenshots = {
-  list: (): Promise<Screenshot[]> => request(
-    'GET',
-    '/screenshots',
-  ),
   capture: (): Promise<{ ok: true }> => request(
     'POST',
     '/screenshots',
   ),
-  // `url` is API-root-relative (`/api/v1/...`); strip the prefix the client adds back.
-  image: (entry: Screenshot): Promise<Blob> => requestBlob(entry.url.replace(
-    /^\/api\/v1/,
-    '',
-  )),
+  image: (id: string): Promise<Blob> => requestBlob(`/screenshots/${encode(id)}`),
 };
 
 export const lock = {

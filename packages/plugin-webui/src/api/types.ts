@@ -1,6 +1,5 @@
 import type {
   AccessInfo,
-  ScreenshotEntry,
   OutputState,
 } from '@catode/catode/wire';
 
@@ -22,6 +21,7 @@ export type {
   Notification,
   NotificationInput,
   NotificationSeverity,
+  ScreenshotEntry,
   Script,
   ScriptInput,
   ScriptPatch,
@@ -90,9 +90,4 @@ export type ApiErrorEnvelope = {
     statusCode: number;
     issues?: ApiIssue[];
   };
-};
-
-export type Screenshot = Omit<ScreenshotEntry, 'path' | 'thumbPath'> & {
-  url: string;
-  thumbUrl: string;
 };

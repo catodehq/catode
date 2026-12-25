@@ -6,6 +6,7 @@ import {
 import {
   findLatestScreenshot,
   findScreenshot,
+  listLatestScreenshots,
   listScreenshots,
 } from './selectors';
 import type {
@@ -61,6 +62,20 @@ describe(
           'k1',
         ]);
         expect(listScreenshots({})).toEqual([]);
+      },
+    );
+
+    it(
+      'listLatestScreenshots returns the head of every renderer array',
+      () => {
+        expect(listLatestScreenshots({
+          ...state,
+          hallway: [],
+        }).map((e) => e.id)).toEqual([
+          'm2',
+          'k1',
+        ]);
+        expect(listLatestScreenshots({})).toEqual([]);
       },
     );
 

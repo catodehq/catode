@@ -35,8 +35,9 @@ export function shareStructure<T>(
 // view tracks changes made here, from the CLI, MQTT, cron, or another browser.
 export function createLiveResource<T>(
   fetcher: () => Promise<T>,
-  slices: readonly string[],
+  slices: readonly string[] | ((slice: string) => boolean),
 ): LiveResource<T> {
+  const concerns = typeof slices === 'function' ? slices : (slice: string): boolean => slices.includes(slice);
   const [
     value,
     setValue,
@@ -74,7 +75,7 @@ export function createLiveResource<T>(
 
   void load();
   onCleanup(subscribeToChanges((slice) => {
-    if (slice === null || slices.includes(slice)) {
+    if (slice === null || concerns(slice)) {
       void load();
     }
   }));

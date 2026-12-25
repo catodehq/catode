@@ -5,7 +5,7 @@ import {
 } from 'solid-js';
 import type { JSX } from 'solid-js';
 import { screenshots } from '@/api/resources';
-import type { Screenshot } from '@/api/types';
+import type { ScreenshotEntry } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol';
@@ -29,7 +29,7 @@ import {
 } from '@/routes/dashboard/parts';
 
 type Props = {
-  list: Screenshot[] | undefined;
+  latestPerRenderer: ScreenshotEntry[] | undefined;
 };
 
 export function ScreenshotCard(props: Props): JSX.Element {
@@ -39,9 +39,9 @@ export function ScreenshotCard(props: Props): JSX.Element {
     setRenderer,
   ] = createSignal<string | null>(null);
 
-  const renderers = createMemo(() => [...new Set((props.list ?? []).map((shot) => shot.renderer))].sort());
+  const renderers = createMemo(() => (props.latestPerRenderer ?? []).map((shot) => shot.renderer).sort());
   const selected = () => renderer() ?? renderers()[0] ?? 'main';
-  const latest = createMemo(() => (props.list ?? []).find((shot) => shot.renderer === selected() && shot.latest));
+  const latest = createMemo(() => (props.latestPerRenderer ?? []).find((shot) => shot.renderer === selected()));
 
   const image = createScreenshotImage(latest);
 

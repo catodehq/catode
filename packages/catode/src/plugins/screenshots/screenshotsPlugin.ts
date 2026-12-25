@@ -10,6 +10,7 @@ import {
   DEFAULT_RENDERER,
   findLatestScreenshot,
   findScreenshot,
+  listLatestScreenshots,
   listScreenshots,
 } from './selectors';
 import type {
@@ -114,6 +115,14 @@ export const screenshotsPlugin: Plugin = {
       slices: ['screenshots'],
       schema: z.object({}),
       select: ({ screenshots }: ScreenshotsSlices) => listScreenshots(screenshots),
+    });
+
+    context.queries.register({
+      name: 'screenshots:latest-per-renderer',
+      description: 'The newest screenshot of every renderer that has one.',
+      slices: ['screenshots'],
+      schema: z.object({}),
+      select: ({ screenshots }: ScreenshotsSlices) => listLatestScreenshots(screenshots),
     });
 
     context.queries.register({
