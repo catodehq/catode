@@ -9,9 +9,9 @@ export const VERSION: string = version;
 export interface EventMap extends CoreEventMap {}
 /** Use `z.input<typeof schema>` (not `z.infer`) so default-bearing fields are optional on the wire. */
 export interface CommandMap {}
-/** One entry per query: `{ args, result }`, `args` as a caller passes them (`z.input`). */
-export interface QueryMap {}
 /* eslint-enable @typescript-eslint/no-empty-object-type, @typescript-eslint/consistent-type-definitions */
+
+export type { QueryMap } from '@catode/catode/wire';
 
 export type {
   CleanupFunction,
