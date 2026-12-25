@@ -29,6 +29,7 @@ describe(
   () => {
     let pluginsDir: string;
     let installs: string[];
+    let installedAs: (boolean | undefined)[];
     let latest: Record<string, string>;
     let source: PluginSource;
 
@@ -86,6 +87,7 @@ describe(
         'catode-plugin-update-',
       ));
       installs = [];
+      installedAs = [];
       latest = {};
       source = {
         latestVersion: (packageName) => {
@@ -97,8 +99,10 @@ describe(
         install: (
           _pluginsDir,
           spec,
+          options,
         ) => {
           installs.push(spec);
+          installedAs.push(options.enabled);
           return Promise.resolve(spec);
         },
       };
@@ -192,7 +196,31 @@ describe(
     );
 
     it(
-      'skips a disabled plugin',
+      'updates a disabled plugin that is named, and keeps it disabled',
+      async () => {
+        await seed(
+          'menu',
+          {
+            enabled: false,
+            version: '1.0.0',
+          },
+        );
+        latest['menu'] = '2.0.0';
+
+        expect(await update('menu')).toEqual([
+          {
+            packageName: 'menu',
+            result: 'updated',
+            from: '1.0.0',
+            to: '2.0.0',
+          },
+        ]);
+        expect(installedAs).toEqual([false]);
+      },
+    );
+
+    it(
+      'skips a disabled plugin when all plugins are updated',
       async () => {
         await seed(
           'menu',

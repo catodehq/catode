@@ -143,6 +143,32 @@ describe(
     );
 
     it(
+      'installs a package without enabling it when asked to',
+      async () => {
+        const source = await writePackage(
+          root,
+          'catode-plugin-greeter',
+          'export const plugin = { name: \'greeter\' };',
+        );
+
+        await installPlugin(
+          dir,
+          source,
+          { enabled: false },
+        );
+
+        expect(await readRegistry(dir)).toEqual({
+          'catode-plugin-greeter': {
+            spec: source,
+            enabled: false,
+          },
+        });
+        expect((await loadInstalledPlugins({ argv })).plugins).toEqual([]);
+      },
+      60_000,
+    );
+
+    it(
       'installs a package, enables it, and loads its plugin export',
       async () => {
         const source = await writePackage(

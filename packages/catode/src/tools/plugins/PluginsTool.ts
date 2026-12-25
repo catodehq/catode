@@ -164,7 +164,7 @@ export const pluginsTool: Tool = {
     )
     .command(
       'update [package]',
-      'Bring installed plugins, or one of them, to the newest version. Pinned and disabled plugins are skipped.',
+      'Bring installed plugins to the newest version. Pinned plugins are skipped; a disabled one is updated only when named.',
       (sub) => sub.positional(
         'package',
         {

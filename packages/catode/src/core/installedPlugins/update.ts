@@ -93,7 +93,8 @@ async function updateOne(
   entry: PluginRegistry[string],
   options: UpdatePluginsOptions,
 ): Promise<PluginUpdate> {
-  if (!entry.enabled) {
+  // Naming a disabled plugin is asking for it; a sweep over all of them is not.
+  if (!entry.enabled && options.only === undefined) {
     return {
       packageName,
       result: 'skipped',
@@ -124,7 +125,10 @@ async function updateOne(
     await options.source.install(
       pluginsDir,
       entry.spec,
-      { bundled: options.bundled },
+      {
+        bundled: options.bundled,
+        enabled: entry.enabled,
+      },
     );
     return {
       packageName,
@@ -144,8 +148,9 @@ async function updateOne(
 /**
  * Brings installed plugins to their newest version. A plugin installed by bare
  * package name is updated; one installed from a version, a tarball or a
- * directory is pinned and skipped, as is a disabled one. One plugin failing
- * does not stop the others, and a failed update leaves that plugin as it was.
+ * directory is pinned and skipped. A disabled one is skipped unless it is the
+ * one named in `only`, and stays disabled. One plugin failing does not stop the
+ * others, and a failed update leaves that plugin as it was.
  */
 export async function updateInstalledPlugins(
   pluginsDir: string,
