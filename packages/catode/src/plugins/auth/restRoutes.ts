@@ -6,7 +6,6 @@ import type { PluginContext } from '@/core/plugin';
 import type { DeepReadonly } from '@/core/storage';
 import { z } from '@/core/zod';
 import {
-  API_PREFIX,
   notFound,
 } from '@/plugins/rest-api';
 import {
@@ -36,7 +35,7 @@ export function registerAuthRestRoutes(
   context: PluginContext,
 ): void {
   app.post(
-    `${API_PREFIX}/access/request`,
+    '/access/request',
     {
       schema: { body: accessRequestBodySchema },
       config: { public: true },
@@ -62,13 +61,13 @@ export function registerAuthRestRoutes(
   );
 
   app.get(
-    `${API_PREFIX}/access`,
+    '/access',
     { config: { read: 'access' } },
     async () => Object.values(accessSlice(context)).map(publicView),
   );
 
   app.get(
-    `${API_PREFIX}/access/:id`,
+    '/access/:id',
     {
       schema: { params: idParamsSchema },
       config: { read: 'access' },
@@ -89,7 +88,7 @@ export function registerAuthRestRoutes(
   );
 
   app.post(
-    `${API_PREFIX}/access/:id/approve`,
+    '/access/:id/approve',
     {
       schema: {
         params: idParamsSchema,
@@ -111,7 +110,7 @@ export function registerAuthRestRoutes(
   );
 
   app.post(
-    `${API_PREFIX}/access/:id/reject`,
+    '/access/:id/reject',
     {
       schema: { params: idParamsSchema },
       config: { command: 'auth:reject' },
@@ -129,7 +128,7 @@ export function registerAuthRestRoutes(
   );
 
   app.post(
-    `${API_PREFIX}/access/:id/revoke`,
+    '/access/:id/revoke',
     {
       schema: { params: idParamsSchema },
       config: { command: 'auth:revoke' },

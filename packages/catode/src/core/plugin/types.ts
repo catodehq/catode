@@ -52,6 +52,7 @@ export type Plugin<S = unknown> = {
   resources?: ResourceDescriptor[];
   /** Slices this plugin owns that connected renderers receive; each needs a `RendererStateMap` entry. Unlisted slices stay on the service. */
   rendererSlices?: (keyof RendererStateMap)[];
+  /** Routes of the REST API that a resource cannot describe. `app` is a scope served at `/api/v1/<plugin name>`: a path is written relative to it, and a hook added here applies to these routes only. */
   httpRoutes?: (app: HttpServer, context: PluginContext) => void | Promise<void>;
   onRegister?(context: PluginContext<S>): void | Promise<void>;
   onStart?(context: PluginContext<S>): void | Promise<void>;

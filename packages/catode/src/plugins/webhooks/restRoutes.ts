@@ -2,7 +2,6 @@ import { cmd } from '@/core/command';
 import type { HttpServer } from '@/core/http';
 import type { PluginContext } from '@/core/plugin';
 import { z } from '@/core/zod';
-import { API_PREFIX } from '@/plugins/rest-api';
 import type { WebhooksState } from './types';
 import { webhookNameSchema } from './webhooksPlugin';
 
@@ -11,7 +10,7 @@ export function registerWebhooksRestRoutes(
   context: PluginContext,
 ): void {
   app.post(
-    `${API_PREFIX}/webhooks/:name/trigger`,
+    '/:name/trigger',
     {
       schema: {
         params: z.object({ name: webhookNameSchema }),

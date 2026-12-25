@@ -27,11 +27,16 @@ import type {
 import type { PluginContext } from '@/core/plugin';
 import { parseQuery } from '@/core/query';
 import {
+  apiNames,
+  RESERVED_API_NAMES,
+} from '@/core/resource';
+import {
   describeIssues,
   issueMessage,
 } from '@/core/utils';
 import { z } from '@/core/zod';
 import {
+  createError,
   isAppError,
   plainMessage,
 } from '@/lib/errors';
@@ -116,6 +121,8 @@ export async function buildServer(
     ),
   );
 
+  assertApiNamesFree(context);
+
   for (const plugin of context.plugins) {
     for (const descriptor of plugin.resources ?? []) {
       mountResource(
@@ -127,12 +134,10 @@ export async function buildServer(
     }
   }
 
-  for (const plugin of context.plugins) {
-    await plugin.httpRoutes?.(
-      app,
-      context,
-    );
-  }
+  await mountPluginRoutes(
+    fastify,
+    context,
+  );
 
   app.get(
     `${API_PREFIX}/settings`,
@@ -244,6 +249,64 @@ export async function buildServer(
   );
 
   return fastify;
+}
+
+function assertApiNamesFree(context: PluginContext): void {
+  const owners = new Map(RESERVED_API_NAMES.map((name) => [
+    name,
+    context.pluginName,
+  ]));
+  for (const plugin of context.plugins) {
+    for (const name of apiNames(plugin)) {
+      const owner = owners.get(name) ?? plugin.name;
+      if (owner !== plugin.name) {
+        throw context.createError({
+          name: 'ApiPathTakenError',
+          message: `Plugin '${plugin.name}' cannot serve ${API_PREFIX}/${name}: the path belongs to '${owner}'`,
+          metadata: {
+            plugin: plugin.name,
+            owner,
+            path: `${API_PREFIX}/${name}`,
+          },
+        });
+      }
+      owners.set(
+        name,
+        owner,
+      );
+    }
+  }
+}
+
+async function mountPluginRoutes(
+  fastify: FastifyInstance,
+  context: PluginContext,
+): Promise<void> {
+  for (const plugin of context.plugins) {
+    const routes = plugin.httpRoutes;
+    if (routes === undefined) {
+      continue;
+    }
+    try {
+      await fastify.register(
+        async (scope) => {
+          await routes(
+            scope.withTypeProvider<ZodTypeProvider>(),
+            context,
+          );
+        },
+        { prefix: `${API_PREFIX}/${plugin.name}` },
+      );
+    } catch (error) {
+      throw createError({
+        name: 'PluginRoutesFailedError',
+        component: `plugin:${plugin.name}`,
+        message: `Routes of plugin '${plugin.name}' cannot be served: ${plainMessage(error)}`,
+        cause: error,
+        metadata: { plugin: plugin.name },
+      });
+    }
+  }
 }
 
 type RouteAuthConfig = {
