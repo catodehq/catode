@@ -9,6 +9,13 @@ export function listScreenshots(state: ScreenshotsState): ScreenshotEntry[] {
   return Object.values(state).flat();
 }
 
+export function listLatestScreenshots(state: ScreenshotsState): ScreenshotEntry[] {
+  return Object.values(state).flatMap((entries) => entries.slice(
+    0,
+    1,
+  ));
+}
+
 export function findScreenshot(
   state: ScreenshotsState,
   id: string,

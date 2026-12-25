@@ -36,6 +36,10 @@ declare module '@catode/catode/wire' {
       args: Record<string, never>;
       result: ScreenshotEntry[];
     };
+    'screenshots:latest-per-renderer': {
+      args: Record<string, never>;
+      result: ScreenshotEntry[];
+    };
     'screenshots:get': {
       args: { id: string };
       result: ScreenshotEntry | undefined;

@@ -8,12 +8,12 @@ import {
   lock,
   notifications,
   outputs,
-  screenshots,
   system,
   webhooks,
 } from '@/api/resources';
 import { ContentColumn } from '@/components/shell';
 import { Card } from '@/components/ui/Card';
+import { createLiveQuery } from '@/lib/createLiveQuery';
 import { createLiveResource } from '@/lib/createLiveResource';
 import { createPolledResource } from '@/lib/createPolledResource';
 import {
@@ -74,10 +74,7 @@ export function Dashboard(): JSX.Element {
     webhooks.list,
     ['webhooks'],
   );
-  const shotList = createLiveResource(
-    screenshots.list,
-    ['screenshots'],
-  );
+  const latestShots = createLiveQuery('screenshots:latest-per-renderer');
 
   const visibleLayouts = () => (layoutList() ?? []).filter((layout) => layout.visible).length;
   const displayingCount = () => (outputList() ?? []).filter((entry) => !isFlashEntry(entry)).length;
@@ -132,7 +129,7 @@ export function Dashboard(): JSX.Element {
         </Hero>
 
         <Grid>
-          <ScreenshotCard list={shotList()} />
+          <ScreenshotCard latestPerRenderer={latestShots()} />
           <DeviceCard info={info()} />
           <OutputsCard
             list={outputList()}

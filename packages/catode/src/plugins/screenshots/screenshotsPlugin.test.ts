@@ -457,6 +457,17 @@ describe(
         );
 
         it(
+          'screenshots:latest-per-renderer returns the newest entry of every renderer',
+          async () => {
+            const harness = await seeded();
+            expect(harness.queries.read('screenshots:latest-per-renderer').map((item) => item.id)).toEqual([
+              'main-new',
+              'kitchen-new',
+            ]);
+          },
+        );
+
+        it(
           'screenshots:get returns the entry with that id, or nothing',
           async () => {
             const harness = await seeded();

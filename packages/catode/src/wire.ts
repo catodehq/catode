@@ -4,6 +4,7 @@ export type {
   AccessInfo,
   Role,
 } from '@/core/auth';
+export type { QueryDescription } from '@/core/query';
 export type { AccessClient } from '@/plugins/auth';
 export type {
   Certificate,

@@ -11,7 +11,7 @@ import {
 import type {
   Area,
   Layout,
-  Screenshot,
+  ScreenshotEntry,
 } from '@/api/types';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/flow';
 import { Muted } from '@/components/ui/text';
 import { createActionRunner } from '@/lib/createActionRunner';
+import { createLiveQuery } from '@/lib/createLiveQuery';
 import { createLiveResource } from '@/lib/createLiveResource';
 import { createScreenshotImage } from '@/lib/createScreenshotImage';
 import { formatRelative } from '@/lib/format';
@@ -94,9 +95,8 @@ function placementsOf(
     })));
 }
 
-function newest(list: Screenshot[]): Screenshot | undefined {
-  return list
-    .filter((shot) => shot.latest)
+function newest(list: ScreenshotEntry[]): ScreenshotEntry | undefined {
+  return [...list]
     .sort((
       a,
       b,
@@ -104,7 +104,7 @@ function newest(list: Screenshot[]): Screenshot | undefined {
 }
 
 function cropFrame(
-  shot: Screenshot,
+  shot: ScreenshotEntry,
   area: Area,
 ): JSX.CSSProperties {
   const ratio = (shot.width * area.width) / (shot.height * area.height);
@@ -128,10 +128,7 @@ export function OnScreen(props: Props): JSX.Element {
     layouts.list,
     ['layouts'],
   );
-  const shots = createLiveResource(
-    screenshots.list,
-    ['screenshots'],
-  );
+  const shots = createLiveQuery('screenshots:latest-per-renderer');
   const actions = createActionRunner();
 
   const visible = createMemo(() => placementsOf(
