@@ -1,6 +1,7 @@
 import type { Plugin } from '@/core/plugin';
 import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
+import { z } from '@/core/zod';
 import { channelRefSchema } from '@/schemas';
 import type {
   ChannelProvidersState,
@@ -64,6 +65,17 @@ export const channelsPlugin: Plugin = {
           state[provider] = { prefix };
         },
       }),
+    });
+
+    context.queries.register({
+      name: 'channels:get',
+      description: 'One displayable channel by the name an output or a setting refers to it with.',
+      slices: ['channels'],
+      schema: z.object({ name: channelRefSchema }),
+      select: (
+        { channels }: { channels: ChannelsState },
+        { name },
+      ) => channels[name],
     });
   },
 };

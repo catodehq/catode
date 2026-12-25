@@ -2,7 +2,6 @@ import { cmd } from '@/core/command';
 import type { Plugin } from '@/core/plugin';
 import { createReducer } from '@/core/storage';
 import { z } from '@/core/zod';
-import { findChannel } from '@/plugins/channels';
 import {
   channelRefSchema,
   envSchema,
@@ -41,9 +40,9 @@ export const outputsPlugin: Plugin = {
 
   onRegister(context) {
     const requireChannel = (name: string) => {
-      const channel = findChannel(
-        context.store,
-        name,
+      const channel = context.queries.read(
+        'channels:get',
+        { name },
       );
       if (channel === undefined) {
         throw context.createError({

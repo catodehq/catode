@@ -7,6 +7,3 @@ export type {
   ChannelDefinition,
   ChannelsState,
 } from './types';
-export {
-  findChannel,
-} from './utils';

@@ -26,6 +26,14 @@ declare module '@catode/catode' {
       channels: ChannelsState;
     };
   }
+
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
+  interface QueryMap {
+    'channels:get': {
+      args: { name: string };
+      result: Channel | undefined;
+    };
+  }
 }
 
 declare module '@catode/catode/wire' {
