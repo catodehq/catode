@@ -24,6 +24,8 @@ import type {
   HttpServer,
 } from '@/core/http';
 import type { PluginContext } from '@/core/plugin';
+import { parseQuery } from '@/core/query';
+import type { Query } from '@/core/query';
 import {
   describeIssues,
   issueMessage,
@@ -200,6 +202,48 @@ export async function buildServer(
     },
   );
 
+  app.get(
+    `${API_PREFIX}/queries`,
+    async (request) => {
+      const auth = await context.authn.authenticate(httpAuthnRequest(
+        request as HttpRequest,
+        trustProxy,
+      ));
+      return context.queries.describe().filter((query) => context.authz.authorize(
+        auth,
+        {
+          kind: 'query',
+          name: query.name,
+        },
+      ).allowed);
+    },
+  );
+
+  app.post(
+    `${API_PREFIX}/queries`,
+    {
+      config: { queryInBody: true },
+      schema: {
+        body: z.record(
+          z.string(),
+          z.unknown(),
+        ),
+      },
+    },
+    async (request) => {
+      const {
+        name,
+        args,
+      } = parseQuery(request.body as Query);
+      return {
+        result: context.queries.read(
+          name,
+          args,
+        ) ?? null,
+      };
+    },
+  );
+
   return fastify;
 }
 
@@ -207,6 +251,7 @@ type RouteAuthConfig = {
   public?: boolean;
   command?: string;
   commandInBody?: boolean;
+  queryInBody?: boolean;
   read?: string;
 };
 
@@ -239,7 +284,7 @@ function installAuthHook(
         operation,
       );
       if (decision.allowed) {
-        if (auth.kind === 'principal' && operation.kind !== 'read') {
+        if (auth.kind === 'principal' && (operation.kind === 'command' || operation.kind === 'write')) {
           context.logger.info(
             {
               clientId: auth.clientId,
@@ -286,14 +331,20 @@ function buildOperation(request: HttpRequest): Operation | null {
     };
   }
   if (config?.commandInBody === true) {
-    const body = request.body;
-    const name = body !== null && typeof body === 'object'
-      ? Object.keys(body)[0]
-      : undefined;
+    const name = firstKey(request.body);
     return name === undefined
       ? { kind: 'write' }
       : {
           kind: 'command',
+          name,
+        };
+  }
+  if (config?.queryInBody === true) {
+    const name = firstKey(request.body);
+    return name === undefined
+      ? { kind: 'read' }
+      : {
+          kind: 'query',
           name,
         };
   }
@@ -306,6 +357,12 @@ function buildOperation(request: HttpRequest): Operation | null {
   return request.method === 'GET' || request.method === 'HEAD'
     ? { kind: 'read' }
     : { kind: 'write' };
+}
+
+function firstKey(body: unknown): string | undefined {
+  return body !== null && typeof body === 'object'
+    ? Object.keys(body)[0]
+    : undefined;
 }
 
 type ErrorIssue = {
@@ -394,7 +451,7 @@ function appErrorStatusCode(
     return fastifyStatus;
   }
   const name = error.name;
-  if (name.endsWith('NotFoundError') || name === 'UnknownCommandError') {
+  if (name.endsWith('NotFoundError') || name === 'UnknownCommandError' || name === 'UnknownQueryError') {
     return 404;
   }
   if (name.endsWith('UnauthorizedError')) {
@@ -411,6 +468,7 @@ function appErrorStatusCode(
     || name.endsWith('ArgsError')
     || name.startsWith('Invalid')
     || name === 'MalformedCommandError'
+    || name === 'MalformedQueryError'
     || name === 'MissingDelayInputError'
     || name === 'UntilInPastError'
   ) {

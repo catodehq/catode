@@ -242,6 +242,68 @@ describe(
     );
 
     it(
+      'a query may read a slice of a plugin that registers after it',
+      async () => {
+        const harness = await createTestHarness({ prefix: 'catode-pm-' });
+        dataDir = harness.dataDir;
+        const manager = new PluginManager(harness.managerContext);
+        manager.register({
+          name: 'asker',
+          onRegister: (context) => {
+            context.queries.register({
+              name: 'asker:count',
+              slices: ['counter'],
+              schema: z.object({}),
+              select: ({ counter }: { counter: { count: number } }) => counter.count,
+            });
+          },
+        });
+        manager.register({
+          name: 'counter',
+          onRegister: (context) => {
+            context.store.register<{ count: number }>({
+              name: 'counter',
+              initialState: { count: 7 },
+              reducer: (state) => state,
+            });
+          },
+        });
+        await manager.setupAll();
+        expect(harness.queries.read('asker:count')).toBe(7);
+      },
+    );
+
+    it(
+      'setupAll fails when a query reads a slice no plugin registered',
+      async () => {
+        const harness = await createTestHarness({ prefix: 'catode-pm-' });
+        dataDir = harness.dataDir;
+        const started = vi.fn();
+        const manager = new PluginManager(harness.managerContext);
+        manager.register({
+          name: 'asker',
+          onRegister: (context) => {
+            context.queries.register({
+              name: 'asker:count',
+              slices: ['counter'],
+              schema: z.object({}),
+              select: () => 0,
+            });
+          },
+          onStart: started,
+        });
+        await expect(manager.startAll()).rejects.toMatchObject({
+          name: 'QuerySliceMissingError',
+          metadata: {
+            query: 'asker:count',
+            missing: ['counter'],
+          },
+        });
+        expect(started).not.toHaveBeenCalled();
+      },
+    );
+
+    it(
       'setupAll runs onRegister so rehydrate can populate persistent slices before onStart',
       async () => {
         const harness = await createTestHarness({ prefix: 'catode-pm-' });

@@ -6,6 +6,7 @@ type KnownErrorComponent
   = | 'command'
     | 'config'
     | 'plugin'
+    | 'query'
     | 'repl'
     | 'resource'
     | 'schema'

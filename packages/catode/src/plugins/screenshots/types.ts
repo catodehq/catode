@@ -1,6 +1,7 @@
 import type { z } from '@/core/zod';
 import type {
   cleanupSchema,
+  latestSchema,
   screenshotEntrySchema,
 } from './screenshotsPlugin';
 
@@ -25,5 +26,23 @@ declare module '@catode/catode' {
   interface CommandMap {
     'screenshots:capture': Record<string, never>;
     'screenshots:cleanup': z.input<typeof cleanupSchema>;
+  }
+}
+
+declare module '@catode/catode' {
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
+  interface QueryMap {
+    'screenshots:list': {
+      args: Record<string, never>;
+      result: ScreenshotEntry[];
+    };
+    'screenshots:get': {
+      args: { id: string };
+      result: ScreenshotEntry | undefined;
+    };
+    'screenshots:latest': {
+      args: z.input<typeof latestSchema>;
+      result: ScreenshotEntry | undefined;
+    };
   }
 }

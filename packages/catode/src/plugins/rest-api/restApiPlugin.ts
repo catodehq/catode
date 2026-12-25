@@ -1,10 +1,12 @@
 import type { Plugin } from '@/core/plugin';
 import { restApiConfigSchema } from './configSchema';
+import { queryTool } from './queryTool';
 import type { RestApiConfig } from './types';
 
 export const restApiPlugin: Plugin<RestApiConfig> = {
   name: 'rest-api',
   configSchema: restApiConfigSchema,
+  tools: [queryTool],
 
   async onStart(context) {
     const config = context.config;
