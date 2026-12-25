@@ -62,7 +62,7 @@ const runRequest = async (
     ctx,
   );
   const result = await restRequest(
-    `${baseUrl}/access/request`,
+    `${baseUrl}/auth/access/request`,
     {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -89,7 +89,7 @@ const runRequest = async (
   }
 
   const approval = await restRequest(
-    `${baseUrl}/access/${data.id}/approve`,
+    `${baseUrl}/auth/access/${data.id}/approve`,
     {
       method: 'POST',
       headers: {
@@ -117,7 +117,7 @@ const runList = async (
     ctx,
   );
   const result = await restRequest(
-    `${baseUrl}/access`,
+    `${baseUrl}/auth/access`,
     { headers: authHeaders(resolveToken(argv)) },
   );
   if (!result.ok) {
@@ -156,7 +156,7 @@ const runAction = async (
     ctx,
   );
   const result = await restRequest(
-    `${baseUrl}/access/${encodeURIComponent(id)}/${action}`,
+    `${baseUrl}/auth/access/${encodeURIComponent(id)}/${action}`,
     {
       method: 'POST',
       headers: {

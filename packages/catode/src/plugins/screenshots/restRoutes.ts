@@ -5,7 +5,6 @@ import type {
 import type { PluginContext } from '@/core/plugin';
 import { z } from '@/core/zod';
 import {
-  API_PREFIX,
   notFound,
   sendPng,
 } from '@/plugins/rest-api';
@@ -29,7 +28,7 @@ export function registerScreenshotsRestRoutes(
 
   // find-my-way resolves static segments before params, so /latest beats /:id regardless of order.
   app.get(
-    `${API_PREFIX}/screenshots/latest`,
+    '/latest',
     async (
       _request,
       reply,
@@ -45,7 +44,7 @@ export function registerScreenshotsRestRoutes(
   );
 
   app.get(
-    `${API_PREFIX}/screenshots/latest/thumb`,
+    '/latest/thumb',
     async (
       _request,
       reply,
@@ -61,7 +60,7 @@ export function registerScreenshotsRestRoutes(
   );
 
   app.get(
-    `${API_PREFIX}/screenshots/:renderer/latest`,
+    '/:renderer/latest',
     {
       schema: {
         params: z.object({ renderer: rendererNameSchema }),
@@ -82,7 +81,7 @@ export function registerScreenshotsRestRoutes(
   );
 
   app.get(
-    `${API_PREFIX}/screenshots/:renderer/latest/thumb`,
+    '/:renderer/latest/thumb',
     {
       schema: {
         params: z.object({ renderer: rendererNameSchema }),
@@ -103,7 +102,7 @@ export function registerScreenshotsRestRoutes(
   );
 
   app.get(
-    `${API_PREFIX}/screenshots/:id`,
+    '/:id',
     {
       schema: {
         params: z.object({ id: z.string().min(1) }),
@@ -131,7 +130,7 @@ export function registerScreenshotsRestRoutes(
   );
 
   app.get(
-    `${API_PREFIX}/screenshots/:id/thumb`,
+    '/:id/thumb',
     {
       schema: {
         params: z.object({ id: z.string().min(1) }),

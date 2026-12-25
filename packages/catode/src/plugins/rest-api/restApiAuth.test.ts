@@ -237,14 +237,14 @@ describe(
         );
         const forbidden = await api.inject({
           method: 'GET',
-          url: '/api/v1/access',
+          url: '/api/v1/auth/access',
           headers: bearer(operator),
           remoteAddress: REMOTE,
         });
         expect(forbidden.statusCode).toBe(403);
         const allowed = await api.inject({
           method: 'GET',
-          url: '/api/v1/access',
+          url: '/api/v1/auth/access',
           headers: bearer(admin),
           remoteAddress: REMOTE,
         });
@@ -265,7 +265,7 @@ describe(
         const secret = randomBytes(16).toString('base64url');
         const requested = await api.inject({
           method: 'POST',
-          url: '/api/v1/access/request',
+          url: '/api/v1/auth/access/request',
           payload: {
             name: 'pending',
             tokenHash: createHash('sha256').update(secret)
@@ -276,7 +276,7 @@ describe(
         const { id } = requested.json() as { id: string };
         const response = await api.inject({
           method: 'POST',
-          url: `/api/v1/access/${id}/approve`,
+          url: `/api/v1/auth/access/${id}/approve`,
           payload: {},
           headers: bearer(operator),
           remoteAddress: REMOTE,
@@ -293,7 +293,7 @@ describe(
         api = s.api;
         const response = await api.inject({
           method: 'POST',
-          url: '/api/v1/access/request',
+          url: '/api/v1/auth/access/request',
           payload: {
             name: 'laptop',
             requestedRole: 'operator',
@@ -320,7 +320,7 @@ describe(
 
         const requested = await api.inject({
           method: 'POST',
-          url: '/api/v1/access/request',
+          url: '/api/v1/auth/access/request',
           payload: {
             name: 'kiosk',
             requestedRole: 'viewer',
@@ -334,7 +334,7 @@ describe(
 
         const approved = await api.inject({
           method: 'POST',
-          url: `/api/v1/access/${id}/approve`,
+          url: `/api/v1/auth/access/${id}/approve`,
           payload: { role: 'operator' },
           remoteAddress: '127.0.0.1',
         });
@@ -398,14 +398,14 @@ describe(
         api = s.api;
         const granted = await api.inject({
           method: 'GET',
-          url: '/api/v1/access',
+          url: '/api/v1/auth/access',
           remoteAddress: '127.0.0.1',
           headers: { 'x-forwarded-for': '10.9.9.9' },
         });
         expect(granted.statusCode).toBe(200);
         const denied = await api.inject({
           method: 'GET',
-          url: '/api/v1/access',
+          url: '/api/v1/auth/access',
           remoteAddress: '127.0.0.1',
           headers: { 'x-forwarded-for': '1.2.3.4' },
         });
@@ -421,7 +421,7 @@ describe(
         api = s.api;
         const res = await api.inject({
           method: 'GET',
-          url: '/api/v1/access',
+          url: '/api/v1/auth/access',
           remoteAddress: '127.0.0.1',
           headers: { 'x-forwarded-for': '10.9.9.9' },
         });

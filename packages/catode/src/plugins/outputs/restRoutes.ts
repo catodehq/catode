@@ -3,7 +3,6 @@ import type { HttpServer } from '@/core/http';
 import type { PluginContext } from '@/core/plugin';
 import { z } from '@/core/zod';
 import {
-  API_PREFIX,
   notFound,
 } from '@/plugins/rest-api';
 import {
@@ -34,7 +33,7 @@ export function registerOutputsRestRoutes(
     context.store.slice<OutputsState>('outputs').get()[name];
 
   app.get(
-    `${API_PREFIX}/outputs`,
+    '/',
     async () => {
       const state = context.store.slice<OutputsState>('outputs').get();
       return Object.entries(state).map(([
@@ -48,7 +47,7 @@ export function registerOutputsRestRoutes(
   );
 
   app.get(
-    `${API_PREFIX}/outputs/:name`,
+    '/:name',
     {
       schema: {
         params: z.object({ name: outputNameSchema }),
@@ -73,7 +72,7 @@ export function registerOutputsRestRoutes(
   );
 
   app.get(
-    `${API_PREFIX}/outputs/:name/channel`,
+    '/:name/channel',
     {
       schema: {
         params: z.object({ name: outputNameSchema }),
@@ -95,7 +94,7 @@ export function registerOutputsRestRoutes(
   );
 
   app.put(
-    `${API_PREFIX}/outputs/:name/channel`,
+    '/:name/channel',
     {
       schema: {
         params: z.object({ name: outputNameSchema }),

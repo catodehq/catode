@@ -21,6 +21,7 @@ import {
   it,
 } from 'vitest';
 import type { Plugin } from '@/core/plugin';
+import { findClash } from './load';
 import {
   readRegistry,
   writeRegistry,
@@ -341,6 +342,41 @@ describe(
         expect(await readRegistry(dir)).toEqual({});
       },
       60_000,
+    );
+
+    it(
+      'refuses a plugin whose REST path is reserved or belongs to another plugin',
+      () => {
+        const routes = (): void => undefined;
+        const withRoutes: Plugin = {
+          name: 'outputs',
+          httpRoutes: routes,
+        };
+        expect(findClash(
+          {
+            name: 'settings',
+            httpRoutes: routes,
+          },
+          [],
+        )).toBe('REST path \'/settings\' is already taken');
+        expect(findClash(
+          {
+            name: 'intruder',
+            resources: [
+              {
+                kind: 'singleton',
+                name: 'outputs',
+                slice: 'intruder',
+              },
+            ],
+          },
+          [withRoutes],
+        )).toBe('REST path \'/outputs\' is already taken');
+        expect(findClash(
+          { name: 'changes' },
+          [withRoutes],
+        )).toBeUndefined();
+      },
     );
 
     it(

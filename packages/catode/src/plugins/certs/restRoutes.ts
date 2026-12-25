@@ -2,7 +2,6 @@ import { cmd } from '@/core/command';
 import type { HttpServer } from '@/core/http';
 import type { PluginContext } from '@/core/plugin';
 import { z } from '@/core/zod';
-import { API_PREFIX } from '@/plugins/rest-api';
 import { certNameSchema } from './schemas';
 import type { CertsState } from './types';
 
@@ -17,7 +16,7 @@ export function registerCertsRestRoutes(
   context: PluginContext,
 ): void {
   app.post(
-    `${API_PREFIX}/certs/import`,
+    '/import',
     {
       schema: { body: importBodySchema },
     },

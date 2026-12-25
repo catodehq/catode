@@ -7,6 +7,10 @@ import {
   PLUGIN_NAME_RULE,
 } from '@/core/plugin';
 import type { Plugin } from '@/core/plugin';
+import {
+  apiNames,
+  RESERVED_API_NAMES,
+} from '@/core/resource';
 import { createError } from '@/lib/errors';
 import {
   ensureHostLink,
@@ -163,7 +167,7 @@ export async function importPlugin(
   return candidate as Plugin;
 }
 
-/** Why `plugin` cannot join `others`, if it cannot: a reused plugin name or CLI verb. */
+/** Why `plugin` cannot join `others`, if it cannot: a reused plugin name, CLI verb or REST path. */
 export function findClash(
   plugin: Plugin,
   others: readonly Plugin[],
@@ -176,7 +180,15 @@ export function findClash(
     ...others.flatMap(cliNames),
   ]);
   const clash = cliNames(plugin).find((name) => takenCliNames.has(name));
-  return clash === undefined ? undefined : `CLI name '${clash}' is already taken`;
+  if (clash !== undefined) {
+    return `CLI name '${clash}' is already taken`;
+  }
+  const takenApiNames = new Set([
+    ...RESERVED_API_NAMES,
+    ...others.flatMap(apiNames),
+  ]);
+  const apiClash = apiNames(plugin).find((name) => takenApiNames.has(name));
+  return apiClash === undefined ? undefined : `REST path '/${apiClash}' is already taken`;
 }
 
 /**
