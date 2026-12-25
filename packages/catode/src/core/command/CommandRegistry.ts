@@ -19,7 +19,10 @@ export function cmd<K extends keyof CommandMap>(
   name: K,
   args: CommandMap[K],
 ): Record<K, CommandMap[K]>;
-export function cmd(name: string, args: Record<string, unknown>): Command;
+export function cmd<N extends string>(
+  name: string extends N ? N : never,
+  args: Record<string, unknown>,
+): Command;
 export function cmd(
   name: string,
   args: unknown,
