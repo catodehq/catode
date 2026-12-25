@@ -59,10 +59,12 @@ export type {
 } from '@/plugins/webhooks';
 
 /* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/consistent-type-definitions --
-   Declaration-merging extension points, like EventMap / CommandMap. Plugins augment them via
-   `declare module '@catode/catode/wire'`. They are declared here because clients need them. */
+   Declaration-merging extension points. Plugins augment them via `declare module '@catode/catode/wire'`.
+   They are declared here, not in the main entry, because clients need them. */
 /** Slice name → state, for every slice a plugin lists in `rendererSlices`. */
 export interface RendererStateMap {}
+/** Command name → args. Use `z.input<typeof schema>` (not `z.infer`) so default-bearing fields are optional on the wire. */
+export interface CommandMap {}
 /** One entry per query: `{ args, result }`, `args` as a caller passes them (`z.input`). */
 export interface QueryMap {}
 /* eslint-enable @typescript-eslint/no-empty-object-type, @typescript-eslint/consistent-type-definitions */

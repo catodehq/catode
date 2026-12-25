@@ -4,14 +4,15 @@ import type { CoreEventMap } from './core/events';
 export const VERSION: string = version;
 
 /* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/consistent-type-definitions --
-   Declaration-merging extension points. The interfaces must be declared here —
-   `@catode/catode` is the canonical augmentation target. */
+   Declaration-merging extension point: plugins augment it via `declare module '@catode/catode'`.
+   The maps a client reads too (CommandMap, QueryMap, RendererStateMap) are declared in the wire entry. */
 export interface EventMap extends CoreEventMap {}
-/** Use `z.input<typeof schema>` (not `z.infer`) so default-bearing fields are optional on the wire. */
-export interface CommandMap {}
 /* eslint-enable @typescript-eslint/no-empty-object-type, @typescript-eslint/consistent-type-definitions */
 
-export type { QueryMap } from '@catode/catode/wire';
+export type {
+  CommandMap,
+  QueryMap,
+} from '@catode/catode/wire';
 
 export type {
   CleanupFunction,
