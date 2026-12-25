@@ -1,4 +1,3 @@
-import { cmd } from '@/core/command';
 import type {
   HttpReply,
   HttpServer,
@@ -15,7 +14,6 @@ import {
   DEFAULT_RENDERER,
   findLatestScreenshot,
   findScreenshot,
-  listScreenshots,
 } from './selectors';
 import type {
   ScreenshotEntry,
@@ -28,26 +26,6 @@ export function registerScreenshotsRestRoutes(
 ): void {
   const state = (): ScreenshotsState =>
     context.store.slice<ScreenshotsState>('screenshots').get() as ScreenshotsState;
-
-  app.get(
-    `${API_PREFIX}/screenshots`,
-    async () => listScreenshots(state()).map(toResource),
-  );
-
-  app.post(
-    `${API_PREFIX}/screenshots`,
-    async (
-      _request,
-      reply,
-    ) => {
-      await context.commands.execute(cmd(
-        'screenshots:capture',
-        {},
-      ));
-      reply.code(202);
-      return { ok: true };
-    },
-  );
 
   // find-my-way resolves static segments before params, so /latest beats /:id regardless of order.
   app.get(
@@ -197,20 +175,4 @@ function sendLatest(
     reply,
     entry[field],
   );
-}
-
-function toResource(entry: ScreenshotEntry): Omit<ScreenshotEntry, 'path' | 'thumbPath'> & {
-  url: string;
-  thumbUrl: string;
-} {
-  const {
-    path: _path,
-    thumbPath: _thumbPath,
-    ...rest
-  } = entry;
-  return {
-    ...rest,
-    url: `${API_PREFIX}/screenshots/${entry.id}`,
-    thumbUrl: `${API_PREFIX}/screenshots/${entry.id}/thumb`,
-  };
 }
