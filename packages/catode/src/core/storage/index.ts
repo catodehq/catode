@@ -6,6 +6,7 @@ export type {
   DeepReadonly,
   Slice,
   SliceHandle,
+  SliceMigration,
 } from './types';
 export {
   readSnapshot,
