@@ -513,7 +513,7 @@ function formatError(
       error,
       fastifyStatus,
     );
-    const issues = causeIssues(error);
+    const issues = statusCode === 400 ? causeIssues(error) : [];
     reply.code(statusCode);
     return {
       error: {

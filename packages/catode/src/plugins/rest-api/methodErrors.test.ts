@@ -63,7 +63,7 @@ describe(
     );
 
     it(
-      'answers 500 when the method rejects the args the handler passed',
+      'answers 500 without issues when the method rejects the args the handler passed',
       async () => {
         harness.methods.register({
           name: 'acme:session',
@@ -72,12 +72,12 @@ describe(
         });
         const response = await execute({ 'acme-user:send': { text: 'hello' } });
         expect(response.statusCode).toBe(500);
-        expect(response.json()).toMatchObject({
-          error: {
-            name: 'MethodArgsRejectedError',
-            statusCode: 500,
-          },
+        const { error } = response.json<{ error: Record<string, unknown> }>();
+        expect(error).toMatchObject({
+          name: 'MethodArgsRejectedError',
+          statusCode: 500,
         });
+        expect(error).not.toHaveProperty('issues');
       },
     );
   },
