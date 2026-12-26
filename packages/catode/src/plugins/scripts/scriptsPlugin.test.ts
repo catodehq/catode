@@ -24,10 +24,10 @@ import type {
 declare module '@catode/catode/wire' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface CommandMap {
-    'test:sink': Record<string, unknown>;
-    'test:throw': Record<string, unknown>;
-    'test:tick': { tag?: string };
-    'test:admin': Record<string, unknown>;
+    'test:sink': { args: Record<string, unknown> };
+    'test:throw': { args: Record<string, unknown> };
+    'test:tick': { args: { tag?: string } };
+    'test:admin': { args: Record<string, unknown> };
   }
 }
 
@@ -416,6 +416,65 @@ describe(
             expect(typeof run?.startedAt).toBe('number');
             expect(typeof run?.finishedAt).toBe('number');
             expect((run?.finishedAt ?? 0) >= (run?.startedAt ?? 0)).toBe(true);
+          },
+        );
+
+        it(
+          'runs steps whose commands return a value and keeps none of the values',
+          async () => {
+            const { harness } = await setup();
+            dataDir = harness.dataDir;
+            const answered: string[] = [];
+            harness.commands.register({
+              name: 'test:answer',
+              description: 'returns a value',
+              schema: z.object({ tag: z.string() }),
+              handler: async ({ tag }) => {
+                await Promise.resolve();
+                answered.push(tag);
+                return { tag };
+              },
+            });
+
+            await harness.commands.execute({
+              'scripts:create': {
+                name: 'answers',
+                steps: [
+                  { 'test:answer': { tag: 'first' } },
+                  {
+                    'scripts:parallel': {
+                      branches: [
+                        [{ 'test:answer': { tag: 'left' } }],
+                        [{ 'test:answer': { tag: 'right' } }],
+                      ],
+                    },
+                  },
+                  { 'test:answer': { tag: 'last' } },
+                ],
+              },
+            });
+
+            const done = waitForRunToEnd(
+              harness,
+              'answers',
+            );
+            await expect(harness.commands.execute({ 'scripts:run': { name: 'answers' } })).resolves.toBeUndefined();
+
+            expect(await done).toBe('completed');
+            expect(answered).toEqual([
+              'first',
+              'left',
+              'right',
+              'last',
+            ]);
+            const run = getRuns(harness).answers;
+            expect(run?.status).toBe('success');
+            expect(Object.keys(run ?? {}).sort()).toEqual([
+              'finishedAt',
+              'name',
+              'startedAt',
+              'status',
+            ]);
           },
         );
 

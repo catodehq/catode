@@ -47,14 +47,16 @@ declare module '@catode/catode' {
 declare module '@catode/catode/wire' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface CommandMap {
-    'cron:create': CronInput;
+    'cron:create': { args: CronInput };
     'cron:update': {
-      name: string;
-      patch: CronPatch;
+      args: {
+        name: string;
+        patch: CronPatch;
+      };
     };
-    'cron:delete': { name: string };
-    'cron:enable': { name: string };
-    'cron:disable': { name: string };
-    'cron:fire': { name: string };
+    'cron:delete': { args: { name: string } };
+    'cron:enable': { args: { name: string } };
+    'cron:disable': { args: { name: string } };
+    'cron:fire': { args: { name: string } };
   }
 }

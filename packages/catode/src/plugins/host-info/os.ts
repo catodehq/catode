@@ -11,12 +11,12 @@ export type OsInfo = {
 export async function getOsInfo(logger: Logger): Promise<OsInfo | null> {
   return new Promise((resolve) => {
     getos((
-      err: Error | null,
+      error: Error | null,
       info?: OsInfo,
     ) => {
-      if (err || !info) {
+      if (error || !info) {
         logger.warn(
-          { err },
+          { error },
           'host-info: getos failed; OS info unavailable',
         );
         resolve(null);

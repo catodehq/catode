@@ -24,14 +24,18 @@ declare module '@catode/catode' {
 declare module '@catode/catode/wire' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface CommandMap {
-    'managed-channels:create': ManagedChannelInput;
+    'managed-channels:create': { args: ManagedChannelInput };
     'managed-channels:update': {
-      name: string;
-      patch: ManagedChannelPatch;
+      args: {
+        name: string;
+        patch: ManagedChannelPatch;
+      };
     };
     'managed-channels:delete': {
-      name: string;
-      force?: boolean;
+      args: {
+        name: string;
+        force?: boolean;
+      };
     };
   }
 }

@@ -134,22 +134,22 @@ async function readDefaultRouteInterface(
       path,
       'utf8',
     );
-  } catch (err) {
+  } catch (error) {
     if (routePath !== undefined) {
       throw createError({
         name: 'HostInfoRouteUnreadableError',
         message: `Configured paths.route '${path}' could not be read`,
-        cause: err,
+        cause: error,
         metadata: { path },
       });
     }
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       return null;
     }
     warnings.push({
       message: 'host-info: failed to read route table source',
       details: {
-        err,
+        error,
         path,
       },
     });
