@@ -1,12 +1,22 @@
 import type * as z from 'zod';
 import type { Role } from '@/core/auth';
+import type {
+  CommandMap,
+  CommandResult,
+} from '@catode/catode/wire';
 
-export type CommandDefinition<S extends z.ZodType = z.ZodType> = {
-  name: string;
+/** What a handler returns: the `result` of the command's `CommandMap` entry, nothing when the entry declares none, anything for a name that is not in the map. */
+type CommandHandlerResult<N extends string> = N extends keyof CommandMap ? CommandResult<N> : unknown;
+
+export type CommandDefinition<
+  S extends z.ZodType = z.ZodType,
+  N extends string = string,
+> = {
+  name: N;
   description?: string;
   schema: S;
-  /** May return a value, or a promise of one: `execute` resolves with it and transports send it to the caller, so it must survive `JSON.stringify`. It is not validated. */
-  handler: (args: z.infer<S>) => unknown;
+  /** `execute` resolves with the returned value and transports send it to the caller, so it must survive `JSON.stringify`. It is not validated at run time. */
+  handler: (args: z.infer<S>) => CommandHandlerResult<N> | Promise<CommandHandlerResult<N>>;
   /** Minimum role to dispatch via an authenticated transport. Defaults to `operator`. */
   requiredRole?: Role;
   /** True when these args ask to run even though a guard objects (a `force` flag). Unset = guards always hold. */

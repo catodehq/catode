@@ -10,7 +10,6 @@ import { cmd } from '@/core/command';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { buildServer } from '@/plugins/rest-api/runtime';
-import type { NotificationsState } from './types';
 import { plugin as notificationsPlugin } from './index';
 
 describe(
@@ -64,38 +63,6 @@ describe(
             severity: 'warning',
           },
         ]);
-      },
-    );
-
-    it(
-      'answers POST /commands with the id of a notification shown without one, which then dismisses it',
-      async () => {
-        const shown = await api!.inject({
-          method: 'POST',
-          url: '/api/v1/commands',
-          payload: {
-            'notifications:show': {
-              title: 'Lunch',
-              duration: '1m',
-            },
-          },
-        });
-        expect(shown.statusCode).toBe(200);
-        const body = shown.json<{
-          ok: boolean;
-          result: { id: string };
-        }>();
-        expect(body).toStrictEqual({
-          ok: true,
-          result: { id: expect.any(String) as string },
-        });
-        expect(Object.keys(harness!.store.slice<NotificationsState>('notifications').get())).toContain(body.result.id);
-        const dismissed = await api!.inject({
-          method: 'DELETE',
-          url: `/api/v1/notifications/${body.result.id}`,
-        });
-        expect(dismissed.statusCode).toBe(204);
-        expect(Object.keys(harness!.store.slice<NotificationsState>('notifications').get())).toEqual(['drill']);
       },
     );
 

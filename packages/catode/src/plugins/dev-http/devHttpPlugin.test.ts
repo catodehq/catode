@@ -218,7 +218,7 @@ describe(
           payload: { 'devtest:bump': { by: 5 } },
         });
         expect(response.statusCode).toBe(200);
-        expect(JSON.parse(response.body)).toStrictEqual({ ok: true });
+        expect(response.json()).toStrictEqual({ ok: true });
         expect(harness.store.slice<TestState>('counter').get()).toEqual({
           count: 5,
         });
@@ -243,7 +243,7 @@ describe(
           payload: { 'devtest:answer': {} },
         });
         expect(response.statusCode).toBe(200);
-        expect(JSON.parse(response.body)).toStrictEqual({
+        expect(response.json()).toStrictEqual({
           ok: true,
           result: { answer: 42 },
         });

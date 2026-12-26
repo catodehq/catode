@@ -70,10 +70,14 @@ export interface CommandMap {}
 export interface QueryMap {}
 /* eslint-enable @typescript-eslint/no-empty-object-type, @typescript-eslint/consistent-type-definitions */
 
-export type CommandArgs<N extends keyof CommandMap> = CommandMap[N] extends { args: infer A } ? A : never;
+export type CommandArgs<N extends keyof CommandMap> = N extends keyof CommandMap
+  ? (CommandMap[N] extends { args: infer A } ? A : never)
+  : never;
 
 /** What `execute` resolves with: the entry's `result`, `void` when it declares none. */
-export type CommandResult<N extends keyof CommandMap> = CommandMap[N] extends { result: infer R } ? R : void;
+export type CommandResult<N extends keyof CommandMap> = N extends keyof CommandMap
+  ? (CommandMap[N] extends { result: infer R } ? R : void)
+  : never;
 
 export type StateSyncPayload = { [K in keyof RendererStateMap]: RendererStateMap[K] };
 

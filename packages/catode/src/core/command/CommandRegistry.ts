@@ -38,7 +38,7 @@ export class CommandRegistry {
   private readonly definitions = new Map<string, CommandDefinition>();
   private readonly guards = new Map<string, CommandGuard[]>();
 
-  register<S extends CommandDefinition['schema']>(definition: CommandDefinition<S>): void {
+  register<S extends z.ZodType, N extends string>(definition: CommandDefinition<S, N>): void {
     if (this.definitions.has(definition.name)) {
       throw createError({
         name: 'CommandAlreadyRegisteredError',

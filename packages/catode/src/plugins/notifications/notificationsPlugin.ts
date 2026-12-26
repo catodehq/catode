@@ -8,7 +8,6 @@ import {
   resolveDelayMs,
   withOptionalDelay,
 } from '@/schemas';
-import type { CommandResult } from '@catode/catode/wire';
 import type {
   Notification,
   NotificationsState,
@@ -99,7 +98,7 @@ export const notificationsPlugin: Plugin = {
         emergency,
         duration,
         until,
-      }): CommandResult<'notifications:show'> => {
+      }) => {
         const resolvedId = id ?? randomUUID();
         const delayMs = duration != null || until != null
           ? resolveDelayMs({

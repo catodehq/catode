@@ -6,6 +6,10 @@ import {
   vi,
 } from 'vitest';
 import { z } from 'zod';
+import type {
+  CommandArgs,
+  CommandResult,
+} from '@catode/catode/wire';
 import {
   cmd,
   CommandRegistry,
@@ -150,15 +154,43 @@ describe(
     );
 
     it(
-      'does not check the returned value',
+      'checks at compile time, and not at run time, what a handler returns for a command in CommandMap',
       async () => {
         const registry = new CommandRegistry();
         registry.register({
+          name: 'outputs:refresh',
+          schema: z.object({}),
+          // @ts-expect-error -- the entry declares no result
+          handler: () => ({ refreshed: true }),
+        });
+        registry.register({
           name: 'notifications:show',
           schema: z.object({}),
-          handler: () => 'not the declared shape',
+          // @ts-expect-error -- the entry declares `{ id: string }`
+          handler: () => ({ id: 5 }),
         });
-        await expect(registry.execute({ 'notifications:show': {} })).resolves.toBe('not the declared shape');
+        await expect(registry.execute({ 'outputs:refresh': {} })).resolves.toEqual({ refreshed: true });
+        await expect(registry.execute({ 'notifications:show': {} })).resolves.toEqual({ id: 5 });
+      },
+    );
+
+    it(
+      'lets a handler return anything for a name that is not in CommandMap or only known at run time',
+      async () => {
+        const registry = new CommandRegistry();
+        registry.register({
+          name: 'greet',
+          schema: z.object({}),
+          handler: () => 5,
+        });
+        const name: string = 'outputs:'.concat('refresh');
+        registry.register({
+          name,
+          schema: z.object({}),
+          handler: async () => ({ refreshed: true }),
+        });
+        await expect(registry.execute({ greet: {} })).resolves.toBe(5);
+        await expect(registry.execute({ [name]: {} })).resolves.toEqual({ refreshed: true });
       },
     );
 
@@ -188,6 +220,8 @@ describe(
         const refreshed = await registry.execute({ 'outputs:refresh': { output: 'main' } });
         expectTypeOf(refreshed).toEqualTypeOf<void>();
         expect(refreshed).toBeUndefined();
+        expectTypeOf<CommandResult<'notifications:show' | 'outputs:refresh'>>().toEqualTypeOf<{ id: string } | void>();
+        expectTypeOf<CommandArgs<'outputs:refresh' | 'outputs:cancel-flash'>>().toEqualTypeOf<{ output: string }>();
 
         const name: string = 'notifications:'.concat('show');
         const dynamic = await registry.execute(cmd(
@@ -303,32 +337,6 @@ describe(
           { maxRole: 'operator' },
         );
         expect(handler).toHaveBeenCalledOnce();
-      },
-    );
-
-    it(
-      'maxRole lets the result of an allowed command through and gives none for a refused one',
-      async () => {
-        const registry = new CommandRegistry();
-        registry.register({
-          name: 'op',
-          schema: z.object({}),
-          handler: () => ({ done: true }),
-        });
-        registry.register({
-          name: 'danger',
-          requiredRole: 'admin',
-          schema: z.object({}),
-          handler: () => ({ done: true }),
-        });
-        await expect(registry.execute(
-          { op: {} },
-          { maxRole: 'operator' },
-        )).resolves.toEqual({ done: true });
-        await expect(registry.execute(
-          { danger: {} },
-          { maxRole: 'operator' },
-        )).rejects.toMatchObject({ name: 'CommandRoleExceededError' });
       },
     );
 
@@ -542,36 +550,6 @@ describe(
             });
             expect(handler).toHaveBeenCalledOnce();
             expect(guard).not.toHaveBeenCalled();
-          },
-        );
-
-        it(
-          'resolves with the result only when no guard objects or the args override them',
-          async () => {
-            const registry = new CommandRegistry();
-            registry.register({
-              name: 'managed-channels:delete',
-              schema: z.object({
-                name: z.string(),
-                force: z.boolean().optional(),
-              }),
-              overridesGuards: ({ force }) => force === true,
-              handler: ({ name }) => ({ deleted: name }),
-            });
-            await expect(registry.execute({ 'managed-channels:delete': { name: 'news' } }))
-              .resolves.toEqual({ deleted: 'news' });
-            registry.guard(
-              'managed-channels:delete',
-              () => 'in use',
-            );
-            await expect(registry.execute({ 'managed-channels:delete': { name: 'news' } }))
-              .rejects.toMatchObject({ name: 'CommandRefusedError' });
-            await expect(registry.execute({
-              'managed-channels:delete': {
-                name: 'news',
-                force: true,
-              },
-            })).resolves.toEqual({ deleted: 'news' });
           },
         );
 

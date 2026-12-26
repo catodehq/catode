@@ -5,7 +5,6 @@ import {
 } from '@/api/client';
 import type {
   Channel,
-  CommandEnvelope,
   Cron,
   CronInput,
   CronPatch,
@@ -32,6 +31,11 @@ import type {
   WebhookInput,
   WebhookPatch,
 } from '@/api/types';
+import type {
+  CommandArgs,
+  CommandMap,
+  CommandResult,
+} from '@catode/catode/wire';
 
 const encode = (key: string): string => encodeURIComponent(key);
 
@@ -49,16 +53,16 @@ export const hostInfo = {
   ),
 };
 
-export const commands = {
-  execute: async (envelope: CommandEnvelope): Promise<unknown> => {
-    const { result } = await request<{ result?: unknown }>(
-      'POST',
-      '/commands',
-      envelope,
-    );
-    return result;
-  },
-};
+async function execute<K extends keyof CommandMap>(envelope: Record<K, CommandArgs<K>>): Promise<CommandResult<K>> {
+  const { result } = await request<{ result: CommandResult<K> }>(
+    'POST',
+    '/commands',
+    envelope,
+  );
+  return result;
+}
+
+export const commands = { execute };
 
 export const channels = {
   list: (): Promise<Channel[]> => request(
@@ -103,8 +107,8 @@ export const outputs = {
     `/outputs/${encode(name)}/channel`,
     body,
   ),
-  refresh: (name: string): Promise<unknown> => commands.execute({ 'outputs:refresh': { output: name } }),
-  cancelFlash: (name: string): Promise<unknown> => commands.execute({ 'outputs:cancel-flash': { output: name } }),
+  refresh: (name: string) => commands.execute({ 'outputs:refresh': { output: name } }),
+  cancelFlash: (name: string) => commands.execute({ 'outputs:cancel-flash': { output: name } }),
 };
 
 export const layouts = {
@@ -153,7 +157,7 @@ export const cron = {
     'DELETE',
     `/cron/${encode(name)}`,
   ),
-  fire: (name: string): Promise<unknown> => commands.execute({ 'cron:fire': { name } }),
+  fire: (name: string) => commands.execute({ 'cron:fire': { name } }),
 };
 
 export const scripts = {
@@ -182,8 +186,8 @@ export const scripts = {
     'GET',
     '/script-runs',
   ),
-  run: (name: string): Promise<unknown> => commands.execute({ 'scripts:run': { name } }),
-  stop: (name: string): Promise<unknown> => commands.execute({ 'scripts:stop': { name } }),
+  run: (name: string) => commands.execute({ 'scripts:run': { name } }),
+  stop: (name: string) => commands.execute({ 'scripts:stop': { name } }),
 };
 
 export const webhooks = {
@@ -240,7 +244,7 @@ export const settings = {
 };
 
 export const screenshots = {
-  capture: (): Promise<unknown> => commands.execute({ 'screenshots:capture': {} }),
+  capture: () => commands.execute({ 'screenshots:capture': {} }),
   image: (id: string): Promise<Blob> => requestBlob(`/screenshots/${encode(id)}`),
 };
 
@@ -249,8 +253,8 @@ export const lock = {
     'GET',
     '/lock',
   ),
-  lock: (delay?: { duration: string } | { until: string }): Promise<unknown> => commands.execute({ lock: delay ?? {} }),
-  unlock: (): Promise<unknown> => commands.execute({ unlock: {} }),
+  lock: (delay?: { duration: string } | { until: string }) => commands.execute({ lock: delay ?? {} }),
+  unlock: () => commands.execute({ unlock: {} }),
 };
 
 export const notifications = {
@@ -262,5 +266,5 @@ export const notifications = {
     'DELETE',
     `/notifications/${encode(id)}`,
   ),
-  show: (input: NotificationInput): Promise<unknown> => commands.execute({ 'notifications:show': input }),
+  show: (input: NotificationInput) => commands.execute({ 'notifications:show': input }),
 };
