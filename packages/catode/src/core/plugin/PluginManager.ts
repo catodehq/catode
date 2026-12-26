@@ -1,6 +1,7 @@
 import type { ZodType } from 'zod';
 import type { Config } from '@/core/config';
 import type { Content } from '@/core/content';
+import type { MethodRegistry } from '@/core/method';
 import type { Settings } from '@/core/settings';
 import {
   isTimeoutError,
@@ -20,8 +21,9 @@ import type {
   PluginContext,
 } from './types';
 
-export type ManagerContext = Omit<PluginContext, 'pluginName' | 'onCleanup' | 'settings' | 'content' | 'config' | 'plugins' | 'createError'> & {
+export type ManagerContext = Omit<PluginContext, 'pluginName' | 'onCleanup' | 'settings' | 'content' | 'config' | 'plugins' | 'createError' | 'methods' | 'provideMethods'> & {
   settings: Settings;
+  methods: MethodRegistry;
   content: Content;
   config: Config;
 };
@@ -69,6 +71,7 @@ export class PluginManager {
         plugin.configSchema as ZodType<unknown>,
       );
     }
+    this.context.methods.reserve(plugin.name);
     this.plugins.push(plugin as Plugin);
   }
 
@@ -272,6 +275,13 @@ export class PluginManager {
       logger: this.context.logger.child({ plugin: plugin.name }),
       settings: this.context.settings.forPlugin(plugin.name),
       content: this.context.content.forPlugin(plugin.name),
+      methods: this.context.methods.byPlugin,
+      provideMethods: (methods) => {
+        this.context.methods.provide(
+          plugin.name,
+          methods,
+        );
+      },
       config: this.context.config.getPluginValue(plugin.name),
       createError: (spec) => createError({
         ...spec,
