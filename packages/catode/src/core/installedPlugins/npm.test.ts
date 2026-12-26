@@ -106,6 +106,65 @@ describe(
       },
     );
 
+    describe(
+      'the npm settings file',
+      () => {
+        const node = (): string => join(
+          root,
+          'runtime',
+          'bin',
+          'node',
+        );
+
+        it(
+          'is the npmrc of the installation when CATODE_HOME is set, whether the file exists or not',
+          async () => {
+            const npm = await resolveNpm(
+              node(),
+              { CATODE_HOME: root },
+            );
+            expect(npm.env['NPM_CONFIG_USERCONFIG']).toBe(join(
+              root,
+              'npmrc',
+            ));
+          },
+        );
+
+        it(
+          'is left to npm when CATODE_HOME is not set',
+          async () => {
+            const npm = await resolveNpm(
+              node(),
+              { CATODE_HOME: '' },
+            );
+            expect(npm.env).not.toHaveProperty('NPM_CONFIG_USERCONFIG');
+          },
+        );
+
+        it.each([
+          'NPM_CONFIG_USERCONFIG',
+          'npm_config_userconfig',
+        ])(
+          'is the one the operator set in %s',
+          async (variable) => {
+            const npm = await resolveNpm(
+              node(),
+              {
+                CATODE_HOME: root,
+                [variable]: '/etc/other-npmrc',
+              },
+            );
+            expect(Object.entries(npm.env).filter(([name]) => name.toLowerCase() === 'npm_config_userconfig')).toEqual([
+              [
+                variable,
+                '/etc/other-npmrc',
+              ],
+            ]);
+          },
+        );
+      },
+    );
+
     it(
       'falls back to npm on PATH when the Node install ships none',
       async () => {

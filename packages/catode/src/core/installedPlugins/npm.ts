@@ -4,8 +4,10 @@ import { realpath } from 'node:fs/promises';
 import {
   delimiter,
   dirname,
+  join,
   resolve,
 } from 'node:path';
+import { catodeHome } from '@/core/config';
 import { createError } from '@/lib/errors';
 
 export type NpmInvocation = {
@@ -17,12 +19,30 @@ export type NpmInvocation = {
 // sharp compiles from source when the system has libvips, which needs a toolchain the box may not have.
 const PREBUILT_ONLY = { SHARP_IGNORE_GLOBAL_LIBVIPS: '1' };
 
+const USERCONFIG_VARIABLE = /^npm_config_userconfig$/iu;
+
+export const installationNpmrc = (home: string): string => join(
+  home,
+  'npmrc',
+);
+
+/** An installation has its own npm settings file, and the account's `~/.npmrc` is not read. */
+function ownSettings(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const home = catodeHome(env);
+  return home === undefined || Object.keys(env).some((name) => USERCONFIG_VARIABLE.test(name))
+    ? {}
+    : { NPM_CONFIG_USERCONFIG: installationNpmrc(home) };
+}
+
 /**
  * How to run npm with the Node that is running this process. A Node install
  * ships npm beside the binary, so a private runtime needs nothing on PATH; the
  * `npm` on PATH is only the fallback for a Node packaged without one.
  */
-export async function resolveNpm(execPath: string = process.execPath): Promise<NpmInvocation> {
+export async function resolveNpm(
+  execPath: string = process.execPath,
+  processEnv: NodeJS.ProcessEnv = process.env,
+): Promise<NpmInvocation> {
   const nodeDir = dirname(await realpath(execPath));
   const cli = resolve(
     nodeDir,
@@ -36,10 +56,11 @@ export async function resolveNpm(execPath: string = process.execPath): Promise<N
   // Install scripts of a plugin's dependencies run `node`; it has to be this one.
   const env = {
     ...PREBUILT_ONLY,
-    ...process.env,
+    ...ownSettings(processEnv),
+    ...processEnv,
     PATH: [
       nodeDir,
-      process.env['PATH'] ?? '',
+      processEnv['PATH'] ?? '',
     ].join(delimiter),
   };
   return existsSync(cli)

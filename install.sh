@@ -9,10 +9,12 @@
 #   $CATODE_HOME/plugins        installed plugins   (created by `catode plugins install`)
 #   $CATODE_HOME/data           state, screenshots  (created by the service)
 #   $CATODE_HOME/config.json    optional config, read automatically when present
+#   $CATODE_HOME/npmrc          optional npm settings (a private registry and its token);
+#                               catode's npm reads this file and never ~/.npmrc
 #
 #   curl -fsSL https://github.com/catodehq/catode/releases/latest/download/install.sh | sh
 #
-# Run it again to update Node.js and catode. It never touches plugins, data or config.
+# Run it again to update Node.js and catode. It never touches plugins, data, config or npmrc.
 # To remove catode: delete $CATODE_HOME and the ~/.local/bin/catode link.
 #
 # Settings (environment variables):
@@ -20,7 +22,7 @@
 #   CATODE_NODE_MAJOR   Node.js release line        (default: 22)
 #   CATODE_PACKAGE      what npm installs           (default: @catode/catode)
 #   CATODE_NODE_MIRROR  where Node.js is downloaded (default: https://nodejs.org/dist)
-# npm's own variables apply too, e.g. NPM_CONFIG_REGISTRY for a private registry.
+# npm's own variables apply too and win over the npmrc, e.g. NPM_CONFIG_REGISTRY.
 
 set -eu
 
@@ -148,6 +150,10 @@ main() {
   # npm resolves a relative path against its prefix, not against where this was run.
   if [ -e "$PACKAGE" ]; then
     PACKAGE="$(cd "$(dirname "$PACKAGE")" && pwd)/$(basename "$PACKAGE")"
+  fi
+
+  if [ -z "${NPM_CONFIG_USERCONFIG:-}${npm_config_userconfig:-}" ]; then
+    export NPM_CONFIG_USERCONFIG="$CATODE_HOME/npmrc"
   fi
 
   say "Installing $PACKAGE"
