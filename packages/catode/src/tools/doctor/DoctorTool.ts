@@ -18,8 +18,8 @@ import {
 import type { InstalledPlugin } from '@/core/installedPlugins';
 import { createLogger } from '@/core/logger';
 import {
-  describeLeftOut,
-  readLeftOutPlugins,
+  describeStartFailure,
+  readPluginStartFailures,
 } from '@/core/plugin';
 import {
   installedServices,
@@ -226,13 +226,13 @@ export async function runDoctor(
     });
   }
 
-  for (const entry of await readLeftOutPlugins(app.dataDir)) {
+  for (const entry of await readPluginStartFailures(app.dataDir)) {
     if (ctx.plugins.some((plugin) => plugin.name === entry.plugin)) {
       const packageName = installed.find((item) => item.plugin?.name === entry.plugin)?.packageName;
       checks.push({
-        name: `left-out:${entry.plugin}`,
+        name: `start-failure:${entry.plugin}`,
         status: 'warn',
-        message: `Plugin '${entry.plugin}'${packageName === undefined ? '' : ` (installed package ${packageName})`} was ${describeLeftOut(entry)}`,
+        message: `Plugin '${entry.plugin}'${packageName === undefined ? '' : ` (installed package ${packageName})`} was ${describeStartFailure(entry)}`,
       });
     }
   }

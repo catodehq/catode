@@ -19,10 +19,10 @@ import {
 } from '@/core/installedPlugins';
 import type { InstalledPlugin } from '@/core/installedPlugins';
 import {
-  describeLeftOut,
-  readLeftOutPlugins,
+  describeStartFailure,
+  readPluginStartFailures,
 } from '@/core/plugin';
-import type { LeftOutPlugin } from '@/core/plugin';
+import type { PluginStartFailure } from '@/core/plugin';
 import {
   serviceHostFor,
   uninstallService,
@@ -49,11 +49,11 @@ function status(entry: InstalledPlugin): string {
 
 export function formatInstalledPlugins(
   installed: readonly InstalledPlugin[],
-  leftOut: readonly LeftOutPlugin[],
+  startFailures: readonly PluginStartFailure[],
 ): string[] {
   return installed.map((entry) => {
-    const failure = leftOut.find((item) => item.plugin === entry.plugin?.name);
-    return `${entry.packageName}@${entry.version ?? '?'}  ${status(entry)}${failure === undefined ? '' : `  ${describeLeftOut(failure)}`}`;
+    const failure = startFailures.find((item) => item.plugin === entry.plugin?.name);
+    return `${entry.packageName}@${entry.version ?? '?'}  ${status(entry)}${failure === undefined ? '' : `  ${describeStartFailure(failure)}`}`;
   });
 }
 
@@ -177,7 +177,7 @@ export const pluginsTool: Tool = {
           }
           const lines = formatInstalledPlugins(
             installed,
-            await readLeftOutPlugins(dataDir),
+            await readPluginStartFailures(dataDir),
           );
           process.stdout.write(`${lines.join('\n')}\n`);
         },

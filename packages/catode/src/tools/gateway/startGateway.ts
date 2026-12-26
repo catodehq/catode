@@ -1,9 +1,9 @@
 import type { ToolContext } from '@/cli';
 import {
-  pluginsToLeaveOut,
-  recordLeftOutPlugins,
+  pluginStartFailures,
+  recordPluginStartFailures,
 } from '@/core/plugin';
-import type { LeftOutPlugin } from '@/core/plugin';
+import type { PluginStartFailure } from '@/core/plugin';
 import type { App } from '@/createApp';
 
 export type GatewayStart = {
@@ -13,13 +13,13 @@ export type GatewayStart = {
 
 function report(
   app: App,
-  leftOut: readonly LeftOutPlugin[],
+  startFailures: readonly PluginStartFailure[],
 ): void {
   for (const {
     plugin,
     phase,
     message,
-  } of leftOut) {
+  } of startFailures) {
     app.logger.error(
       {
         plugin,
@@ -34,12 +34,12 @@ function report(
 
 async function record(
   app: App,
-  leftOut: readonly LeftOutPlugin[],
+  startFailures: readonly PluginStartFailure[],
 ): Promise<void> {
   try {
-    await recordLeftOutPlugins(
+    await recordPluginStartFailures(
       app.dataDir,
-      leftOut,
+      startFailures,
     );
   } catch (error) {
     app.logger.warn(
@@ -55,7 +55,7 @@ async function record(
  * `createApp` builds every registry from nothing, so nothing the plugin registered remains.
  */
 export async function startGateway(ctx: Pick<ToolContext, 'plugins' | 'optionalPlugins' | 'buildApp'>): Promise<GatewayStart> {
-  const leftOut: LeftOutPlugin[] = [];
+  const startFailures: PluginStartFailure[] = [];
   let plugins = ctx.plugins;
   let app = await ctx.buildApp();
   for (;;) {
@@ -64,10 +64,10 @@ export async function startGateway(ctx: Pick<ToolContext, 'plugins' | 'optionalP
       (error: unknown) => ({ error }),
     );
     if (failed === undefined) {
-      if (leftOut.length === 0) {
+      if (startFailures.length === 0) {
         await record(
           app,
-          leftOut,
+          startFailures,
         );
       }
       return {
@@ -75,13 +75,13 @@ export async function startGateway(ctx: Pick<ToolContext, 'plugins' | 'optionalP
         isStarted: true,
       };
     }
-    const dropped = pluginsToLeaveOut({
-      failure: app.startFailure(),
+    const newFailures = pluginStartFailures({
+      failedStart: app.failedStart(),
       error: failed.error,
       plugins,
       optional: ctx.optionalPlugins,
     });
-    if (dropped.length === 0) {
+    if (newFailures.length === 0) {
       return {
         app,
         isStarted: false,
@@ -89,14 +89,14 @@ export async function startGateway(ctx: Pick<ToolContext, 'plugins' | 'optionalP
     }
     report(
       app,
-      dropped,
+      newFailures,
     );
-    leftOut.push(...dropped);
+    startFailures.push(...newFailures);
     await record(
       app,
-      leftOut,
+      startFailures,
     );
-    plugins = plugins.filter((plugin) => !dropped.some((entry) => entry.plugin === plugin.name));
+    plugins = plugins.filter((plugin) => !newFailures.some((entry) => entry.plugin === plugin.name));
     app = await ctx.buildApp({
       plugins,
       logger: app.logger,

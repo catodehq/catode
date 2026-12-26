@@ -124,7 +124,7 @@ describe(
     );
 
     describe(
-      'startFailure',
+      'failedStart',
       () => {
         const failed = async (
           plugins: Plugin[],
@@ -150,9 +150,9 @@ describe(
               logger: silentLogger,
               plugins: [counterPlugin],
             });
-            expect(app.startFailure()).toBeUndefined();
+            expect(app.failedStart()).toBeUndefined();
             await app.start();
-            expect(app.startFailure()).toBeUndefined();
+            expect(app.failedStart()).toBeUndefined();
           },
         );
 
@@ -168,7 +168,7 @@ describe(
                 },
               },
             ]);
-            expect(failing.startFailure()).toEqual({
+            expect(failing.failedStart()).toEqual({
               phase: 'onStart',
               plugins: ['failing'],
             });
@@ -192,7 +192,7 @@ describe(
               },
               { name: 'contributor' },
             ]);
-            expect(failing.startFailure()).toEqual({
+            expect(failing.failedStart()).toEqual({
               phase: 'onStart',
               plugins: [
                 'transport',
@@ -212,7 +212,7 @@ describe(
                 dependencies: ['gone'],
               },
             ]);
-            expect(failing.startFailure()).toEqual({
+            expect(failing.failedStart()).toEqual({
               phase: 'dependency',
               plugins: ['needs-gone'],
             });
@@ -236,7 +236,7 @@ describe(
                 },
               },
             ]);
-            expect(failing.startFailure()).toEqual({
+            expect(failing.failedStart()).toEqual({
               phase: 'onRegister',
               plugins: ['reads-gone'],
             });
@@ -293,7 +293,7 @@ describe(
               ],
               { strict: { size: 'large' } },
             );
-            expect(failing.startFailure()).toEqual({
+            expect(failing.failedStart()).toEqual({
               phase: 'config',
               plugins: ['strict'],
             });
@@ -319,7 +319,7 @@ describe(
                 'rest-api': { trustProxy: ['10.0.0.0/8'] },
               },
             );
-            expect(failing.startFailure()).toEqual({
+            expect(failing.failedStart()).toEqual({
               phase: 'config',
               plugins: ['rest-api'],
             });

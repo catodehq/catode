@@ -917,7 +917,7 @@ describe(
     );
 
     describe(
-      'startFailure',
+      'failedStart',
       () => {
         const managerWith = async (plugins: Plugin[]): Promise<PluginManager> => {
           const harness = await createTestHarness({ prefix: 'catode-pm-' });
@@ -934,7 +934,7 @@ describe(
           async () => {
             const manager = await managerWith([{ name: 'a' }]);
             await manager.startAll();
-            expect(manager.startFailure()).toBeUndefined();
+            expect(manager.failedStart()).toBeUndefined();
           },
         );
 
@@ -957,7 +957,7 @@ describe(
               },
             ]);
             await expect(manager.setupAll()).rejects.toBe(thrown);
-            expect(manager.startFailure()).toEqual({
+            expect(manager.failedStart()).toEqual({
               phase: 'onRegister',
               plugins: ['b'],
             });
@@ -978,7 +978,7 @@ describe(
               { name: 'c' },
             ]);
             await expect(manager.startAll()).rejects.toMatchObject({ name: 'PluginStartFailedError' });
-            expect(manager.startFailure()).toEqual({
+            expect(manager.failedStart()).toEqual({
               phase: 'onStart',
               plugins: ['b'],
             });
@@ -1002,7 +1002,7 @@ describe(
                 missing: 'gone',
               },
             });
-            expect(manager.startFailure()).toEqual({
+            expect(manager.failedStart()).toEqual({
               phase: 'dependency',
               plugins: [],
             });
@@ -1027,7 +1027,7 @@ describe(
               },
             ]);
             await expect(manager.setupAll()).rejects.toMatchObject({ name: 'PluginDependencyCycleError' });
-            expect(manager.startFailure()).toEqual({
+            expect(manager.failedStart()).toEqual({
               phase: 'dependency',
               plugins: [
                 'a',
@@ -1072,7 +1072,7 @@ describe(
                 plugin: 'b',
               },
             });
-            expect(manager.startFailure()).toEqual({
+            expect(manager.failedStart()).toEqual({
               phase: 'onRegister',
               plugins: [],
             });
@@ -1100,7 +1100,7 @@ describe(
               name: 'QuerySliceMissingError',
               metadata: { plugin: 'b' },
             });
-            expect(manager.startFailure()).toEqual({
+            expect(manager.failedStart()).toEqual({
               phase: 'onStart',
               plugins: ['b'],
             });

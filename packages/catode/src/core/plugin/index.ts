@@ -3,17 +3,17 @@ export {
   PLUGIN_NAME_RULE,
 } from './pluginName';
 export {
-  describeLeftOut,
-  pluginsToLeaveOut,
-  readLeftOutPlugins,
-  recordLeftOutPlugins,
-} from './leftOut';
-export type { LeftOutPlugin } from './leftOut';
+  describeStartFailure,
+  pluginStartFailures,
+  readPluginStartFailures,
+  recordPluginStartFailures,
+} from './startFailures';
+export type { PluginStartFailure } from './startFailures';
 export { PluginManager } from './PluginManager';
 export type {
   ManagerContext,
   PluginManagerOptions,
-  StartFailure,
+  FailedStart,
   StartPhase,
 } from './PluginManager';
 export type {

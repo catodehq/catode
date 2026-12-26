@@ -14,12 +14,12 @@ import {
 } from 'vitest';
 import { runCli } from '@/cli';
 import { installPlugin } from '@/core/installedPlugins';
-import { recordLeftOutPlugins } from '@/core/plugin';
-import type { LeftOutPlugin } from '@/core/plugin';
+import { recordPluginStartFailures } from '@/core/plugin';
+import type { PluginStartFailure } from '@/core/plugin';
 import { writePackage } from '@/test-fixtures/pluginPackage';
 import { formatInstalledPlugins } from './PluginsTool';
 
-const leftOutBoom: LeftOutPlugin = {
+const boomStartFailure: PluginStartFailure = {
   plugin: 'boom',
   phase: 'onStart',
   message: 'start exploded',
@@ -60,7 +60,7 @@ describe(
               error: 'does not export a catode plugin',
             },
           ],
-          [leftOutBoom],
+          [boomStartFailure],
         )).toEqual([
           'catode-plugin-boom@1.0.0  enabled  plugin \'boom\'  left out at the last gateway start (onStart): start exploded',
           'catode-plugin-fine@2.0.0  enabled  plugin \'fine\'',
@@ -115,9 +115,9 @@ describe(
           ),
           source,
         );
-        await recordLeftOutPlugins(
+        await recordPluginStartFailures(
           dataDir,
-          [leftOutBoom],
+          [boomStartFailure],
         );
         const stdout: string[] = [];
         vi.spyOn(

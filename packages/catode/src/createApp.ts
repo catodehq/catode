@@ -17,7 +17,7 @@ import type { PluginMethods } from '@/core/method';
 import { PluginManager } from '@/core/plugin';
 import type {
   Plugin,
-  StartFailure,
+  FailedStart,
 } from '@/core/plugin';
 import { QueryRegistry } from '@/core/query';
 import { Scheduler } from '@/core/scheduler';
@@ -51,7 +51,7 @@ export type App = {
    * direct first (the plugin whose hook threw, then the plugin the error names in
    * `metadata.plugin`). Undefined when the failure is not about a plugin.
    */
-  startFailure(): StartFailure | undefined;
+  failedStart(): FailedStart | undefined;
   bus: EventBus;
   store: Store;
   commands: CommandRegistry;
@@ -241,7 +241,7 @@ export async function createApp(options: CreateAppOptions): Promise<App> {
     }
   };
 
-  let startFailure: StartFailure | undefined;
+  let failedStart: FailedStart | undefined;
   const start = async (): Promise<void> => {
     let isConfigChecked = false;
     try {
@@ -255,10 +255,10 @@ export async function createApp(options: CreateAppOptions): Promise<App> {
       // After startAll — settings schemas registered in onStart (post-rehydrate) are captured here.
       await writeRuntimeSchemas();
     } catch (error) {
-      startFailure = withPluginNamedBy(
+      failedStart = withPluginNamedBy(
         error,
         isConfigChecked
-          ? manager.startFailure()
+          ? manager.failedStart()
           : {
               phase: 'config',
               plugins: [],
@@ -280,7 +280,7 @@ export async function createApp(options: CreateAppOptions): Promise<App> {
   return {
     start,
     stop,
-    startFailure: () => startFailure,
+    failedStart: () => failedStart,
     bus,
     store,
     commands,
@@ -299,8 +299,8 @@ export async function createApp(options: CreateAppOptions): Promise<App> {
 
 function withPluginNamedBy(
   error: unknown,
-  failure: StartFailure | undefined,
-): StartFailure | undefined {
+  failure: FailedStart | undefined,
+): FailedStart | undefined {
   const named = isAppError(error) ? error.metadata?.['plugin'] : undefined;
   const plugins = [
     ...new Set([

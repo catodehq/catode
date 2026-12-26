@@ -27,7 +27,7 @@ import {
 } from '@/core/installedPlugins';
 import { writeRegistry } from '@/core/installedPlugins/registry';
 import { createLogger } from '@/core/logger';
-import { recordLeftOutPlugins } from '@/core/plugin';
+import { recordPluginStartFailures } from '@/core/plugin';
 import type {
   Plugin,
   PluginCheck,
@@ -132,7 +132,7 @@ describe(
     it(
       'warns about a plugin the last gateway start left out, and not about one that is gone since',
       async () => {
-        await recordLeftOutPlugins(
+        await recordPluginStartFailures(
           dataDir,
           [
             {
@@ -156,9 +156,9 @@ describe(
         ));
 
         expect(result.exitCode).toBe(0);
-        expect(result.checks.filter((check) => check.name.startsWith('left-out:'))).toEqual([
+        expect(result.checks.filter((check) => check.name.startsWith('start-failure:'))).toEqual([
           {
-            name: 'left-out:boom',
+            name: 'start-failure:boom',
             status: 'warn',
             message: 'Plugin \'boom\' was left out at the last gateway start (onStart): start exploded',
           },
@@ -186,7 +186,7 @@ describe(
           await resolvePluginsDir(argv),
           source,
         );
-        await recordLeftOutPlugins(
+        await recordPluginStartFailures(
           dataDir,
           [
             {
@@ -203,7 +203,7 @@ describe(
           { 'data-dir': dataDir },
         ));
 
-        expect(result.checks.find((check) => check.name === 'left-out:boom')?.message)
+        expect(result.checks.find((check) => check.name === 'start-failure:boom')?.message)
           .toBe('Plugin \'boom\' (installed package catode-plugin-boom) was left out at the last gateway start (onStart): start exploded');
       },
       60_000,

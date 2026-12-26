@@ -23,9 +23,9 @@ import {
 } from 'vitest';
 import { cmd } from '@/core/command';
 import type { Logger } from '@/core/logger';
-import { readLeftOutPlugins } from '@/core/plugin';
+import { readPluginStartFailures } from '@/core/plugin';
 import type {
-  LeftOutPlugin,
+  PluginStartFailure,
   Plugin,
 } from '@/core/plugin';
 import { z } from '@/core/zod';
@@ -121,7 +121,7 @@ describe(
       'plugin-start-failures.json',
     );
 
-    const recorded = (): Promise<LeftOutPlugin[]> => readLeftOutPlugins(dataDir);
+    const recorded = (): Promise<PluginStartFailure[]> => readPluginStartFailures(dataDir);
 
     const hasRecord = (): Promise<boolean> => access(reportPath()).then(
       () => true,
@@ -202,10 +202,10 @@ describe(
           ],
           ['boom'],
         );
-        const leftOut = await recorded();
+        const startFailures = await recorded();
 
         expect(isStarted).toBe(true);
-        expect(leftOut).toEqual([
+        expect(startFailures).toEqual([
           {
             plugin: 'boom',
             phase: 'onStart',
@@ -286,10 +286,10 @@ describe(
           ],
           ['boom'],
         );
-        const leftOut = await recorded();
+        const startFailures = await recorded();
 
         expect(isStarted).toBe(true);
-        expect(leftOut).toMatchObject([
+        expect(startFailures).toMatchObject([
           {
             plugin: 'boom',
             phase: 'onRegister',
@@ -314,10 +314,10 @@ describe(
           ],
           ['needs-gone'],
         );
-        const leftOut = await recorded();
+        const startFailures = await recorded();
 
         expect(isStarted).toBe(true);
-        expect(leftOut).toMatchObject([
+        expect(startFailures).toMatchObject([
           {
             plugin: 'needs-gone',
             phase: 'dependency',
@@ -354,11 +354,11 @@ describe(
             'fine',
           ],
         );
-        const leftOut = await recorded();
+        const startFailures = await recorded();
 
         expect(isStarted).toBe(true);
         expect(builds).toHaveLength(2);
-        expect(leftOut).toMatchObject([
+        expect(startFailures).toMatchObject([
           {
             plugin: 'boom',
             phase: 'onStart',
@@ -404,11 +404,11 @@ describe(
             'boom-b',
           ],
         );
-        const leftOut = await recorded();
+        const startFailures = await recorded();
 
         expect(isStarted).toBe(true);
         expect(builds).toHaveLength(3);
-        expect(leftOut.map((entry) => entry.plugin)).toEqual([
+        expect(startFailures.map((entry) => entry.plugin)).toEqual([
           'boom-a',
           'boom-b',
         ]);
@@ -442,11 +442,11 @@ describe(
             'b',
           ],
         );
-        const leftOut = await recorded();
+        const startFailures = await recorded();
 
         expect(isStarted).toBe(true);
         expect(builds).toHaveLength(2);
-        expect(leftOut).toMatchObject([
+        expect(startFailures).toMatchObject([
           {
             plugin: 'a',
             phase: 'dependency',
@@ -475,16 +475,16 @@ describe(
           ['strict'],
           { strict: { size: 'large' } },
         );
-        const leftOut = await recorded();
+        const startFailures = await recorded();
 
         expect(isStarted).toBe(true);
-        expect(leftOut).toMatchObject([
+        expect(startFailures).toMatchObject([
           {
             plugin: 'strict',
             phase: 'config',
           },
         ]);
-        expect(leftOut[0]?.message).toMatch(/^Invalid config for 'strict'/u);
+        expect(startFailures[0]?.message).toMatch(/^Invalid config for 'strict'/u);
       },
     );
 
@@ -510,10 +510,10 @@ describe(
           ['bad-routes'],
           restConfig,
         );
-        const leftOut = await recorded();
+        const startFailures = await recorded();
 
         expect(isStarted).toBe(true);
-        expect(leftOut).toMatchObject([
+        expect(startFailures).toMatchObject([
           {
             plugin: 'bad-routes',
             phase: 'onStart',
@@ -575,10 +575,10 @@ describe(
           [plugin.name],
           restConfig,
         );
-        const leftOut = await recorded();
+        const startFailures = await recorded();
 
         expect(isStarted).toBe(true);
-        expect(leftOut).toMatchObject([
+        expect(startFailures).toMatchObject([
           {
             plugin: plugin.name,
             phase: 'onStart',
@@ -625,10 +625,10 @@ describe(
           [plugin.name],
           bridgeConfig,
         );
-        const leftOut = await recorded();
+        const startFailures = await recorded();
 
         expect(isStarted).toBe(true);
-        expect(leftOut).toMatchObject([
+        expect(startFailures).toMatchObject([
           {
             plugin: plugin.name,
             phase: 'onStart',
@@ -718,11 +718,11 @@ describe(
             'reads-boom',
           ],
         );
-        const leftOut = await recorded();
+        const startFailures = await recorded();
 
         expect(isStarted).toBe(true);
         expect(builds).toHaveLength(3);
-        expect(leftOut).toMatchObject([
+        expect(startFailures).toMatchObject([
           {
             plugin: 'boom',
             phase: 'onStart',
@@ -795,11 +795,11 @@ describe(
           ],
           ['boom'],
         );
-        const leftOut = await recorded();
+        const startFailures = await recorded();
 
         expect(isStarted).toBe(false);
         expect(builds).toHaveLength(2);
-        expect(leftOut.map((entry) => entry.plugin)).toEqual(['boom']);
+        expect(startFailures.map((entry) => entry.plugin)).toEqual(['boom']);
       },
     );
 
@@ -959,10 +959,10 @@ describe(
                 },
               },
             );
-            const leftOut = await recorded();
+            const startFailures = await recorded();
 
             expect(isStarted).toBe(true);
-            expect(leftOut.map((entry) => entry.plugin)).toEqual(['boom']);
+            expect(startFailures.map((entry) => entry.plugin)).toEqual(['boom']);
             expect(bundledStarts).toHaveBeenCalledTimes(2);
             expect(errorLines()).toHaveLength(2);
 

@@ -48,7 +48,7 @@ export type StartPhase = typeof START_PHASES[number];
  * of the hook that threw, or the members of a dependency cycle. Any other error names its
  * plugin itself, in `metadata.plugin`.
  */
-export type StartFailure = {
+export type FailedStart = {
   phase: StartPhase;
   plugins: string[];
 };
@@ -61,7 +61,7 @@ export class PluginManager {
   private readonly cleanups = new Map<string, CleanupFunction[]>();
   private readonly shutdownStepTimeoutMs: number;
   private setupDone = false;
-  private failure: StartFailure | undefined;
+  private failure: FailedStart | undefined;
 
   constructor(
     private readonly context: ManagerContext,
@@ -98,7 +98,7 @@ export class PluginManager {
   }
 
   /** After `setupAll` or `startAll` has thrown: the hook or dependency check that failed. */
-  startFailure(): StartFailure | undefined {
+  failedStart(): FailedStart | undefined {
     return this.failure;
   }
 

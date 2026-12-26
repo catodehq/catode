@@ -15,15 +15,15 @@ import {
 } from 'vitest';
 import { createError } from '@/lib/errors';
 import {
-  pluginsToLeaveOut,
-  readLeftOutPlugins,
-  recordLeftOutPlugins,
-} from './leftOut';
-import type { LeftOutPlugin } from './leftOut';
+  pluginStartFailures,
+  readPluginStartFailures,
+  recordPluginStartFailures,
+} from './startFailures';
+import type { PluginStartFailure } from './startFailures';
 import type { Plugin } from './types';
 
 describe(
-  'pluginsToLeaveOut',
+  'pluginStartFailures',
   () => {
     const plugins: Plugin[] = [
       { name: 'bundled' },
@@ -52,8 +52,8 @@ describe(
     it(
       'leaves out nothing when the failure is about no plugin',
       () => {
-        expect(pluginsToLeaveOut({
-          failure: undefined,
+        expect(pluginStartFailures({
+          failedStart: undefined,
           error,
           plugins,
           optional,
@@ -64,8 +64,8 @@ describe(
     it(
       'leaves out nothing when no plugin the failure is about is optional',
       () => {
-        expect(pluginsToLeaveOut({
-          failure: {
+        expect(pluginStartFailures({
+          failedStart: {
             phase: 'onStart',
             plugins: ['bundled'],
           },
@@ -79,8 +79,8 @@ describe(
     it(
       'leaves out nothing when the optional plugin the failure is about is not among the plugins',
       () => {
-        expect(pluginsToLeaveOut({
-          failure: {
+        expect(pluginStartFailures({
+          failedStart: {
             phase: 'onStart',
             plugins: [
               'bundled',
@@ -97,8 +97,8 @@ describe(
     it(
       'leaves out the first optional plugin the failure is about, with the error\'s message without its component',
       () => {
-        expect(pluginsToLeaveOut({
-          failure: {
+        expect(pluginStartFailures({
+          failedStart: {
             phase: 'onStart',
             plugins: [
               'bundled',
@@ -123,8 +123,8 @@ describe(
     it(
       'leaves out the optional plugins that depend on it, and no plugin that is not optional',
       () => {
-        expect(pluginsToLeaveOut({
-          failure: {
+        expect(pluginStartFailures({
+          failedStart: {
             phase: 'onRegister',
             plugins: ['a'],
           },
@@ -160,7 +160,7 @@ describe(
   'the record of plugins left out',
   () => {
     let dataDir: string;
-    const leftOut: LeftOutPlugin[] = [
+    const startFailures: PluginStartFailure[] = [
       {
         plugin: 'boom',
         phase: 'onStart',
@@ -172,7 +172,7 @@ describe(
     beforeEach(async () => {
       dataDir = await mkdtemp(join(
         tmpdir(),
-        'catode-left-out-',
+        'catode-start-failures-',
       ));
     });
 
@@ -189,34 +189,34 @@ describe(
     it(
       'is read back as it was written',
       async () => {
-        await recordLeftOutPlugins(
+        await recordPluginStartFailures(
           dataDir,
-          leftOut,
+          startFailures,
         );
-        expect(await readLeftOutPlugins(dataDir)).toEqual(leftOut);
+        expect(await readPluginStartFailures(dataDir)).toEqual(startFailures);
       },
     );
 
     it(
       'is removed, not written empty, when nothing was left out',
       async () => {
-        await recordLeftOutPlugins(
+        await recordPluginStartFailures(
           dataDir,
-          leftOut,
+          startFailures,
         );
-        await recordLeftOutPlugins(
+        await recordPluginStartFailures(
           dataDir,
           [],
         );
         expect(await readdir(dataDir)).toEqual([]);
-        expect(await readLeftOutPlugins(dataDir)).toEqual([]);
+        expect(await readPluginStartFailures(dataDir)).toEqual([]);
       },
     );
 
     it(
       'writes nothing when nothing was left out and there is no record',
       async () => {
-        await recordLeftOutPlugins(
+        await recordPluginStartFailures(
           dataDir,
           [],
         );
@@ -227,12 +227,12 @@ describe(
     it(
       'is empty when no gateway has written one',
       async () => {
-        expect(await readLeftOutPlugins(dataDir)).toEqual([]);
+        expect(await readPluginStartFailures(dataDir)).toEqual([]);
       },
     );
 
     it(
-      'is empty when the file does not hold a list of left-out plugins',
+      'is empty when the file does not hold a list of start failures',
       async () => {
         await writeFile(
           join(
@@ -241,7 +241,7 @@ describe(
           ),
           '{"plugin":"boom"}',
         );
-        expect(await readLeftOutPlugins(dataDir)).toEqual([]);
+        expect(await readPluginStartFailures(dataDir)).toEqual([]);
       },
     );
   },
