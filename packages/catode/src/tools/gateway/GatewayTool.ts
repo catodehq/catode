@@ -1,26 +1,9 @@
 import type { Tool } from '@/cli';
+import { exitAfter } from '@/cli/exitAfter';
 import { ensureAppError } from '@/lib/errors';
 import { startGateway } from './startGateway';
 
 const EXIT_DEADLINE_MS = 5000;
-
-/**
- * A stopped gateway must end its process: a handle some plugin left open would
- * keep it alive, and a service manager would go on reporting it as running.
- * The timer is unreferenced, so it only ever fires in that case.
- */
-export function exitAfter(
-  deadlineMs: number,
-  onStuck: () => void,
-): void {
-  setTimeout(
-    () => {
-      onStuck();
-      process.exit();
-    },
-    deadlineMs,
-  ).unref();
-}
 
 export const gatewayTool: Tool = {
   name: 'gateway',

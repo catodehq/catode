@@ -17,6 +17,9 @@ export type {
 export type {
   CleanupFunction,
   Plugin,
+  PluginCheck,
+  PluginCheckContext,
+  PluginCheckResult,
   PluginContext,
 } from './core/plugin';
 export type { Logger } from './core/logger';
