@@ -16,6 +16,7 @@ import {
   Form,
   Row,
 } from '@/components/ui/flow';
+import { Picker } from '@/components/ui/Picker';
 import { Select } from '@/components/ui/Select';
 import { channelOptions } from '@/lib/channels';
 import { createFormErrors } from '@/lib/createFormErrors';
@@ -164,7 +165,7 @@ export function DisplayForm(props: Props): JSX.Element {
           onInput={(e) => setOutput(e.currentTarget.value)}
         />
       </Show>
-      <Select
+      <Picker
         label="Channel"
         value={channel()}
         error={errors.of('channel')}

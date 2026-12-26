@@ -1,5 +1,5 @@
 import type { Channel } from '@/api/types';
-import type { SelectOption } from '@/components/ui/Select';
+import type { ComboboxOption } from '@/lib/filterOptions';
 
 const MANAGED_PROVIDER = 'managed-channels';
 
@@ -22,10 +22,11 @@ export const providerOf = (name: string): string | undefined => (name.includes('
 export function channelOptions(
   channels: readonly Channel[],
   current?: string,
-): SelectOption[] {
-  const options = channels.map((channel): SelectOption => ({
+): ComboboxOption[] {
+  const options = channels.map((channel): ComboboxOption => ({
     value: channel.name,
     label: shortChannelName(channel.name),
+    note: channel.url,
     group: channelGroup(channel),
   }));
   return current === undefined || current === '' || channels.some((channel) => channel.name === current)
