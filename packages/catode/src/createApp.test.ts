@@ -221,12 +221,32 @@ describe(
         expect(sent).toEqual(['main sent hello']);
         expect(received).toHaveLength(2);
         expect(received[1]).toBe(received[0]);
-        expect(await app.methods.call('acme:session')).toBe(received[0]);
+        expect(await app.methods.acme.getSession()).toBe(received[0]);
       },
     );
 
     it(
-      'fails the start when a plugin calls a method nobody registered',
+      'fails the start when a plugin calls the methods of a plugin that provides none',
+      async () => {
+        const { consumer } = createSessionPlugins();
+        app = await createApp({
+          configRaw: { 'data-dir': dataDir },
+          logger: silentLogger,
+          plugins: [
+            consumer,
+            { name: 'acme' },
+          ],
+        });
+
+        await expect(app.start()).rejects.toMatchObject({
+          name: 'MethodsNotProvidedError',
+          metadata: { plugin: 'acme' },
+        });
+      },
+    );
+
+    it(
+      'fails the start with a TypeError as cause when a plugin calls the methods of a plugin that is not registered and not a dependency',
       async () => {
         const { consumer } = createSessionPlugins();
         app = await createApp({
@@ -241,8 +261,9 @@ describe(
         });
 
         await expect(app.start()).rejects.toMatchObject({
-          name: 'MethodNotRegisteredError',
-          metadata: { method: 'acme:session' },
+          name: 'PluginStartFailedError',
+          metadata: { plugin: 'acme-user' },
+          cause: expect.any(TypeError),
         });
       },
     );

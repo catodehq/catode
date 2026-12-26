@@ -7,12 +7,10 @@ import {
 } from 'vitest';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
-import { z } from '@/core/zod';
 import { createSessionPlugins } from '@/test-fixtures/sessionPlugins';
 import { buildServer } from './runtime';
 
 type Api = Awaited<ReturnType<typeof buildServer>>;
-type InjectResponse = Awaited<ReturnType<Api['inject']>>;
 
 describe(
   'rest-api, a command whose handler calls a method',
@@ -20,15 +18,18 @@ describe(
     let harness: TestHarness;
     let api: Api;
 
-    const execute = (payload: Record<string, unknown>): Promise<InjectResponse> => api.inject({
-      method: 'POST',
-      url: '/api/v1/commands',
-      payload,
-    });
-
     beforeEach(async () => {
-      harness = await createTestHarness({ prefix: 'catode-restapi-methods-' });
-      const { consumer } = createSessionPlugins();
+      const {
+        provider,
+        consumer,
+      } = createSessionPlugins();
+      harness = await createTestHarness({
+        prefix: 'catode-restapi-methods-',
+        plugins: [
+          provider,
+          consumer,
+        ],
+      });
       await consumer.onRegister?.(harness.pluginContextFor(consumer.name));
       api = await buildServer(
         harness.pluginContextFor('rest-api'),
@@ -47,37 +48,22 @@ describe(
     });
 
     it(
-      'answers 500 when no plugin registered the method',
+      'answers 500 when the plugin has provided no methods',
       async () => {
-        const response = await execute({ 'acme-user:send': { text: 'hello' } });
+        const response = await api.inject({
+          method: 'POST',
+          url: '/api/v1/commands',
+          payload: { 'acme-user:send': { text: 'hello' } },
+        });
         expect(response.statusCode).toBe(500);
         expect(response.json()).toMatchObject({
           error: {
-            name: 'MethodNotRegisteredError',
-            code: 'method_not_registered',
-            message: 'No plugin registered a method \'acme:session\'',
+            name: 'MethodsNotProvidedError',
+            code: 'methods_not_provided',
+            message: 'Plugin \'acme\' has provided no methods. A plugin that calls them lists \'acme\' in its dependencies',
             statusCode: 500,
           },
         });
-      },
-    );
-
-    it(
-      'answers 500 without issues when the method rejects the args the handler passed',
-      async () => {
-        harness.methods.register({
-          name: 'acme:session',
-          schema: z.object({ account: z.number() }),
-          handler: () => undefined,
-        });
-        const response = await execute({ 'acme-user:send': { text: 'hello' } });
-        expect(response.statusCode).toBe(500);
-        const { error } = response.json<{ error: Record<string, unknown> }>();
-        expect(error).toMatchObject({
-          name: 'MethodArgsRejectedError',
-          statusCode: 500,
-        });
-        expect(error).not.toHaveProperty('issues');
       },
     );
   },

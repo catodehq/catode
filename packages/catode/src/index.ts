@@ -52,7 +52,7 @@ export type {
   QueryRegistryOptions,
 } from './core/query';
 export { MethodRegistry } from './core/method';
-export type { MethodDefinition } from './core/method';
+export type { PluginMethods } from './core/method';
 export {
   Store,
   createReducer,

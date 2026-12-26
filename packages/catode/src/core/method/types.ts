@@ -1,13 +1,7 @@
-import type * as z from 'zod';
+import type { MethodMap } from '@catode/catode';
 
-/**
- * A function one plugin offers to the other plugins of the same gateway process.
- * No transport offers a method and nothing authorizes a call: what an operator or a client should reach is a command or a query.
- */
-export type MethodDefinition<S extends z.ZodType = z.ZodType> = {
-  name: string;
-  /** Checked on every call. Use `z.custom` or `z.any` for a field that holds an object with functions. */
-  schema: S;
-  /** May return a promise. What it throws reaches the caller unchanged. */
-  handler: (args: z.infer<S>) => unknown;
+export type MethodSet = Record<string, (...args: never[]) => unknown>;
+
+export type PluginMethods = {
+  readonly [P in keyof MethodMap]: Readonly<MethodMap[P]>;
 };

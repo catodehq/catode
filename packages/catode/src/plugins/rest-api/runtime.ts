@@ -516,7 +516,7 @@ function formatError(
       error,
       fastifyStatus,
     );
-    const issues = statusCode === 400 ? causeIssues(error) : [];
+    const issues = causeIssues(error);
     reply.code(statusCode);
     return {
       error: {

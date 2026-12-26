@@ -6,15 +6,14 @@ export type Session = {
   send: (text: string) => string;
 };
 
-export const sessionArgsSchema = z.object({ account: z.string().default('main') });
+export type AcmeMethods = {
+  getSession: (account?: string) => Promise<Session>;
+};
 
 declare module '@catode/catode' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface MethodMap {
-    'acme:session': {
-      args: z.input<typeof sessionArgsSchema>;
-      result: Session;
-    };
+    acme: AcmeMethods;
   }
 }
 
@@ -33,34 +32,34 @@ export type SessionPlugins = {
 };
 
 /**
- * `acme` offers the method `acme:session`, which opens one session per account and returns it again on later calls.
- * `acme-user` depends on it and calls the method in `onStart` and in its command `acme-user:send`.
+ * `acme` provides `getSession`, which opens one session per account and returns it again on later calls.
+ * `acme-user` depends on it and calls `getSession` in `onStart` and in its command `acme-user:send`.
  */
 export function createSessionPlugins(): SessionPlugins {
   const sessions = new Map<string, Session>();
   const received: Session[] = [];
   const sent: string[] = [];
 
+  const methods: AcmeMethods = {
+    getSession: async (account = 'main') => {
+      const open = sessions.get(account);
+      if (open !== undefined) {
+        return open;
+      }
+      const session = createSession(account);
+      sessions.set(
+        account,
+        session,
+      );
+      return session;
+    },
+  };
+
   const provider: Plugin = {
     name: 'acme',
 
     onRegister(context) {
-      context.methods.register({
-        name: 'acme:session',
-        schema: sessionArgsSchema,
-        handler: async ({ account }) => {
-          const open = sessions.get(account);
-          if (open !== undefined) {
-            return open;
-          }
-          const session = createSession(account);
-          sessions.set(
-            account,
-            session,
-          );
-          return session;
-        },
-      });
+      context.provideMethods(methods);
     },
   };
 
@@ -73,7 +72,7 @@ export function createSessionPlugins(): SessionPlugins {
         name: 'acme-user:send',
         schema: z.object({ text: z.string() }),
         handler: async ({ text }) => {
-          const session = await context.methods.call('acme:session');
+          const session = await context.methods.acme.getSession();
           received.push(session);
           sent.push(session.send(text));
         },
@@ -81,7 +80,7 @@ export function createSessionPlugins(): SessionPlugins {
     },
 
     async onStart(context) {
-      received.push(await context.methods.call('acme:session'));
+      received.push(await context.methods.acme.getSession());
     },
   };
 

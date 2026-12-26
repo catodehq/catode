@@ -1,59 +1,66 @@
-import { describeIssues } from '@/core/utils';
-import type { ArgsParameter } from '@/core/utils';
-import type { z } from '@/core/zod';
 import { createError } from '@/lib/errors';
-import type { MethodMap } from '@catode/catode';
-import type { MethodDefinition } from './types';
+import type {
+  MethodSet,
+  PluginMethods,
+} from './types';
 
 export class MethodRegistry {
-  private readonly definitions = new Map<string, MethodDefinition>();
+  readonly byPlugin = Object.create(null) as PluginMethods;
 
-  register<S extends z.ZodType>(definition: MethodDefinition<S>): void {
-    if (this.definitions.has(definition.name)) {
-      throw createError({
-        name: 'MethodAlreadyRegisteredError',
-        component: 'method',
-        message: `Method '${definition.name}' already registered`,
-        metadata: { method: definition.name },
-      });
+  reserve(plugin: string): void {
+    if (Object.hasOwn(
+      this.byPlugin,
+      plugin,
+    )) {
+      return;
     }
-    this.definitions.set(
-      definition.name,
-      definition as MethodDefinition,
+    Object.defineProperty(
+      this.byPlugin,
+      plugin,
+      {
+        configurable: true,
+        // Comparing, printing or serializing `byPlugin` must not run the getter.
+        enumerable: false,
+        get: () => {
+          throw createError({
+            name: 'MethodsNotProvidedError',
+            component: 'method',
+            message: `Plugin '${plugin}' has provided no methods. A plugin that calls them lists '${plugin}' in its dependencies`,
+            metadata: { plugin },
+          });
+        },
+      },
     );
   }
 
-  call<K extends keyof MethodMap>(
-    name: K,
-    ...args: ArgsParameter<MethodMap[K]['args']>
-  ): Promise<MethodMap[K]['result']>;
-  call<N extends string>(
-    name: string extends N ? N : never,
-    args?: Record<string, unknown>,
-  ): Promise<unknown>;
-  async call(
-    name: string,
-    args: unknown = {},
-  ): Promise<unknown> {
-    const definition = this.definitions.get(name);
-    if (!definition) {
+  provide(
+    plugin: string,
+    methods: MethodSet,
+  ): void {
+    if (this.hasProvided(plugin)) {
       throw createError({
-        name: 'MethodNotRegisteredError',
+        name: 'MethodsAlreadyProvidedError',
         component: 'method',
-        message: `No plugin registered a method '${name}'`,
-        metadata: { method: name },
+        message: `Plugin '${plugin}' already provided its methods`,
+        metadata: { plugin },
       });
     }
-    const parsed = definition.schema.safeParse(args);
-    if (!parsed.success) {
-      throw createError({
-        name: 'MethodArgsRejectedError',
-        component: 'method',
-        message: `Method '${name}' rejected its args: ${describeIssues(parsed.error)}`,
-        cause: parsed.error,
-        metadata: { method: name },
-      });
-    }
-    return definition.handler(parsed.data);
+    Object.defineProperty(
+      this.byPlugin,
+      plugin,
+      {
+        configurable: false,
+        enumerable: true,
+        writable: false,
+        value: Object.freeze({ ...methods }),
+      },
+    );
+  }
+
+  private hasProvided(plugin: string): boolean {
+    return Object.getOwnPropertyDescriptor(
+      this.byPlugin,
+      plugin,
+    )?.value !== undefined;
   }
 }

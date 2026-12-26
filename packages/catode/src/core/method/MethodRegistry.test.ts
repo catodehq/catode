@@ -5,294 +5,171 @@ import {
   expect,
   it,
 } from 'vitest';
-import { z } from 'zod';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
-import { createError } from '@/lib/errors';
-import {
-  createSession,
-  sessionArgsSchema,
-} from '@/test-fixtures/sessionPlugins';
+import { createSession } from '@/test-fixtures/sessionPlugins';
+import type { AcmeMethods } from '@/test-fixtures/sessionPlugins';
 import { MethodRegistry } from './MethodRegistry';
-
-type Client = {
-  request: (path: string) => string;
-};
 
 describe(
   'MethodRegistry',
   () => {
-    let methods: MethodRegistry;
+    let registry: MethodRegistry;
 
-    const call = (
-      name: string,
-      args?: Record<string, unknown>,
-    ): Promise<unknown> => methods.call(
-      name,
-      args,
-    );
+    const session = createSession('main');
+    const acmeMethods: AcmeMethods = { getSession: async () => session };
 
-    const registerGreet = (): void => {
-      methods.register({
-        name: 'rooms:greet',
-        schema: z.object({
-          name: z.string(),
-          greeting: z.string().default('Hello'),
-        }),
-        handler: ({
-          name,
-          greeting,
-        }) => `${greeting}, ${name}`,
-      });
-    };
+    const readAcme = (): unknown => registry.byPlugin.acme;
 
     beforeEach(() => {
-      methods = new MethodRegistry();
+      registry = new MethodRegistry();
     });
 
     it(
-      'calls the handler with the parsed args and resolves with what it returns',
+      'offers what a plugin provided under the plugin\'s name',
       async () => {
-        registerGreet();
-        await expect(call(
-          'rooms:greet',
-          {
-            name: 'attic',
-            greeting: 'Welcome',
-          },
-        )).resolves.toBe('Welcome, attic');
+        registry.provide(
+          'acme',
+          acmeMethods,
+        );
+        expect(registry.byPlugin.acme.getSession).toBe(acmeMethods.getSession);
+        expect(await registry.byPlugin.acme.getSession()).toBe(session);
       },
     );
 
     it(
-      'fills schema defaults, also when no args are passed',
-      async () => {
-        registerGreet();
-        await expect(call(
-          'rooms:greet',
-          { name: 'attic' },
-        )).resolves.toBe('Hello, attic');
-        methods.register({
-          name: 'rooms:floor',
-          schema: z.object({ floor: z.number().int().default(0) }),
-          handler: ({ floor }) => floor,
-        });
-        await expect(call('rooms:floor')).resolves.toBe(0);
-      },
-    );
-
-    it(
-      'returns a promise for a synchronous handler and awaits an asynchronous one',
-      async () => {
-        methods.register({
-          name: 'rooms:sync',
-          schema: z.object({}),
-          handler: () => 'now',
-        });
-        methods.register({
-          name: 'rooms:async',
-          schema: z.object({}),
-          handler: async () => {
-            await new Promise((resolve) => {
-              setTimeout(
-                resolve,
-                1,
-              );
-            });
-            return 'later';
-          },
-        });
-        const pending = call('rooms:sync');
-        expect(pending).toBeInstanceOf(Promise);
-        await expect(pending).resolves.toBe('now');
-        await expect(call('rooms:async')).resolves.toBe('later');
-      },
-    );
-
-    it(
-      'refuses a second registration of a name',
+      'refuses a second set of methods from the same plugin',
       () => {
-        registerGreet();
-        expect(registerGreet).toThrow(expect.objectContaining({
-          name: 'MethodAlreadyRegisteredError',
-          component: 'method',
-          metadata: { method: 'rooms:greet' },
+        registry.provide(
+          'acme',
+          acmeMethods,
+        );
+        expect(() => registry.provide(
+          'acme',
+          acmeMethods,
+        )).toThrowError(expect.objectContaining({
+          name: 'MethodsAlreadyProvidedError',
+          message: '[method] Plugin \'acme\' already provided its methods',
+          metadata: { plugin: 'acme' },
         }));
       },
     );
 
     it(
-      'rejects a call to a name nobody registered',
+      'keeps the functions a plugin provided when the plugin changes its object afterwards',
       async () => {
-        const pending = call('rooms:missing');
-        expect(pending).toBeInstanceOf(Promise);
-        await expect(pending).rejects.toMatchObject({
-          name: 'MethodNotRegisteredError',
-          component: 'method',
-          message: '[method] No plugin registered a method \'rooms:missing\'',
-          metadata: { method: 'rooms:missing' },
-        });
+        const provided = { ...acmeMethods };
+        registry.provide(
+          'acme',
+          provided,
+        );
+        provided.getSession = async () => createSession('other');
+        expect(await registry.byPlugin.acme.getSession()).toBe(session);
+        expect(Object.isFrozen(registry.byPlugin.acme)).toBe(true);
       },
     );
 
     it(
-      'rejects args that do not fit the schema with one readable line and does not call the handler',
-      async () => {
-        let calls = 0;
-        methods.register({
-          name: 'rooms:book',
-          schema: z.object({
-            name: z.string(),
-            seats: z.number().int().min(1),
-          }),
-          handler: () => {
-            calls += 1;
-          },
-        });
-        const error = await call(
-          'rooms:book',
-          {
-            name: 5,
-            seats: 0,
-          },
-        ).catch((thrown: unknown) => thrown);
-        expect(error).toMatchObject({
-          name: 'MethodArgsRejectedError',
-          component: 'method',
-          metadata: { method: 'rooms:book' },
-        });
-        expect((error as Error).message).toBe('[method] Method \'rooms:book\' rejected its args: name: Invalid input: expected string, received number; seats: Too small: expected number to be >=1');
-        expect((error as Error).cause).toBeInstanceOf(z.ZodError);
-        expect(calls).toBe(0);
+      'names the plugin when a registered plugin has provided no methods',
+      () => {
+        registry.reserve('acme');
+        expect(readAcme).toThrowError(expect.objectContaining({
+          name: 'MethodsNotProvidedError',
+          message: '[method] Plugin \'acme\' has provided no methods. A plugin that calls them lists \'acme\' in its dependencies',
+          metadata: { plugin: 'acme' },
+        }));
       },
     );
 
     it(
-      'passes on what the handler throws or rejects with, unchanged',
+      'offers the methods of a plugin that was reserved first, and keeps them when it is reserved again',
       async () => {
-        const thrown = new Error('socket closed');
-        const rejected = createError({
-          name: 'SessionExpiredError',
-          component: 'plugin:acme',
-          message: 'The session expired',
-        });
-        methods.register({
-          name: 'rooms:throws',
-          schema: z.object({}),
-          handler: () => {
-            throw thrown;
-          },
-        });
-        methods.register({
-          name: 'rooms:rejects',
-          schema: z.object({}),
-          handler: () => Promise.reject(rejected),
-        });
-        await expect(call('rooms:throws')).rejects.toBe(thrown);
-        await expect(call('rooms:rejects')).rejects.toBe(rejected);
+        registry.reserve('acme');
+        registry.provide(
+          'acme',
+          acmeMethods,
+        );
+        registry.reserve('acme');
+        expect(await registry.byPlugin.acme.getSession()).toBe(session);
       },
     );
 
     it(
-      'hands an object with functions to the handler and back to the caller by reference',
+      'has nothing under the name of a plugin that is not registered',
+      () => {
+        expect(readAcme()).toBeUndefined();
+      },
+    );
+
+    it(
+      'can be listed, compared and serialized while a registered plugin has provided nothing',
+      () => {
+        registry.reserve('acme-user');
+        registry.provide(
+          'acme',
+          acmeMethods,
+        );
+        expect(Object.keys(registry.byPlugin)).toEqual(['acme']);
+        expect({ methods: registry.byPlugin }).toEqual({ methods: registry.byPlugin });
+        expect(JSON.stringify(registry.byPlugin)).toBe('{"acme":{}}');
+      },
+    );
+
+    it(
+      'types a call from the MethodMap entry of the plugin',
       async () => {
-        const client: Client = { request: (path) => `GET ${path}` };
-        const connection = {
-          client,
-          close: (): void => undefined,
+        registry.provide(
+          'acme',
+          acmeMethods,
+        );
+        const result = await registry.byPlugin.acme.getSession('main');
+        expect(result.send('hi')).toBe('main sent hi');
+
+        const mistyped = (): void => {
+          // @ts-expect-error -- `getSesion` is not a method of `acme`
+          void registry.byPlugin.acme.getSesion();
+          // @ts-expect-error -- the account is a string
+          void registry.byPlugin.acme.getSession(5);
+          // @ts-expect-error -- no plugin `nobody` has an entry in MethodMap
+          void registry.byPlugin.nobody;
+          // @ts-expect-error -- the methods of a plugin cannot be replaced
+          registry.byPlugin.acme.getSession = acmeMethods.getSession;
         };
-        let received: Client | undefined;
-        methods.register({
-          name: 'rooms:connect',
-          schema: z.object({ client: z.custom<Client>((value) => typeof (value as Client | undefined)?.request === 'function') }),
-          handler: (args) => {
-            received = args.client;
-            return connection;
-          },
-        });
-        await expect(call(
-          'rooms:connect',
-          { client },
-        )).resolves.toBe(connection);
-        expect(received).toBe(client);
-        await expect(call(
-          'rooms:connect',
-          { client: { request: 'GET' } },
-        )).rejects.toMatchObject({ name: 'MethodArgsRejectedError' });
+        expect(mistyped).toBeTypeOf('function');
+      },
+    );
+  },
+);
+
+describe(
+  'methods in a plugin context',
+  () => {
+    let harness: TestHarness;
+
+    beforeEach(async () => {
+      harness = await createTestHarness({ prefix: 'catode-methods-' });
+    });
+
+    afterEach(async () => {
+      await harness.cleanup();
+    });
+
+    it(
+      'provides under the name of the plugin the context belongs to, for every other context and the harness',
+      async () => {
+        const session = createSession('main');
+        harness.pluginContextFor('acme').provideMethods({ getSession: async () => session } satisfies AcmeMethods);
+        expect(await harness.pluginContextFor('acme-user').methods.acme.getSession()).toBe(session);
+        expect(await harness.methods.acme.getSession()).toBe(session);
       },
     );
 
-    describe(
-      'typing',
+    it(
+      'refuses a second provideMethods of the same plugin',
       () => {
-        beforeEach(() => {
-          methods.register({
-            name: 'acme:session',
-            schema: sessionArgsSchema,
-            handler: ({ account }) => createSession(account),
-          });
-        });
-
-        it(
-          'types the args and the result of a method that has a MethodMap entry',
-          async () => {
-            const session = await methods.call('acme:session');
-            expect(session.send('hello')).toBe('main sent hello');
-            const other = await methods.call(
-              'acme:session',
-              { account: 'second' },
-            );
-            expect(other.account).toBe('second');
-          },
-        );
-
-        it(
-          'does not compile with a mistyped name or with args of the wrong type',
-          async () => {
-            // @ts-expect-error -- no method has this name
-            await expect(methods.call('acme:sesion')).rejects.toMatchObject({ name: 'MethodNotRegisteredError' });
-            // @ts-expect-error -- `account` is a string
-            const wrongArgs = methods.call(
-              'acme:session',
-              { account: 5 },
-            );
-            await expect(wrongArgs).rejects.toMatchObject({ name: 'MethodArgsRejectedError' });
-          },
-        );
-      },
-    );
-
-    describe(
-      'in the test harness',
-      () => {
-        let harness: TestHarness;
-
-        beforeEach(async () => {
-          harness = await createTestHarness({ prefix: 'catode-method-' });
-        });
-
-        afterEach(async () => {
-          await harness.cleanup();
-        });
-
-        it(
-          'is one registry for the harness and every plugin context',
-          async () => {
-            const provider = harness.pluginContextFor('acme');
-            const consumer = harness.pluginContextFor('acme-user');
-            expect(provider.methods).toBe(harness.methods);
-            expect(consumer.methods).toBe(harness.methods);
-            provider.methods.register({
-              name: 'rooms:count',
-              schema: z.object({}),
-              handler: () => 3,
-            });
-            await expect(consumer.methods.call(
-              'rooms:count' as string,
-              {},
-            )).resolves.toBe(3);
-          },
-        );
+        const context = harness.pluginContextFor('acme');
+        context.provideMethods({});
+        expect(() => context.provideMethods({})).toThrowError(expect.objectContaining({ name: 'MethodsAlreadyProvidedError' }));
       },
     );
   },

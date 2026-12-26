@@ -5,7 +5,6 @@ import {
   describeValue,
   isPlainObject,
 } from '@/core/utils';
-import type { ArgsParameter } from '@/core/utils';
 import { z } from '@/core/zod';
 import { createError } from '@/lib/errors';
 import type { QueryMap } from '@catode/catode/wire';
@@ -17,6 +16,10 @@ import type {
 export type QueryRegistryOptions = {
   store: Store;
 };
+
+type QueryArgsParameter<K extends keyof QueryMap> = Record<string, never> extends QueryMap[K]['args']
+  ? [args?: QueryMap[K]['args']]
+  : [args: QueryMap[K]['args']];
 
 export class QueryRegistry {
   private readonly definitions = new Map<string, QueryDefinition>();
@@ -63,7 +66,7 @@ export class QueryRegistry {
 
   read<K extends keyof QueryMap>(
     name: K,
-    ...args: ArgsParameter<QueryMap[K]['args']>
+    ...args: QueryArgsParameter<K>
   ): QueryMap[K]['result'];
   read<N extends string>(
     name: string extends N ? N : never,

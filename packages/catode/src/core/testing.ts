@@ -17,6 +17,7 @@ import { EventBus } from '@/core/events';
 import { createLogger } from '@/core/logger';
 import type { Logger } from '@/core/logger';
 import { MethodRegistry } from '@/core/method';
+import type { PluginMethods } from '@/core/method';
 import type {
   ManagerContext,
   Plugin,
@@ -34,7 +35,7 @@ export type TestHarness = {
   store: Store;
   commands: CommandRegistry;
   queries: QueryRegistry;
-  methods: MethodRegistry;
+  methods: PluginMethods;
   authn: Authenticator;
   authz: Authorizer;
   logger: Logger;
@@ -145,6 +146,7 @@ export async function createTestHarness(options: TestHarnessOptions = {}): Promi
   const config = new Config({ raw: options.configRaw ?? {} });
   if (options.plugins !== undefined) {
     for (const plugin of options.plugins) {
+      methods.reserve(plugin.name);
       if (plugin.configSchema !== undefined) {
         config.registerPluginSchema(
           plugin.name,
@@ -176,7 +178,7 @@ export async function createTestHarness(options: TestHarnessOptions = {}): Promi
     store,
     commands,
     queries,
-    methods,
+    methods: methods.byPlugin,
     authn,
     authz,
     logger,
@@ -191,6 +193,13 @@ export async function createTestHarness(options: TestHarnessOptions = {}): Promi
       logger: logger.child({ plugin }),
       settings: settings.forPlugin(plugin),
       content: content.forPlugin(plugin),
+      methods: methods.byPlugin,
+      provideMethods: (provided) => {
+        methods.provide(
+          plugin,
+          provided,
+        );
+      },
       config: config.getPluginValue(plugin) as S,
       createError: (spec) => createError({
         ...spec,

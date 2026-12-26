@@ -3,9 +3,6 @@ export {
   runWithTimeout,
 } from './runWithTimeout';
 
-/** The args of a call as a parameter list: optional when every field of `A` is. */
-export type ArgsParameter<A> = Record<string, never> extends A ? [args?: A] : [args: A];
-
 export function countOf(
   count: number,
   noun: string,

@@ -6,7 +6,7 @@ import type { PluginContentApi } from '@/core/content';
 import type { EventBus } from '@/core/events';
 import type { HttpServer } from '@/core/http';
 import type { Logger } from '@/core/logger';
-import type { MethodRegistry } from '@/core/method';
+import type { PluginMethods } from '@/core/method';
 import type { QueryRegistry } from '@/core/query';
 import type { ResourceDescriptor } from '@/core/resource';
 import type { SchedulerApi } from '@/core/scheduler';
@@ -33,8 +33,10 @@ export type PluginContext<S = unknown> = {
   config: S;
   commands: CommandRegistry;
   queries: QueryRegistry;
-  /** Functions plugins offer to each other inside the gateway process. No transport offers them and no call is authorized. */
-  methods: MethodRegistry;
+  /** The functions other plugins provide, by plugin name: `context.methods.acme.getSession()`. They run inside the gateway process only; no transport offers them and no call is authorized. A plugin that calls them lists the provider in `dependencies`. */
+  methods: PluginMethods;
+  /** Offers this plugin's functions to the other plugins as `context.methods.<this plugin's name>`. Once, in `onRegister`. */
+  provideMethods: <M extends { [K in keyof M]: (...args: never[]) => unknown }>(methods: M) => void;
   authn: Authenticator;
   authz: Authorizer;
   settings: PluginSettingsApi;
