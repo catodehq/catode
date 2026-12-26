@@ -17,6 +17,9 @@ export type {
 export type {
   CleanupFunction,
   Plugin,
+  PluginCheck,
+  PluginCheckContext,
+  PluginCheckResult,
   PluginContext,
 } from './core/plugin';
 export type { Logger } from './core/logger';
@@ -79,7 +82,10 @@ export type {
   SchedulerOptions,
   SchedulerState,
 } from './core/scheduler';
-export { PluginManager } from './core/plugin';
+export {
+  PluginManager,
+  checkFilesReadable,
+} from './core/plugin';
 export type {
   ManagerContext,
   PluginManagerOptions,

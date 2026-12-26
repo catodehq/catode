@@ -18,6 +18,7 @@ import type { EventBus } from '@/core/events';
 import type { Logger } from '@/core/logger';
 import type { Store } from '@/core/storage';
 import { createError } from '@/lib/errors';
+import { usesTls } from './tls';
 import {
   commandResultTopic,
   commandTopic,
@@ -355,15 +356,13 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-const SECURE_SCHEME = /^(mqtts|wss|tls|ssl):/i;
-
 function applyTls(
   connectOptions: IClientOptions,
   config: MqttConfig,
   logger: Logger,
 ): void {
   const tls = config.tls;
-  if (!SECURE_SCHEME.test(config.broker)) {
+  if (!usesTls(config.broker)) {
     if (tlsConfigured(tls)) {
       logger.warn(
         { broker: config.broker },

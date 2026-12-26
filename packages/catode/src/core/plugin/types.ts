@@ -44,9 +44,30 @@ export type PluginContext<S = unknown> = {
   onCleanup: (fn: CleanupFunction) => void;
 };
 
+export type PluginCheckResult = {
+  status: 'ok' | 'warn' | 'fail';
+  message?: string;
+};
+
+/** What a check may read. `catode doctor` does not start the app, so there is no store, no bus and no running transport. */
+export type PluginCheckContext<S = unknown> = {
+  /** The plugin's validated config, as `context.config` is in a lifecycle hook. */
+  config: S;
+  dataDir: string;
+  deviceName: string;
+};
+
+export type PluginCheck<S = unknown> = {
+  /** Short kebab-case label, unique within the plugin. `catode doctor` prints it beside the plugin's name. */
+  name: string;
+  run(context: PluginCheckContext<S>): PluginCheckResult | Promise<PluginCheckResult>;
+};
+
 export type Plugin<S = unknown> = {
   name: string;
   configSchema?: ZodType<S>;
+  /** Run by `catode doctor` once the config is valid: `fail` makes it exit 1, `warn` does not. */
+  checks?: PluginCheck<S>[];
   dependencies?: string[];
   tools?: Tool[];
   resources?: ResourceDescriptor[];

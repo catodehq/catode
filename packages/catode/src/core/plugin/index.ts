@@ -1,3 +1,4 @@
+export { checkFilesReadable } from './checkFilesReadable';
 export {
   isValidPluginName,
   PLUGIN_NAME_RULE,
@@ -10,5 +11,8 @@ export type {
 export type {
   CleanupFunction,
   Plugin,
+  PluginCheck,
+  PluginCheckContext,
+  PluginCheckResult,
   PluginContext,
 } from './types';

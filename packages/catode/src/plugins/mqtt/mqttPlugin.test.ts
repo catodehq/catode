@@ -1,5 +1,13 @@
 import {
+  mkdtemp,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
   afterEach,
+  beforeEach,
   describe,
   expect,
   it,
@@ -481,6 +489,128 @@ describe(
         expect(parsed.qos).toEqual({
           command: 1,
           state: 0,
+        });
+      },
+    );
+  },
+);
+
+describe(
+  'tls-files check',
+  () => {
+    let dir: string;
+    let readable: string;
+
+    const runCheck = (config: Record<string, unknown>) => mqttPlugin.checks?.find((check) => check.name === 'tls-files')?.run({
+      config: mqttConfigSchema.parse(config),
+      dataDir: dir,
+      deviceName: 'test',
+    });
+
+    beforeEach(async () => {
+      dir = await mkdtemp(join(
+        tmpdir(),
+        'catode-mqtt-check-',
+      ));
+      readable = join(
+        dir,
+        'ca.pem',
+      );
+      await writeFile(
+        readable,
+        'pem',
+      );
+    });
+
+    afterEach(async () => {
+      await rm(
+        dir,
+        {
+          recursive: true,
+          force: true,
+        },
+      );
+    });
+
+    it(
+      'reads no file while mqtt is disabled',
+      async () => {
+        expect(await runCheck({
+          broker: 'mqtts://broker.test:8883',
+          tls: { ca: '/nonexistent/ca.pem' },
+        })).toEqual({
+          status: 'ok',
+          message: 'mqtt is disabled',
+        });
+      },
+    );
+
+    it(
+      'reads no file when the broker URL has no TLS scheme',
+      async () => {
+        expect(await runCheck({
+          enabled: true,
+          broker: 'mqtt://broker.test:1883',
+          tls: { ca: '/nonexistent/ca.pem' },
+        })).toEqual({
+          status: 'ok',
+          message: 'the broker URL has no TLS scheme (mqtts://, wss://), so no TLS file is read',
+        });
+      },
+    );
+
+    it(
+      'passes for a TLS broker with no file set',
+      async () => {
+        expect(await runCheck({
+          enabled: true,
+          broker: 'mqtts://broker.test:8883',
+        })).toEqual({
+          status: 'ok',
+          message: 'tls.ca, tls.cert, tls.key not set',
+        });
+      },
+    );
+
+    it.each([
+      'mqtts://broker.test:8883',
+      'wss://broker.test/mqtt',
+    ])(
+      'passes for %s when every set file can be read',
+      async (broker) => {
+        expect(await runCheck({
+          enabled: true,
+          broker,
+          tls: {
+            ca: readable,
+            key: readable,
+          },
+        })).toEqual({
+          status: 'ok',
+          message: 'tls.ca, tls.key readable',
+        });
+      },
+    );
+
+    it.each([
+      'ca',
+      'cert',
+      'key',
+    ])(
+      'fails when tls.%s is set to a file that does not exist',
+      async (key) => {
+        const missing = join(
+          dir,
+          'missing.pem',
+        );
+
+        expect(await runCheck({
+          enabled: true,
+          broker: 'mqtts://broker.test:8883',
+          tls: { [key]: missing },
+        })).toEqual({
+          status: 'fail',
+          message: `tls.${key} '${missing}' cannot be read (ENOENT)`,
         });
       },
     );

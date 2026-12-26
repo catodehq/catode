@@ -25,13 +25,18 @@ import {
 import type { ServiceHost } from '@/core/service';
 import type { App } from '@/createApp';
 import { isAppError } from '@/lib/errors';
+import { exitAfter } from '@/tools/gateway/GatewayTool';
+import {
+  PLUGIN_CHECK_TIMEOUT_MS,
+  runPluginChecks,
+} from './pluginChecks';
 
 const silentLogger = createLogger({ level: 'silent' });
 
 export type DoctorStatus = 'pass' | 'fail' | 'warn' | 'info';
 
 export type DoctorCheck = {
-  /** Stable identifier (e.g. `'core-config'`, `'plugin:channels'`). Tests assert on this. */
+  /** Stable identifier (e.g. `'core-config'`, `'plugin:channels'`, `'check:mqtt:tls-files'`). Tests assert on this. */
   name: string;
   status: DoctorStatus;
   message: string;
@@ -45,6 +50,8 @@ export type DoctorResult = {
 export type DoctorOptions = {
   /** Where to look for installed services. Defaults to this installation; `null` skips the check. */
   serviceHost?: ServiceHost | null;
+  /** How long one plugin check may take before it is reported as failed. Defaults to 5 s. */
+  checkTimeoutMs?: number;
 };
 
 async function installationServiceHost(): Promise<ServiceHost | null> {
@@ -227,13 +234,49 @@ export async function runDoctor(
     });
   }
 
+  if (configValid) {
+    const pluginChecks = await runPluginChecks(
+      ctx.plugins,
+      app,
+      options.checkTimeoutMs ?? PLUGIN_CHECK_TIMEOUT_MS,
+    );
+    if (pluginChecks.some((check) => check.status === 'fail')) {
+      exitCode = 1;
+    }
+    checks.push(...pluginChecks);
+  } else {
+    const skipped = ctx.plugins.reduce(
+      (
+        count,
+        plugin,
+      ) => count + (plugin.checks?.length ?? 0),
+      0,
+    );
+    if (skipped > 0) {
+      checks.push({
+        name: 'plugin-checks',
+        status: 'info',
+        message: `Plugin checks not run (${String(skipped)}): they read the plugin config, which is not valid`,
+      });
+    }
+  }
+
   for (const plugin of ctx.plugins) {
     const features: string[] = [];
     if (plugin.configSchema !== undefined) {
       features.push('config');
     }
     if (plugin.tools !== undefined && plugin.tools.length > 0) {
-      features.push(`${String(plugin.tools.length)} tool${plugin.tools.length === 1 ? '' : 's'}`);
+      features.push(countOf(
+        plugin.tools.length,
+        'tool',
+      ));
+    }
+    if (plugin.checks !== undefined && plugin.checks.length > 0) {
+      features.push(countOf(
+        plugin.checks.length,
+        'check',
+      ));
     }
     checks.push({
       name: `plugin:${plugin.name}`,
@@ -248,26 +291,74 @@ export async function runDoctor(
   };
 }
 
-export function formatDoctor(result: DoctorResult): string {
-  const lines: string[] = [];
-  const systemChecks = result.checks.filter((check) => !check.name.startsWith('plugin:'));
-  const pluginChecks = result.checks.filter((check) => check.name.startsWith('plugin:'));
+const PLUGIN_PREFIX = 'plugin:';
+const CHECK_PREFIX = 'check:';
 
-  for (const check of systemChecks) {
-    lines.push(`${glyph(check.status)} ${check.message}`);
-  }
+export function formatDoctor(result: DoctorResult): string {
+  const pluginChecks = result.checks.filter((check) => check.name.startsWith(CHECK_PREFIX));
+  const plugins = result.checks.filter((check) => check.name.startsWith(PLUGIN_PREFIX));
+  const lines = result.checks
+    .filter((check) => !check.name.startsWith(CHECK_PREFIX) && !check.name.startsWith(PLUGIN_PREFIX))
+    .map((check) => `${glyph(check.status)} ${check.message}`);
 
   if (pluginChecks.length > 0) {
-    lines.push('');
-    lines.push(`Registered plugins (${String(pluginChecks.length)}):`);
-    const nameWidth = Math.max(...pluginChecks.map((check) => check.name.length - 'plugin:'.length));
-    for (const check of pluginChecks) {
-      const name = check.name.slice('plugin:'.length);
-      lines.push(`  ${glyph(check.status)} ${name.padEnd(nameWidth)}  ${check.message}`);
-    }
+    lines.push(
+      '',
+      `Plugin checks (${String(pluginChecks.length)}):`,
+      ...table(pluginChecks.map((check) => {
+        const [
+          plugin = '',
+          ...name
+        ] = check.name.slice(CHECK_PREFIX.length).split(':');
+        return {
+          status: check.status,
+          cells: [
+            plugin,
+            name.join(':'),
+            check.message,
+          ],
+        };
+      })),
+    );
+  }
+
+  if (plugins.length > 0) {
+    lines.push(
+      '',
+      `Registered plugins (${String(plugins.length)}):`,
+      ...table(plugins.map((check) => ({
+        status: check.status,
+        cells: [
+          check.name.slice(PLUGIN_PREFIX.length),
+          check.message,
+        ],
+      }))),
+    );
   }
 
   return lines.join('\n');
+}
+
+function table(rows: { status: DoctorStatus;
+  cells: string[]; }[]): string[] {
+  const width = (column: number): number => Math.max(...rows.map((row) => row.cells[column]?.length ?? 0));
+  return rows.map(({
+    status,
+    cells,
+  }) => {
+    const padded = cells.map((
+      cell,
+      column,
+    ) => (column < cells.length - 1 ? cell.padEnd(width(column)) : cell));
+    return `  ${glyph(status)} ${padded.join('  ')}`.trimEnd();
+  });
+}
+
+function countOf(
+  count: number,
+  noun: string,
+): string {
+  return `${String(count)} ${noun}${count === 1 ? '' : 's'}`;
 }
 
 function glyph(status: DoctorStatus): string {
@@ -309,6 +400,11 @@ export const doctorTool: Tool = {
   ) {
     const result = await runDoctor(ctx);
     process.stdout.write(`${formatDoctor(result)}\n`);
+    // A plugin check may leave a socket or a timer open; the report is printed, so nothing is left to wait for.
+    exitAfter(
+      0,
+      () => undefined,
+    );
     return result.exitCode;
   },
 };

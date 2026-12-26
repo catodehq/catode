@@ -1,5 +1,6 @@
 import {
   mkdtemp,
+  rm,
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -532,6 +533,87 @@ describe(
         const before = state();
         await refreshNetwork(harness.pluginContextFor<HostInfoConfig>('host-info'));
         expect(state()).toBe(before);
+      },
+    );
+  },
+);
+
+describe(
+  'paths check',
+  () => {
+    let dir: string;
+    let readable: string;
+
+    const runCheck = (paths: HostInfoConfig['paths']) => hostInfoPlugin.checks?.find((check) => check.name === 'paths')?.run({
+      config: hostInfoConfigSchema.parse({ paths }),
+      dataDir: dir,
+      deviceName: 'test',
+    });
+
+    beforeEach(async () => {
+      dir = await mkdtemp(join(
+        tmpdir(),
+        'catode-hostinfo-check-',
+      ));
+      readable = join(
+        dir,
+        'cid',
+      );
+      await writeFile(
+        readable,
+        '035344534333324780ffffffff00a5',
+      );
+    });
+
+    afterEach(async () => {
+      await rm(
+        dir,
+        {
+          recursive: true,
+          force: true,
+        },
+      );
+    });
+
+    it(
+      'does not check a path that is not set',
+      async () => {
+        expect(await runCheck({})).toEqual({
+          status: 'ok',
+          message: 'paths.cpuinfo, paths.cid, paths.route not set',
+        });
+      },
+    );
+
+    it(
+      'passes when every set path can be read',
+      async () => {
+        expect(await runCheck({
+          cid: readable,
+          route: readable,
+        })).toEqual({
+          status: 'ok',
+          message: 'paths.cid, paths.route readable',
+        });
+      },
+    );
+
+    it.each([
+      'cpuinfo',
+      'cid',
+      'route',
+    ] as const)(
+      'fails when paths.%s is set to a file that does not exist',
+      async (key) => {
+        const missing = join(
+          dir,
+          'missing',
+        );
+
+        expect(await runCheck({ [key]: missing })).toEqual({
+          status: 'fail',
+          message: `paths.${key} '${missing}' cannot be read (ENOENT)`,
+        });
       },
     );
   },

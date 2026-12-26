@@ -1,3 +1,4 @@
+import { checkFilesReadable } from '@/core/plugin';
 import type { Plugin } from '@/core/plugin';
 import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
@@ -20,6 +21,16 @@ export const hostInfoPlugin: Plugin<HostInfoConfig> = {
   name: 'host-info',
   configSchema: hostInfoConfigSchema,
   resources: [hostInfoResource],
+  checks: [
+    {
+      name: 'paths',
+      run: ({ config }) => checkFilesReadable({
+        'paths.cpuinfo': config.paths.cpuinfo,
+        'paths.cid': config.paths.cid,
+        'paths.route': config.paths.route,
+      }),
+    },
+  ],
 
   async onRegister(context) {
     const { gatherHostInfo } = await import('./runtime');
