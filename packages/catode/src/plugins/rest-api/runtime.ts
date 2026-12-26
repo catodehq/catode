@@ -59,6 +59,9 @@ export async function buildServer(
     forceCloseConnections: true,
     ...(trustProxy ? { trustProxy: config.trustProxy } : {}),
   });
+  context.onCleanup(async () => {
+    await fastify.close();
+  });
   fastify.setValidatorCompiler(validatorCompiler);
   fastify.setSerializerCompiler(serializerCompiler);
 
@@ -153,28 +156,24 @@ export async function buildServer(
     );
   }
 
-  try {
-    assertApiNamesFree(context);
-    for (const plugin of context.plugins) {
-      for (const descriptor of plugin.resources ?? []) {
-        mountResource(
-          app,
-          context,
-          API_PREFIX,
-          descriptor,
-          plugin.name,
-        );
-      }
+  assertApiNamesFree(context);
+
+  for (const plugin of context.plugins) {
+    for (const descriptor of plugin.resources ?? []) {
+      mountResource(
+        app,
+        context,
+        API_PREFIX,
+        descriptor,
+        plugin.name,
+      );
     }
-    await mountPluginRoutes(
-      fastify,
-      context,
-    );
-  } catch (error) {
-    // The change stream's heartbeat is running by now; closing the server stops it.
-    await fastify.close();
-    throw error;
   }
+
+  await mountPluginRoutes(
+    fastify,
+    context,
+  );
 
   return fastify;
 }

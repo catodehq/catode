@@ -1,7 +1,7 @@
 import {
+  access,
   mkdir,
   mkdtemp,
-  readFile,
   rm,
   writeFile,
 } from 'node:fs/promises';
@@ -23,7 +23,11 @@ import {
 } from 'vitest';
 import { cmd } from '@/core/command';
 import type { Logger } from '@/core/logger';
-import type { Plugin } from '@/core/plugin';
+import { readLeftOutPlugins } from '@/core/plugin';
+import type {
+  LeftOutPlugin,
+  Plugin,
+} from '@/core/plugin';
 import { z } from '@/core/zod';
 import { createApp } from '@/createApp';
 import type {
@@ -38,26 +42,15 @@ import { plugin as rendererBridgePlugin } from '@/plugins/renderer-bridge';
 import { plugin as restApiPlugin } from '@/plugins/rest-api';
 import { counterPlugin } from '@/test-fixtures/counterPlugin';
 import type { CounterState } from '@/test-fixtures/counterPlugin';
+import { fakeLogger } from '@/test-fixtures/fakeLogger';
 import {
   GATEWAY_START_BRIDGE_PORT,
   GATEWAY_START_DEV_HTTP_PORT,
   GATEWAY_START_REST_PORT,
 } from '@/test-fixtures/ports';
+import { trackIntervals } from '@/test-fixtures/trackIntervals';
 import { startGateway } from './startGateway';
 import type { GatewayStart } from './startGateway';
-
-function fakeLogger(): Logger {
-  const logger = {
-    error: vi.fn(),
-    warn: vi.fn(),
-    info: vi.fn(),
-    debug: vi.fn(),
-    trace: vi.fn(),
-    fatal: vi.fn(),
-    child: () => logger,
-  };
-  return logger as unknown as Logger;
-}
 
 const withCommand = (
   name: string,
@@ -128,12 +121,16 @@ describe(
       'plugin-start-failures.json',
     );
 
-    const readReport = async (): Promise<unknown> => JSON.parse(await readFile(
-      reportPath(),
-      'utf8',
-    ));
+    const recorded = (): Promise<LeftOutPlugin[]> => readLeftOutPlugins(dataDir);
 
-    const errorLines = (): unknown[][] => (logger.error as unknown as ReturnType<typeof vi.fn>).mock.calls;
+    const hasRecord = (): Promise<boolean> => access(reportPath()).then(
+      () => true,
+      () => false,
+    );
+
+    const errorLines = (): unknown[][] => vi.mocked(logger.error).mock.calls;
+
+    const errorMessages = (): unknown[] => errorLines().map((line) => line[1]);
 
     const commandNames = (app: App): string[] => app.commands.getDefinitions().map((definition) => definition.name);
 
@@ -198,7 +195,6 @@ describe(
         const {
           app,
           isStarted,
-          leftOut,
         } = await start(
           [
             counterPlugin,
@@ -206,6 +202,7 @@ describe(
           ],
           ['boom'],
         );
+        const leftOut = await recorded();
 
         expect(isStarted).toBe(true);
         expect(leftOut).toEqual([
@@ -216,7 +213,6 @@ describe(
             time: expect.any(String) as unknown,
           },
         ]);
-        expect(await readReport()).toEqual(leftOut);
         expect(commandNames(app)).not.toContain('boom:noop');
         await app.commands.execute(cmd(
           'counter:increment',
@@ -225,18 +221,24 @@ describe(
         expect(app.store.slice<CounterState>('counter').get().count).toBe(1);
 
         expect(stderr).toEqual(['catode: plugin boom was left out (onStart): boom exploded\n']);
-        expect(errorLines()).toHaveLength(1);
-        expect(errorLines()[0]).toEqual([
-          {
-            plugin: 'boom',
-            phase: 'onStart',
-            reason: 'boom exploded',
-            error: expect.objectContaining({
-              name: 'PluginStartFailedError',
-              message: '[plugin:boom] boom exploded',
-            }) as unknown,
-          },
-          'plugin left out; the gateway starts without it',
+        expect(errorLines()).toEqual([
+          [
+            {
+              error: expect.objectContaining({
+                name: 'PluginStartFailedError',
+                message: '[plugin:boom] boom exploded',
+              }) as unknown,
+            },
+            'start failed; running cleanups',
+          ],
+          [
+            {
+              plugin: 'boom',
+              phase: 'onStart',
+              reason: 'boom exploded',
+            },
+            'plugin left out; the gateway starts without it',
+          ],
         ]);
       },
     );
@@ -267,7 +269,6 @@ describe(
         const {
           app,
           isStarted,
-          leftOut,
         } = await start(
           [
             counterPlugin,
@@ -285,6 +286,7 @@ describe(
           ],
           ['boom'],
         );
+        const leftOut = await recorded();
 
         expect(isStarted).toBe(true);
         expect(leftOut).toMatchObject([
@@ -294,7 +296,6 @@ describe(
             message: 'register exploded',
           },
         ]);
-        expect(await readReport()).toEqual(leftOut);
         expect(commandNames(app)).not.toContain('boom:noop');
         expect(commandNames(app)).toContain('counter:increment');
       },
@@ -303,10 +304,7 @@ describe(
     it(
       'starts without an optional plugin that depends on a plugin nobody registered',
       async () => {
-        const {
-          isStarted,
-          leftOut,
-        } = await start(
+        const { isStarted } = await start(
           [
             counterPlugin,
             withCommand(
@@ -316,6 +314,7 @@ describe(
           ],
           ['needs-gone'],
         );
+        const leftOut = await recorded();
 
         expect(isStarted).toBe(true);
         expect(leftOut).toMatchObject([
@@ -325,7 +324,6 @@ describe(
             message: 'Plugin \'needs-gone\' depends on \'gone\', which is not registered',
           },
         ]);
-        expect(await readReport()).toEqual(leftOut);
       },
     );
 
@@ -335,7 +333,6 @@ describe(
         const {
           app,
           isStarted,
-          leftOut,
         } = await start(
           [
             counterPlugin,
@@ -357,6 +354,7 @@ describe(
             'fine',
           ],
         );
+        const leftOut = await recorded();
 
         expect(isStarted).toBe(true);
         expect(builds).toHaveLength(2);
@@ -377,11 +375,15 @@ describe(
             message: 'needs \'needs-boom\', which was left out',
           },
         ]);
-        expect(await readReport()).toEqual(leftOut);
         expect(commandNames(app)).toContain('fine:noop');
         expect(commandNames(app)).not.toContain('needs-boom:noop');
         expect(stderr).toHaveLength(3);
-        expect(errorLines()).toHaveLength(3);
+        expect(errorMessages()).toEqual([
+          'start failed; running cleanups',
+          'plugin left out; the gateway starts without it',
+          'plugin left out; the gateway starts without it',
+          'plugin left out; the gateway starts without it',
+        ]);
       },
     );
 
@@ -391,7 +393,6 @@ describe(
         const {
           app,
           isStarted,
-          leftOut,
         } = await start(
           [
             counterPlugin,
@@ -403,6 +404,7 @@ describe(
             'boom-b',
           ],
         );
+        const leftOut = await recorded();
 
         expect(isStarted).toBe(true);
         expect(builds).toHaveLength(3);
@@ -410,7 +412,12 @@ describe(
           'boom-a',
           'boom-b',
         ]);
-        expect(await readReport()).toEqual(leftOut);
+        expect(errorMessages()).toEqual([
+          'start failed; running cleanups',
+          'plugin left out; the gateway starts without it',
+          'start failed; running cleanups',
+          'plugin left out; the gateway starts without it',
+        ]);
         expect(commandNames(app)).toContain('counter:increment');
       },
     );
@@ -418,10 +425,7 @@ describe(
     it(
       'leaves out every optional plugin of a dependency cycle',
       async () => {
-        const {
-          isStarted,
-          leftOut,
-        } = await start(
+        const { isStarted } = await start(
           [
             counterPlugin,
             {
@@ -438,6 +442,7 @@ describe(
             'b',
           ],
         );
+        const leftOut = await recorded();
 
         expect(isStarted).toBe(true);
         expect(builds).toHaveLength(2);
@@ -459,10 +464,7 @@ describe(
     it(
       'starts without an optional plugin whose config is not valid',
       async () => {
-        const {
-          isStarted,
-          leftOut,
-        } = await start(
+        const { isStarted } = await start(
           [
             counterPlugin,
             {
@@ -473,6 +475,7 @@ describe(
           ['strict'],
           { strict: { size: 'large' } },
         );
+        const leftOut = await recorded();
 
         expect(isStarted).toBe(true);
         expect(leftOut).toMatchObject([
@@ -488,32 +491,12 @@ describe(
     it(
       'starts without an optional plugin whose routes rest-api cannot serve, and leaves no timer of the first round behind',
       async () => {
-        const started: unknown[] = [];
-        const cleared: unknown[] = [];
-        const realSetInterval = globalThis.setInterval;
-        const realClearInterval = globalThis.clearInterval;
-        vi.spyOn(
-          globalThis,
-          'setInterval',
-        ).mockImplementation(((...args: Parameters<typeof setInterval>) => {
-          const timer = realSetInterval(...args);
-          if (built.length === 1) {
-            started.push(timer);
-          }
-          return timer;
-        }) as typeof setInterval);
-        vi.spyOn(
-          globalThis,
-          'clearInterval',
-        ).mockImplementation((timer) => {
-          cleared.push(timer);
-          realClearInterval(timer);
-        });
-
         const {
-          isStarted,
-          leftOut,
-        } = await start(
+          started,
+          cleared,
+        } = trackIntervals(() => built.length === 1);
+
+        const { isStarted } = await start(
           [
             counterPlugin,
             restApiPlugin,
@@ -527,6 +510,7 @@ describe(
           ['bad-routes'],
           restConfig,
         );
+        const leftOut = await recorded();
 
         expect(isStarted).toBe(true);
         expect(leftOut).toMatchObject([
@@ -538,6 +522,10 @@ describe(
         ]);
         expect(started.length).toBeGreaterThan(0);
         expect(started.filter((timer) => !cleared.includes(timer))).toEqual([]);
+        expect(errorMessages()).toEqual([
+          'start failed; running cleanups',
+          'plugin left out; the gateway starts without it',
+        ]);
         expect((await fetch(REST_URL)).status).toBe(200);
       },
     );
@@ -578,10 +566,7 @@ describe(
         plugin,
         message,
       }) => {
-        const {
-          isStarted,
-          leftOut,
-        } = await start(
+        const { isStarted } = await start(
           [
             counterPlugin,
             restApiPlugin,
@@ -590,6 +575,7 @@ describe(
           [plugin.name],
           restConfig,
         );
+        const leftOut = await recorded();
 
         expect(isStarted).toBe(true);
         expect(leftOut).toMatchObject([
@@ -630,10 +616,7 @@ describe(
         plugin,
         message,
       }) => {
-        const {
-          isStarted,
-          leftOut,
-        } = await start(
+        const { isStarted } = await start(
           [
             counterPlugin,
             rendererBridgePlugin,
@@ -642,6 +625,7 @@ describe(
           [plugin.name],
           bridgeConfig,
         );
+        const leftOut = await recorded();
 
         expect(isStarted).toBe(true);
         expect(leftOut).toMatchObject([
@@ -652,16 +636,56 @@ describe(
           },
         ]);
         expect(await listensOn(GATEWAY_START_BRIDGE_PORT)).toBe(true);
+        expect(errorMessages()).toEqual([
+          'start failed; running cleanups',
+          'plugin left out; the gateway starts without it',
+        ]);
+      },
+    );
+
+    it(
+      'closes the first bridge server, with the content mounted before the content that cannot be served',
+      async () => {
+        const closed = vi.fn();
+
+        const { isStarted } = await start(
+          [
+            rendererBridgePlugin,
+            {
+              name: 'mounted',
+              onRegister: (context) => {
+                context.content.mount((app) => {
+                  app.addHook(
+                    'onClose',
+                    () => {
+                      closed();
+                    },
+                  );
+                });
+              },
+            },
+            {
+              name: 'bad-content',
+              onRegister: (context) => {
+                context.content.mount(() => {
+                  throw new Error('content exploded');
+                });
+              },
+            },
+          ],
+          ['bad-content'],
+          bridgeConfig,
+        );
+
+        expect(isStarted).toBe(true);
+        expect(closed).toHaveBeenCalledOnce();
       },
     );
 
     it(
       'starts without an optional plugin whose query reads the slice of a plugin that was left out',
       async () => {
-        const {
-          isStarted,
-          leftOut,
-        } = await start(
+        const { isStarted } = await start(
           [
             {
               name: 'boom',
@@ -694,6 +718,7 @@ describe(
             'reads-boom',
           ],
         );
+        const leftOut = await recorded();
 
         expect(isStarted).toBe(true);
         expect(builds).toHaveLength(3);
@@ -712,12 +737,9 @@ describe(
     );
 
     it(
-      'gives up when a plugin that is not optional throws, and writes no report',
+      'gives up when a plugin that is not optional throws, and writes no record',
       async () => {
-        const {
-          isStarted,
-          leftOut,
-        } = await start(
+        const { isStarted } = await start(
           [
             counterPlugin,
             failsInOnStart('bundled'),
@@ -727,9 +749,8 @@ describe(
         );
 
         expect(isStarted).toBe(false);
-        expect(leftOut).toEqual([]);
         expect(builds).toHaveLength(1);
-        await expect(readReport()).rejects.toMatchObject({ code: 'ENOENT' });
+        expect(await hasRecord()).toBe(false);
         expect(stderr).toEqual([]);
         expect(errorLines()).toEqual([
           [
@@ -739,14 +760,14 @@ describe(
                 message: '[plugin:bundled] bundled exploded',
               }) as unknown,
             },
-            'catode failed to start',
+            'start failed; running cleanups',
           ],
         ]);
       },
     );
 
     it(
-      'gives up when a plugin that is not optional throws after an optional one was left out, also when the error names that one, and keeps the report',
+      'gives up when a plugin that is not optional throws after an optional one was left out, also when the error names that one, and keeps the record',
       async () => {
         const plugins = [
           counterPlugin,
@@ -767,26 +788,23 @@ describe(
           },
         };
 
-        const {
-          isStarted,
-          leftOut,
-        } = await start(
+        const { isStarted } = await start(
           [
             bundled,
             ...plugins,
           ],
           ['boom'],
         );
+        const leftOut = await recorded();
 
         expect(isStarted).toBe(false);
         expect(builds).toHaveLength(2);
         expect(leftOut.map((entry) => entry.plugin)).toEqual(['boom']);
-        expect(await readReport()).toEqual(leftOut);
       },
     );
 
     it(
-      'empties the report of an earlier start when nothing is left out',
+      'removes the record of an earlier start when nothing is left out',
       async () => {
         await writeFile(
           reportPath(),
@@ -800,17 +818,13 @@ describe(
           ]),
         );
 
-        const {
-          isStarted,
-          leftOut,
-        } = await start(
+        const { isStarted } = await start(
           [counterPlugin],
           [],
         );
 
         expect(isStarted).toBe(true);
-        expect(leftOut).toEqual([]);
-        expect(await readReport()).toEqual([]);
+        expect(await hasRecord()).toBe(false);
         expect(errorLines()).toEqual([]);
       },
     );
@@ -909,33 +923,15 @@ describe(
         it(
           'listens on the same ports again, reconnects its clients, and leaves no interval of the first round behind',
           async () => {
-            const firstRound: unknown[] = [];
-            const cleared: unknown[] = [];
-            const realSetInterval = globalThis.setInterval;
-            const realClearInterval = globalThis.clearInterval;
-            vi.spyOn(
-              globalThis,
-              'setInterval',
-            ).mockImplementation(((...args: Parameters<typeof setInterval>) => {
-              const timer = realSetInterval(...args);
-              if (built.length === 1) {
-                firstRound.push(timer);
-              }
-              return timer;
-            }) as typeof setInterval);
-            vi.spyOn(
-              globalThis,
-              'clearInterval',
-            ).mockImplementation((timer) => {
-              cleared.push(timer);
-              realClearInterval(timer);
-            });
+            const {
+              started: firstRound,
+              cleared,
+            } = trackIntervals(() => built.length === 1);
             const bundledStarts = vi.fn();
 
             const {
               app,
               isStarted,
-              leftOut,
             } = await start(
               [
                 ...defaultPlugins,
@@ -963,11 +959,12 @@ describe(
                 },
               },
             );
+            const leftOut = await recorded();
 
             expect(isStarted).toBe(true);
             expect(leftOut.map((entry) => entry.plugin)).toEqual(['boom']);
             expect(bundledStarts).toHaveBeenCalledTimes(2);
-            expect(errorLines()).toHaveLength(1);
+            expect(errorLines()).toHaveLength(2);
 
             expect(firstRound.length).toBeGreaterThan(0);
             expect(firstRound.filter((timer) => !cleared.includes(timer))).toEqual([]);

@@ -26,7 +26,7 @@ import {
 } from '@/core/installedPlugins';
 import { writeRegistry } from '@/core/installedPlugins/registry';
 import { createLogger } from '@/core/logger';
-import { writeLeftOutPlugins } from '@/core/plugin';
+import { recordLeftOutPlugins } from '@/core/plugin';
 import type { Plugin } from '@/core/plugin';
 import {
   renderUnit,
@@ -37,6 +37,7 @@ import type {
   ServiceHost,
 } from '@/core/service';
 import { createApp } from '@/createApp';
+import { writePackage } from '@/test-fixtures/pluginPackage';
 import {
   formatDoctor,
   runDoctor,
@@ -121,7 +122,7 @@ describe(
     it(
       'warns about a plugin the last gateway start left out, and not about one that is gone since',
       async () => {
-        await writeLeftOutPlugins(
+        await recordLeftOutPlugins(
           dataDir,
           [
             {
@@ -159,29 +160,12 @@ describe(
     it(
       'names the installed package of a plugin the last gateway start left out',
       async () => {
-        const source = join(
-          dataDir,
-          'source',
-        );
-        await mkdir(source);
-        await writeFile(
+        const source = await writePackage(
           join(
-            source,
-            'package.json',
+            dataDir,
+            'source',
           ),
-          JSON.stringify({
-            name: 'catode-plugin-boom',
-            version: '1.2.3',
-            type: 'module',
-            main: 'index.js',
-            peerDependencies: { '@catode/catode': '*' },
-          }),
-        );
-        await writeFile(
-          join(
-            source,
-            'index.js',
-          ),
+          'catode-plugin-boom',
           'export const plugin = { name: \'boom\' };',
         );
         const argv = [
@@ -192,7 +176,7 @@ describe(
           await resolvePluginsDir(argv),
           source,
         );
-        await writeLeftOutPlugins(
+        await recordLeftOutPlugins(
           dataDir,
           [
             {

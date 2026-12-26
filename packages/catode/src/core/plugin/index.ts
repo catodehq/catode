@@ -6,7 +6,7 @@ export {
   describeLeftOut,
   pluginsToLeaveOut,
   readLeftOutPlugins,
-  writeLeftOutPlugins,
+  recordLeftOutPlugins,
 } from './leftOut';
 export type { LeftOutPlugin } from './leftOut';
 export { PluginManager } from './PluginManager';

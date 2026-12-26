@@ -14,6 +14,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from 'vitest';
 import { z } from 'zod';
 import { createLogger } from '@/core/logger';
@@ -23,6 +24,7 @@ import { createApp } from './createApp';
 import type { App } from './createApp';
 import { counterPlugin } from './test-fixtures/counterPlugin';
 import type { CounterState } from './test-fixtures/counterPlugin';
+import { fakeLogger } from './test-fixtures/fakeLogger';
 
 describe(
   'createApp',
@@ -196,6 +198,85 @@ describe(
                 'contributor',
               ],
             });
+          },
+        );
+
+        it(
+          'names the plugin that declares a dependency nobody registered',
+          async () => {
+            const failing = await failed([
+              counterPlugin,
+              {
+                name: 'needs-gone',
+                dependencies: ['gone'],
+              },
+            ]);
+            expect(failing.startFailure()).toEqual({
+              phase: 'dependency',
+              plugins: ['needs-gone'],
+            });
+          },
+        );
+
+        it(
+          'names the plugin whose query reads a slice nobody registered',
+          async () => {
+            const failing = await failed([
+              counterPlugin,
+              {
+                name: 'reads-gone',
+                onRegister: (context) => {
+                  context.queries.register({
+                    name: 'reads-gone:get',
+                    slices: ['gone'],
+                    schema: z.object({}),
+                    select: ({ gone }: { gone: unknown }) => gone,
+                  });
+                },
+              },
+            ]);
+            expect(failing.startFailure()).toEqual({
+              phase: 'onRegister',
+              plugins: ['reads-gone'],
+            });
+          },
+        );
+
+        it(
+          'logs the error once, before the cleanups run',
+          async () => {
+            const logger = fakeLogger();
+            const order: string[] = [];
+            vi.mocked(logger.error).mockImplementation(() => void order.push('logged'));
+            const failing = await createApp({
+              configRaw: { 'data-dir': dataDir },
+              logger,
+              plugins: [
+                {
+                  name: 'failing',
+                  onStart: (context) => {
+                    context.onCleanup(() => void order.push('cleanup'));
+                    throw new Error('boom');
+                  },
+                },
+              ],
+            });
+            await expect(failing.start()).rejects.toThrow('boom');
+            expect(order).toEqual([
+              'logged',
+              'cleanup',
+            ]);
+            expect(vi.mocked(logger.error).mock.calls).toEqual([
+              [
+                {
+                  error: expect.objectContaining({
+                    name: 'PluginStartFailedError',
+                    message: '[plugin:failing] boom',
+                  }) as unknown,
+                },
+                'start failed; running cleanups',
+              ],
+            ]);
           },
         );
 

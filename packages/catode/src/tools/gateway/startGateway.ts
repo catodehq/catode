@@ -1,7 +1,7 @@
 import type { ToolContext } from '@/cli';
 import {
   pluginsToLeaveOut,
-  writeLeftOutPlugins,
+  recordLeftOutPlugins,
 } from '@/core/plugin';
 import type { LeftOutPlugin } from '@/core/plugin';
 import type { App } from '@/createApp';
@@ -9,28 +9,22 @@ import type { App } from '@/createApp';
 export type GatewayStart = {
   app: App;
   isStarted: boolean;
-  leftOut: LeftOutPlugin[];
 };
 
 function report(
   app: App,
   leftOut: readonly LeftOutPlugin[],
-  error: unknown,
 ): void {
-  for (const [
-    index,
-    {
-      plugin,
-      phase,
-      message,
-    },
-  ] of leftOut.entries()) {
+  for (const {
+    plugin,
+    phase,
+    message,
+  } of leftOut) {
     app.logger.error(
       {
         plugin,
         phase,
         reason: message,
-        ...(index === 0 ? { error } : {}),
       },
       'plugin left out; the gateway starts without it',
     );
@@ -43,7 +37,7 @@ async function record(
   leftOut: readonly LeftOutPlugin[],
 ): Promise<void> {
   try {
-    await writeLeftOutPlugins(
+    await recordLeftOutPlugins(
       app.dataDir,
       leftOut,
     );
@@ -79,7 +73,6 @@ export async function startGateway(ctx: Pick<ToolContext, 'plugins' | 'optionalP
       return {
         app,
         isStarted: true,
-        leftOut,
       };
     }
     const dropped = pluginsToLeaveOut({
@@ -89,20 +82,14 @@ export async function startGateway(ctx: Pick<ToolContext, 'plugins' | 'optionalP
       optional: ctx.optionalPlugins,
     });
     if (dropped.length === 0) {
-      app.logger.error(
-        { error: failed.error },
-        'catode failed to start',
-      );
       return {
         app,
         isStarted: false,
-        leftOut,
       };
     }
     report(
       app,
       dropped,
-      failed.error,
     );
     leftOut.push(...dropped);
     await record(

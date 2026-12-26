@@ -41,6 +41,7 @@ export {
   parseQuery,
 } from './core/query';
 export type {
+  PluginQueryApi,
   QueryDefinition,
   QueryDescription,
   QueryRegistryOptions,

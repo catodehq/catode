@@ -80,10 +80,6 @@ export async function resolvePluginsDir(argv: string[]): Promise<string> {
   return pluginsDirFor(await loadConfigRaw({ argv }));
 }
 
-export async function resolveDataDir(argv: string[]): Promise<string> {
-  return dataDirFor(await loadConfigRaw({ argv }));
-}
-
 export async function readRegistry(pluginsDir: string): Promise<PluginRegistry> {
   const path = registryPath(pluginsDir);
   let text: string;

@@ -1,5 +1,6 @@
 import {
   mkdtemp,
+  readdir,
   rm,
   writeFile,
 } from 'node:fs/promises';
@@ -16,7 +17,7 @@ import { createError } from '@/lib/errors';
 import {
   pluginsToLeaveOut,
   readLeftOutPlugins,
-  writeLeftOutPlugins,
+  recordLeftOutPlugins,
 } from './leftOut';
 import type { LeftOutPlugin } from './leftOut';
 import type { Plugin } from './types';
@@ -188,11 +189,38 @@ describe(
     it(
       'is read back as it was written',
       async () => {
-        await writeLeftOutPlugins(
+        await recordLeftOutPlugins(
           dataDir,
           leftOut,
         );
         expect(await readLeftOutPlugins(dataDir)).toEqual(leftOut);
+      },
+    );
+
+    it(
+      'is removed, not written empty, when nothing was left out',
+      async () => {
+        await recordLeftOutPlugins(
+          dataDir,
+          leftOut,
+        );
+        await recordLeftOutPlugins(
+          dataDir,
+          [],
+        );
+        expect(await readdir(dataDir)).toEqual([]);
+        expect(await readLeftOutPlugins(dataDir)).toEqual([]);
+      },
+    );
+
+    it(
+      'writes nothing when nothing was left out and there is no record',
+      async () => {
+        await recordLeftOutPlugins(
+          dataDir,
+          [],
+        );
+        expect(await readdir(dataDir)).toEqual([]);
       },
     );
 

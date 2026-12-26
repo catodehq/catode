@@ -46,8 +46,8 @@ export type App = {
   stop(cause: string): Promise<number>;
   /**
    * After `start()` has rejected: what it was doing and the plugins it failed on, the most
-   * direct first (the plugin whose hook threw or whose dependency is missing, then the plugin
-   * the error names in `metadata.plugin`). Undefined when the failure is not about a plugin.
+   * direct first (the plugin whose hook threw, then the plugin the error names in
+   * `metadata.plugin`). Undefined when the failure is not about a plugin.
    */
   startFailure(): StartFailure | undefined;
   bus: EventBus;
@@ -257,6 +257,10 @@ export async function createApp(options: CreateAppOptions): Promise<App> {
               phase: 'config',
               plugins: [],
             },
+      );
+      logger.error(
+        { error },
+        'start failed; running cleanups',
       );
       await stop('start-failure');
       throw error;

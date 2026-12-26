@@ -4,15 +4,16 @@ import type {
   Tool,
   ToolContext,
 } from '@/cli';
+import { loadConfigRaw } from '@/core/config';
 import { currentInstallation } from '@/core/installation';
 import {
+  dataDirFor,
   formatPluginUpdates,
   inspectInstalledPlugins,
   installPlugin,
   npmPluginSource,
+  pluginsDirFor,
   removePlugin,
-  resolveDataDir,
-  resolvePluginsDir,
   setPluginEnabled,
   updateInstalledPlugins,
 } from '@/core/installedPlugins';
@@ -94,13 +95,15 @@ async function servicesOf(
 
 // A sub-command reports its own failure: the CLI spine only knows about top-level tools.
 const reporting = (
-  action: (argv: Arguments, pluginsDir: string) => Promise<void>,
+  action: (argv: Arguments, pluginsDir: string, dataDir: string) => Promise<void>,
   ctx: ToolContext,
 ) => async (argv: Arguments): Promise<void> => {
   try {
+    const core = await loadConfigRaw({ argv: ctx.argv });
     await action(
       argv,
-      await resolvePluginsDir(ctx.argv),
+      pluginsDirFor(core),
+      dataDirFor(core),
     );
   } catch (error) {
     process.stderr.write(`error: ${error instanceof Error ? error.message : String(error)}\n`);
@@ -162,6 +165,7 @@ export const pluginsTool: Tool = {
         async (
           _argv,
           pluginsDir,
+          dataDir,
         ) => {
           const installed = await inspectInstalledPlugins(
             pluginsDir,
@@ -173,7 +177,7 @@ export const pluginsTool: Tool = {
           }
           const lines = formatInstalledPlugins(
             installed,
-            await readLeftOutPlugins(await resolveDataDir(ctx.argv)),
+            await readLeftOutPlugins(dataDir),
           );
           process.stdout.write(`${lines.join('\n')}\n`);
         },

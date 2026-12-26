@@ -185,6 +185,7 @@ export async function createTestHarness(options: TestHarnessOptions = {}): Promi
       plugins: options.plugins ?? [],
       logger: logger.child({ plugin }),
       settings: settings.forPlugin(plugin),
+      queries: queries.forPlugin(plugin),
       content: content.forPlugin(plugin),
       config: config.getPluginValue(plugin) as S,
       createError: (spec) => createError({

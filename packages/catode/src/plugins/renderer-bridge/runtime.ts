@@ -46,6 +46,9 @@ export async function startBridge(context: PluginContext<RendererBridgeConfig>):
     forceCloseConnections: true,
     ...(trustProxy ? { trustProxy: config.trustProxy } : {}),
   });
+  context.onCleanup(async () => {
+    await app.close();
+  });
   await app.register(websocket);
 
   await mountContent(
@@ -136,11 +139,7 @@ export async function startBridge(context: PluginContext<RendererBridgeConfig>):
     send,
   );
 
-  // LIFO order: app.close() runs first (kills sockets), then cleanupListeners.
   context.onCleanup(cleanupListeners);
-  context.onCleanup(async () => {
-    await app.close();
-  });
 
   await app.listen({
     host,

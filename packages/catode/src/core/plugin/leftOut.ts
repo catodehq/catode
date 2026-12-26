@@ -1,8 +1,12 @@
-import { readFile } from 'node:fs/promises';
+import {
+  readFile,
+  rm,
+} from 'node:fs/promises';
 import { join } from 'node:path';
 import { writeFileAtomic } from '@/core/storage';
 import { z } from '@/core/zod';
 import { plainMessage } from '@/lib/errors';
+import { START_PHASES } from './PluginManager';
 import type { StartFailure } from './PluginManager';
 import type { Plugin } from './types';
 
@@ -10,12 +14,7 @@ const LEFT_OUT_FILE = 'plugin-start-failures.json';
 
 const leftOutSchema = z.array(z.object({
   plugin: z.string(),
-  phase: z.enum([
-    'config',
-    'dependency',
-    'onRegister',
-    'onStart',
-  ]),
+  phase: z.enum(START_PHASES),
   message: z.string(),
   time: z.string(),
 }));
@@ -85,10 +84,18 @@ const leftOutPath = (dataDir: string): string => join(
   LEFT_OUT_FILE,
 );
 
-export async function writeLeftOutPlugins(
+/** Writes the record, or removes it when nothing was left out: a missing record reads as empty. */
+export async function recordLeftOutPlugins(
   dataDir: string,
   leftOut: readonly LeftOutPlugin[],
 ): Promise<void> {
+  if (leftOut.length === 0) {
+    await rm(
+      leftOutPath(dataDir),
+      { force: true },
+    );
+    return;
+  }
   await writeFileAtomic(
     leftOutPath(dataDir),
     `${JSON.stringify(

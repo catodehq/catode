@@ -1,8 +1,6 @@
 import {
-  mkdir,
   mkdtemp,
   rm,
-  writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,8 +14,9 @@ import {
 } from 'vitest';
 import { runCli } from '@/cli';
 import { installPlugin } from '@/core/installedPlugins';
-import { writeLeftOutPlugins } from '@/core/plugin';
+import { recordLeftOutPlugins } from '@/core/plugin';
 import type { LeftOutPlugin } from '@/core/plugin';
+import { writePackage } from '@/test-fixtures/pluginPackage';
 import { formatInstalledPlugins } from './PluginsTool';
 
 const leftOutBoom: LeftOutPlugin = {
@@ -104,29 +103,9 @@ describe(
     it(
       'reads the gateway\'s record of the plugins it left out',
       async () => {
-        const source = join(
+        const source = await writePackage(
           root,
           'catode-plugin-boom',
-        );
-        await mkdir(source);
-        await writeFile(
-          join(
-            source,
-            'package.json',
-          ),
-          JSON.stringify({
-            name: 'catode-plugin-boom',
-            version: '1.2.3',
-            type: 'module',
-            main: 'index.js',
-            peerDependencies: { '@catode/catode': '*' },
-          }),
-        );
-        await writeFile(
-          join(
-            source,
-            'index.js',
-          ),
           'export const plugin = { name: \'boom\' };',
         );
         await installPlugin(
@@ -136,7 +115,7 @@ describe(
           ),
           source,
         );
-        await writeLeftOutPlugins(
+        await recordLeftOutPlugins(
           dataDir,
           [leftOutBoom],
         );

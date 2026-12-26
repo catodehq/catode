@@ -6,7 +6,7 @@ import type { PluginContentApi } from '@/core/content';
 import type { EventBus } from '@/core/events';
 import type { HttpServer } from '@/core/http';
 import type { Logger } from '@/core/logger';
-import type { QueryRegistry } from '@/core/query';
+import type { PluginQueryApi } from '@/core/query';
 import type { ResourceDescriptor } from '@/core/resource';
 import type { SchedulerApi } from '@/core/scheduler';
 import type { PluginSettingsApi } from '@/core/settings';
@@ -31,7 +31,7 @@ export type PluginContext<S = unknown> = {
   logger: Logger;
   config: S;
   commands: CommandRegistry;
-  queries: QueryRegistry;
+  queries: PluginQueryApi;
   authn: Authenticator;
   authz: Authorizer;
   settings: PluginSettingsApi;
