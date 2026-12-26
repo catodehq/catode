@@ -2,6 +2,7 @@ export type ComboboxOption = {
   value: string;
   label?: string | undefined;
   note?: string | undefined;
+  group?: string | undefined;
 };
 
 export function filterOptions(

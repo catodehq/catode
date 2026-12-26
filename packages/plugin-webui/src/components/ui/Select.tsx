@@ -51,7 +51,7 @@ const Native = twc(
 
 export type SelectOption = {
   value: string;
-  label?: string;
+  label?: string | undefined;
   group?: string | undefined;
 };
 

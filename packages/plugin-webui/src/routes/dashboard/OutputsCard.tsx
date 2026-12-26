@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol';
-import { Select } from '@/components/ui/Select';
+import { Picker } from '@/components/ui/Picker';
 import { channelOptions } from '@/lib/channels';
 import { createActionRunner } from '@/lib/createActionRunner';
 import {
@@ -128,7 +128,7 @@ export function OutputsCard(props: Props): JSX.Element {
                       </RowMeta>
                     </RowMain>
                     <RowControls>
-                      <Select
+                      <Picker
                         value={output.channel}
                         options={channelOptions(
                           props.channels ?? [],

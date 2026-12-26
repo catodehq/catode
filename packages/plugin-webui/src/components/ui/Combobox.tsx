@@ -11,6 +11,7 @@ import type { FieldFrameProps } from '@/components/ui/FieldFrame';
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol';
 import { filterOptions } from '@/lib/filterOptions';
 import type { ComboboxOption } from '@/lib/filterOptions';
+import { groupItems } from '@/lib/groupItems';
 import { twc } from '@/styles/twc';
 
 const Anchor = twc(
@@ -79,6 +80,22 @@ const List = twc(
   `,
 );
 
+const GroupHeading = twc(
+  'li',
+  `
+    sticky
+    top-0
+    not-first:mt-1
+    mb-1
+    bg-surface
+    px-3
+    py-1.5
+    text-xs
+    font-semibold
+    text-fg-muted
+  `,
+);
+
 const Option = twc(
   'li',
   `
@@ -130,12 +147,13 @@ const Note = twc(
   `,
 );
 
-/** A text input that accepts any value and offers `options` in a list. */
+/** A text input that offers `options` in a list. It accepts any text, unless `isStrict`: then typing only filters. */
 export function Combobox(props: FieldFrameProps & {
   value: string;
   options: ComboboxOption[];
   placeholder?: string | undefined;
   isInvalid?: boolean | undefined;
+  isStrict?: boolean | undefined;
   onChange: (value: string) => void;
 }): JSX.Element {
   const listId = createUniqueId();
@@ -154,21 +172,36 @@ export function Combobox(props: FieldFrameProps & {
     setActive,
   ] = createSignal(-1);
 
-  const shown = createMemo(() => filterOptions(
-    props.options,
-    query(),
+  const [
+    typed,
+    setTyped,
+  ] = createSignal<string>();
+
+  const groups = createMemo(() => groupItems(
+    filterOptions(
+      props.options,
+      query(),
+    ),
+    (option) => option.group,
   ));
+  const shown = createMemo(() => groups().flatMap((group) => group.items));
+  const currentLabel = (): string => {
+    const current = props.options.find((option) => option.value === props.value);
+    return props.value === '' ? '' : current?.label ?? props.value;
+  };
+  const text = (): string => (props.isStrict ? typed() ?? currentLabel() : props.value);
   const optionId = (index: number): string => `${listId}-${index.toString()}`;
 
   const open = (filter = ''): void => {
     setQuery(filter);
-    setActive(-1);
+    setActive(props.isStrict && filter !== '' ? 0 : -1);
     setOpen(true);
     queueMicrotask(() => document.getElementById(listId)?.scrollIntoView({ block: 'nearest' }));
   };
   const close = (): void => {
     setOpen(false);
     setActive(-1);
+    setTyped(undefined);
   };
   const choose = (option: ComboboxOption): void => {
     props.onChange(option.value);
@@ -235,14 +268,22 @@ export function Combobox(props: FieldFrameProps & {
           aria-activedescendant={active() < 0 ? undefined : optionId(active())}
           aria-invalid={props.error !== undefined || props.isInvalid === true}
           placeholder={props.placeholder}
-          value={props.value}
+          value={text()}
           onInput={(event) => {
-            props.onChange(event.currentTarget.value);
+            if (props.isStrict) {
+              setTyped(event.currentTarget.value);
+            } else {
+              props.onChange(event.currentTarget.value);
+            }
             open(event.currentTarget.value);
           }}
           onClick={() => {
-            if (!isOpen()) {
-              open();
+            if (isOpen()) {
+              return;
+            }
+            open();
+            if (props.isStrict) {
+              input?.select();
             }
           }}
           onKeyDown={onKeyDown}
@@ -271,25 +312,34 @@ export function Combobox(props: FieldFrameProps & {
             id={listId}
             role="listbox"
           >
-            <For each={shown()}>
-              {(
-                option,
-                index,
-              ) => (
-                <Option
-                  id={optionId(index())}
-                  role="option"
-                  aria-selected={option.value === props.value}
-                  isActive={active() === index()}
-                  onPointerDown={(event) => event.preventDefault()}
-                  onPointerEnter={() => setActive(index())}
-                  onClick={() => choose(option)}
-                >
-                  <OptionLabel isCurrent={option.value === props.value}>{option.label ?? option.value}</OptionLabel>
-                  <Show when={option.note}>
-                    <Note>{option.note}</Note>
+            <For each={groups()}>
+              {(group) => (
+                <>
+                  <Show when={group.name}>
+                    <GroupHeading role="presentation">{group.name}</GroupHeading>
                   </Show>
-                </Option>
+                  <For each={group.items}>
+                    {(option) => {
+                      const index = (): number => shown().indexOf(option);
+                      return (
+                        <Option
+                          id={optionId(index())}
+                          role="option"
+                          aria-selected={option.value === props.value}
+                          isActive={active() === index()}
+                          onPointerDown={(event) => event.preventDefault()}
+                          onPointerEnter={() => setActive(index())}
+                          onClick={() => choose(option)}
+                        >
+                          <OptionLabel isCurrent={option.value === props.value}>{option.label ?? option.value}</OptionLabel>
+                          <Show when={option.note}>
+                            <Note>{option.note}</Note>
+                          </Show>
+                        </Option>
+                      );
+                    }}
+                  </For>
+                </>
               )}
             </For>
           </List>

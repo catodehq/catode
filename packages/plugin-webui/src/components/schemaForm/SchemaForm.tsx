@@ -23,6 +23,7 @@ import {
   Row,
   Stack,
 } from '@/components/ui/flow';
+import { Picker } from '@/components/ui/Picker';
 import { Select } from '@/components/ui/Select';
 import { Muted } from '@/components/ui/text';
 import { channelOptions } from '@/lib/channels';
@@ -178,13 +179,14 @@ function ChannelField(props: FieldProps): JSX.Element {
         );
   };
   return (
-    <Select
+    <Picker
       label={labelFor(
         props.schema,
         props.path,
       )}
       value={current()}
-      placeholder={props.required ? '— pick a channel —' : 'unset'}
+      placeholder="— pick a channel —"
+      emptyLabel={props.required ? undefined : 'unset'}
       options={options().filter((option) => option.value !== UNSET)}
       onChange={(raw) => props.onChange(raw === UNSET ? undefined : raw)}
     />
