@@ -16,7 +16,10 @@ export {
   findHostRoot,
   HOST_PACKAGE,
 } from './host';
-export { runNpmIn } from './npm';
+export {
+  installationNpmrc,
+  runNpmIn,
+} from './npm';
 export {
   formatPluginUpdates,
   npmPluginSource,

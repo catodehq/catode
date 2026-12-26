@@ -32,6 +32,10 @@ import type { ServiceHost } from '@/core/service';
 import { countOf } from '@/core/utils';
 import type { App } from '@/createApp';
 import { isAppError } from '@/lib/errors';
+import {
+  accountNpmrcPath,
+  npmSettingsChecks,
+} from './npmSettings';
 import { runPluginChecks } from './pluginChecks';
 
 const silentLogger = createLogger({ level: 'silent' });
@@ -56,8 +60,10 @@ export type DoctorResult = {
 };
 
 export type DoctorOptions = {
-  /** Where to look for installed services. Defaults to this installation; `null` skips the check. */
+  /** Where to look for installed services. Defaults to this installation; `null` skips the checks of an installation. */
   serviceHost?: ServiceHost | null;
+  /** The npm settings file of the account, which an installation does not read. Defaults to `~/.npmrc`. */
+  accountNpmrc?: string;
 };
 
 async function installationServiceHost(): Promise<ServiceHost | null> {
@@ -240,6 +246,10 @@ export async function runDoctor(
   try {
     const host = options.serviceHost === undefined ? await installationServiceHost() : options.serviceHost;
     if (host !== null) {
+      checks.push(...await npmSettingsChecks(
+        host.home,
+        options.accountNpmrc ?? accountNpmrcPath(),
+      ));
       checks.push(...await serviceChecks(
         host,
         ctx,

@@ -508,6 +508,43 @@ describe(
             expect(result.checks.filter((c) => c.name.startsWith('service'))).toEqual([]);
           },
         );
+
+        it(
+          'reports the npm settings file of the installation',
+          async () => {
+            const host = await serviceHost(true);
+            await mkdir(
+              host.home,
+              { recursive: true },
+            );
+            const npmrc = join(
+              host.home,
+              'npmrc',
+            );
+            await writeFile(
+              npmrc,
+              '',
+              { mode: 0o600 },
+            );
+
+            const result = await runDoctor(
+              ctxWith([gateway]),
+              {
+                serviceHost: host,
+                accountNpmrc: join(
+                  dataDir,
+                  'no-such-npmrc',
+                ),
+              },
+            );
+
+            expect(result.checks.find((c) => c.name === 'npm-settings')).toEqual({
+              name: 'npm-settings',
+              status: 'pass',
+              message: `npm reads its settings from ${npmrc}`,
+            });
+          },
+        );
       },
     );
 
