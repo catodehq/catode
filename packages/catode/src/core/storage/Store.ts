@@ -1,16 +1,28 @@
 import { join } from 'node:path';
 import type { EventBus } from '@/core/events';
 import type { Logger } from '@/core/logger';
-import { createError } from '@/lib/errors';
 import {
+  createError,
+  plainMessage,
+} from '@/lib/errors';
+import {
+  restoreSnapshot,
+  sliceVersion,
+  toStored,
+} from './migration';
+import type { RestoredSnapshot } from './migration';
+import {
+  keepSnapshotVersion,
   quarantineSnapshot,
   readSnapshot,
   writeSnapshot,
 } from './snapshot';
 import type {
   DeepReadonly,
+  PersistentSlice,
   Slice,
   SliceHandle,
+  SliceMigration,
 } from './types';
 
 type Subscription = {
@@ -21,6 +33,9 @@ type Subscription = {
 
 type Entry = {
   definition: Slice<unknown>;
+  version: number;
+  /** Version of the file on disk while it still awaits its copy and the write of the migrated state. */
+  migratedFrom: number | null;
   state: unknown;
   subscriptions: Set<Subscription>;
   pendingWrite: NodeJS.Timeout | null;
@@ -35,6 +50,22 @@ export type StoreOptions = {
   maxDeferredMs?: number;
   logger: Logger;
 };
+
+function readMigrations(definition: { name: string }): readonly SliceMigration[] | undefined {
+  const migrations: unknown = 'migrations' in definition ? definition.migrations : undefined;
+  if (migrations === undefined) {
+    return undefined;
+  }
+  if (!Array.isArray(migrations) || migrations.some((migration) => typeof migration !== 'function')) {
+    throw createError({
+      name: 'SliceMigrationsInvalidError',
+      component: 'store',
+      message: `Slice '${definition.name}' must declare 'migrations' as an array of functions`,
+      metadata: { slice: definition.name },
+    });
+  }
+  return migrations as SliceMigration[];
+}
 
 export class Store {
   private readonly entries = new Map<string, Entry>();
@@ -72,6 +103,8 @@ export class Store {
       definition.name,
       {
         definition: definition as Slice<unknown>,
+        version: sliceVersion(readMigrations(definition)),
+        migratedFrom: null,
         state: definition.initialState,
         subscriptions: new Set(),
         pendingWrite: null,
@@ -115,40 +148,73 @@ export class Store {
       if (!definition.persistent) {
         continue;
       }
-      const path = this.snapshotPath(definition.name);
-      try {
-        const snapshot = await readSnapshot<unknown>(path);
-        if (snapshot === null) {
-          continue;
-        }
-        const parsed = definition.stateSchema.safeParse(snapshot);
-        if (!parsed.success) {
-          throw createError({
-            name: 'SnapshotInvalidError',
-            component: 'store',
-            message: `Snapshot at '${path}' does not match the schema of slice '${definition.name}'`,
-            cause: parsed.error,
-            metadata: {
-              slice: definition.name,
-              path,
-            },
-          });
-        }
-        entry.state = parsed.data;
-        for (const subscription of entry.subscriptions) {
-          subscription.last = subscription.selector(entry.state);
-        }
-      } catch (error) {
-        const quarantinePath = await quarantineSnapshot(path);
-        this.logger.error(
-          {
-            slice: definition.name,
-            error,
-            quarantinePath,
-          },
-          'snapshot rejected, using initial state',
+      const restored = await this.restore(definition);
+      if (restored === null) {
+        continue;
+      }
+      entry.state = restored.state;
+      for (const subscription of entry.subscriptions) {
+        subscription.last = subscription.selector(entry.state);
+      }
+      if (restored.storedVersion < entry.version) {
+        await this.persistMigrated(
+          entry,
+          restored.storedVersion,
         );
       }
+    }
+  }
+
+  private async restore(definition: PersistentSlice<unknown>): Promise<RestoredSnapshot | null> {
+    const path = this.snapshotPath(definition.name);
+    try {
+      const stored = await readSnapshot<unknown>(path);
+      if (stored === null) {
+        return null;
+      }
+      return restoreSnapshot(
+        definition,
+        path,
+        stored,
+      );
+    } catch (error) {
+      const quarantinePath = await quarantineSnapshot(path);
+      this.logger.error(
+        {
+          slice: definition.name,
+          error,
+          quarantinePath,
+        },
+        `snapshot rejected, using initial state: ${plainMessage(error)}`,
+      );
+      return null;
+    }
+  }
+
+  private async persistMigrated(
+    entry: Entry,
+    storedVersion: number,
+  ): Promise<void> {
+    const context = {
+      slice: entry.definition.name,
+      storedVersion,
+      version: entry.version,
+    };
+    entry.migratedFrom = storedVersion;
+    try {
+      await this.write(entry);
+      this.logger.info(
+        context,
+        'snapshot migrated',
+      );
+    } catch (error) {
+      this.logger.error(
+        {
+          ...context,
+          error,
+        },
+        'failed to write migrated snapshot',
+      );
     }
   }
 
@@ -173,10 +239,23 @@ export class Store {
 
   // Writes of one slice share a temp file, so each waits for the one before it.
   private write(entry: Entry): Promise<void> {
-    const write = (entry.inFlightWrite ?? Promise.resolve()).then(() => writeSnapshot(
-      this.snapshotPath(entry.definition.name),
-      entry.state,
-    ));
+    const path = this.snapshotPath(entry.definition.name);
+    const write = (entry.inFlightWrite ?? Promise.resolve()).then(async () => {
+      if (entry.migratedFrom !== null) {
+        await keepSnapshotVersion(
+          path,
+          entry.migratedFrom,
+        );
+        entry.migratedFrom = null;
+      }
+      await writeSnapshot(
+        path,
+        toStored(
+          entry.version,
+          entry.state,
+        ),
+      );
+    });
     const settled = write.catch(() => undefined).then(() => {
       if (entry.inFlightWrite === settled) {
         entry.inFlightWrite = null;

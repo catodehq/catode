@@ -14,12 +14,23 @@ type SliceBase<S> = {
   reducer: (state: S, event: string, payload: unknown) => S;
 };
 
-export type MemorySlice<S> = SliceBase<S> & { persistent?: false };
+export type MemorySlice<S> = SliceBase<S> & {
+  persistent?: false;
+  stateSchema?: never;
+  migrations?: never;
+};
 
-/** `stateSchema` validates the snapshot read back from disk; a mismatch falls back to `initialState`. */
+/** Takes the stored state of one version and returns the state of the next, synchronously. */
+export type SliceMigration = (state: unknown) => unknown;
+
+/**
+ * `stateSchema` validates the snapshot read back from disk; a mismatch falls back to `initialState`.
+ * `migrations[n]` turns version `n + 1` into version `n + 2`; the slice is at version `migrations.length + 1`.
+ */
 export type PersistentSlice<S> = SliceBase<S> & {
   persistent: true;
   stateSchema: ZodType<S>;
+  migrations?: readonly SliceMigration[];
 };
 
 export type Slice<S> = MemorySlice<S> | PersistentSlice<S>;

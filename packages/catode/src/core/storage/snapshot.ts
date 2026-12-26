@@ -1,4 +1,5 @@
 import {
+  copyFile,
   mkdir,
   readFile,
   rename,
@@ -40,6 +41,18 @@ export async function quarantineSnapshot(path: string): Promise<string | null> {
   } catch {
     return null;
   }
+}
+
+export async function keepSnapshotVersion(
+  path: string,
+  version: number,
+): Promise<string> {
+  const copyPath = `${path}.v${version}`;
+  await copyFile(
+    path,
+    copyPath,
+  );
+  return copyPath;
 }
 
 export async function writeFileAtomic(
