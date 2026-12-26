@@ -18,7 +18,7 @@ export type {
   ServiceState,
 } from './manage';
 export type {
-  CommandResult,
+  ProgramResult,
   Systemd,
 } from './systemd';
 export {

@@ -64,11 +64,20 @@ export type {
    They are declared here, not in the main entry, because clients need them. */
 /** Slice name → state, for every slice a plugin lists in `rendererSlices`. */
 export interface RendererStateMap {}
-/** Command name → args. Use `z.input<typeof schema>` (not `z.infer`) so default-bearing fields are optional on the wire. */
+/** One entry per command: `{ args }`, plus `result` when its handler returns a value. `args` as a caller passes them (`z.input`, not `z.infer`, so a field with a default is optional). */
 export interface CommandMap {}
 /** One entry per query: `{ args, result }`, `args` as a caller passes them (`z.input`). */
 export interface QueryMap {}
 /* eslint-enable @typescript-eslint/no-empty-object-type, @typescript-eslint/consistent-type-definitions */
+
+export type CommandArgs<N extends keyof CommandMap> = N extends keyof CommandMap
+  ? (CommandMap[N] extends { args: infer A } ? A : never)
+  : never;
+
+/** What `execute` resolves with: the entry's `result`, `void` when it declares none. */
+export type CommandResult<N extends keyof CommandMap> = N extends keyof CommandMap
+  ? (CommandMap[N] extends { result: infer R } ? R : void)
+  : never;
 
 export type StateSyncPayload = { [K in keyof RendererStateMap]: RendererStateMap[K] };
 

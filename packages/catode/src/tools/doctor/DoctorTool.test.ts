@@ -33,7 +33,7 @@ import {
   unitName,
 } from '@/core/service';
 import type {
-  CommandResult,
+  ProgramResult,
   ServiceHost,
 } from '@/core/service';
 import { createApp } from '@/createApp';
@@ -351,7 +351,7 @@ describe(
               }),
             );
           }
-          const answer = (stdout: string): Promise<CommandResult> => Promise.resolve({
+          const answer = (stdout: string): Promise<ProgramResult> => Promise.resolve({
             code: 0,
             stdout,
             stderr: '',

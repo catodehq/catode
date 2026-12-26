@@ -11,7 +11,9 @@ export interface MethodMap {}
 /* eslint-enable @typescript-eslint/no-empty-object-type, @typescript-eslint/consistent-type-definitions */
 
 export type {
+  CommandArgs,
   CommandMap,
+  CommandResult,
   QueryMap,
 } from '@catode/catode/wire';
 

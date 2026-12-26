@@ -81,6 +81,43 @@ describe(
     );
 
     it(
+      'prints the result under `ok` when the command returned one',
+      async () => {
+        const api: ReplApi = {
+          ...noopApi,
+          dispatch: async () => ({
+            ok: true,
+            result: { id: 'drill' },
+          }),
+        };
+        expect(await processReplLine(
+          'notifications:show {"id":"drill"}',
+          api,
+        )).toEqual({ output: 'ok\n{\n  "id": "drill"\n}' });
+      },
+    );
+
+    it(
+      'prints a result that is not an object, `null` and `false` included',
+      async () => {
+        const outputOf = async (result: unknown): Promise<string> => (await processReplLine(
+          'demo:run',
+          {
+            ...noopApi,
+            dispatch: async () => ({
+              ok: true,
+              result,
+            }),
+          },
+        )).output;
+        expect(await outputOf(3)).toBe('ok\n3');
+        expect(await outputOf(null)).toBe('ok\nnull');
+        expect(await outputOf(false)).toBe('ok\nfalse');
+        expect(await outputOf(undefined)).toBe('ok');
+      },
+    );
+
+    it(
       'dispatches a command with JSON args',
       async () => {
         const dispatched: Record<string, unknown>[] = [];

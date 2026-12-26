@@ -115,8 +115,11 @@ export function buildServer(context: PluginContext): FastifyInstance {
       reply,
     ) => {
       try {
-        await context.commands.execute(request.body as Command);
-        return { ok: true };
+        const result = await context.commands.execute(request.body as Command);
+        return {
+          ok: true,
+          result,
+        };
       } catch (error) {
         reply.code(400);
         return {

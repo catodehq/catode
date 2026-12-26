@@ -218,9 +218,34 @@ describe(
           payload: { 'devtest:bump': { by: 5 } },
         });
         expect(response.statusCode).toBe(200);
-        expect(response.json()).toEqual({ ok: true });
+        expect(response.json()).toStrictEqual({ ok: true });
         expect(harness.store.slice<TestState>('counter').get()).toEqual({
           count: 5,
+        });
+        await app.close();
+      },
+    );
+
+    it(
+      'POST /commands answers with what the command returned',
+      async () => {
+        const harness = await buildContext();
+        dataDir = harness.dataDir;
+        harness.commands.register({
+          name: 'devtest:answer',
+          schema: z.object({}),
+          handler: () => ({ answer: 42 }),
+        });
+        const app = buildServer(harness.context);
+        const response = await app.inject({
+          method: 'POST',
+          url: '/commands',
+          payload: { 'devtest:answer': {} },
+        });
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toStrictEqual({
+          ok: true,
+          result: { answer: 42 },
         });
         await app.close();
       },

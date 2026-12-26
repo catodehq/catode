@@ -24,8 +24,10 @@ declare module '@catode/catode/wire' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface CommandMap {
     'settings:set': {
-      plugin: string;
-      patch: Record<string, unknown>;
+      args: {
+        plugin: string;
+        patch: Record<string, unknown>;
+      };
     };
   }
 }
