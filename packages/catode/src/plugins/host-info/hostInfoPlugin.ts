@@ -20,6 +20,27 @@ export const hostInfoPlugin: Plugin<HostInfoConfig> = {
   name: 'host-info',
   configSchema: hostInfoConfigSchema,
   resources: [hostInfoResource],
+  checks: [
+    {
+      name: 'gather',
+      run: async ({
+        config,
+        deviceName,
+        logger,
+      }) => {
+        const { gatherHostInfo } = await import('./runtime');
+        await gatherHostInfo(
+          config,
+          deviceName,
+          logger,
+        );
+        return {
+          status: 'pass',
+          message: 'host info gathered',
+        };
+      },
+    },
+  ],
 
   async onRegister(context) {
     const { gatherHostInfo } = await import('./runtime');

@@ -2,12 +2,32 @@ import {
   access,
   readFile,
 } from 'node:fs/promises';
+import {
+  dirname,
+  join,
+} from 'node:path';
 import decodeCID from 'sdcard-cid-decode';
 import type { CardIdentification } from 'sdcard-cid-decode';
 import type { Logger } from '@/core/logger';
 import { createError } from '@/lib/errors';
 
 export const DEFAULT_CID_PATH = '/sys/block/mmcblk0/device/cid';
+
+// The kernel names the kind of device beside its CID; an eMMC ('MMC') has another CID layout.
+async function isSdCard(cidPath: string): Promise<boolean> {
+  try {
+    const type = await readFile(
+      join(
+        dirname(cidPath),
+        'type',
+      ),
+      'utf8',
+    );
+    return type.trim() === 'SD';
+  } catch {
+    return true;
+  }
+}
 
 export type SdCardInfo = CardIdentification;
 
@@ -29,6 +49,9 @@ export async function getSdCardInfo(
       });
     }
     return null; // device absent — common on non-Pi hosts; no log
+  }
+  if (!await isSdCard(path)) {
+    return null;
   }
   try {
     const cid = (await readFile(
