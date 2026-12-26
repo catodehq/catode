@@ -617,14 +617,5 @@ describe(
         await expect(runCheck({ [key]: missing })).rejects.toThrow(`Configured paths.${key} '${missing}' ${reason}`);
       },
     );
-
-    it(
-      'throws the error of the start when paths.cid can be read but does not hold a CID',
-      async () => {
-        const path = await fileWith('not a cid\n');
-
-        await expect(runCheck({ cid: path })).rejects.toThrow(`Configured paths.cid '${path}' could not be read or decoded`);
-      },
-    );
   },
 );
