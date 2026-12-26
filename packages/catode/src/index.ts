@@ -4,9 +4,10 @@ import type { CoreEventMap } from './core/events';
 export const VERSION: string = version;
 
 /* eslint-disable @typescript-eslint/no-empty-object-type, @typescript-eslint/consistent-type-definitions --
-   Declaration-merging extension point: plugins augment it via `declare module '@catode/catode'`.
+   Declaration-merging extension points: plugins augment them via `declare module '@catode/catode'`.
    The maps a client reads too (CommandMap, QueryMap, RendererStateMap) are declared in the wire entry. */
 export interface EventMap extends CoreEventMap {}
+export interface MethodMap {}
 /* eslint-enable @typescript-eslint/no-empty-object-type, @typescript-eslint/consistent-type-definitions */
 
 export type {
@@ -50,6 +51,8 @@ export type {
   QueryDescription,
   QueryRegistryOptions,
 } from './core/query';
+export { MethodRegistry } from './core/method';
+export type { PluginMethods } from './core/method';
 export {
   Store,
   createReducer,
