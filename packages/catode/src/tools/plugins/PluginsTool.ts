@@ -135,8 +135,9 @@ export const pluginsTool: Tool = {
           {
             type: 'boolean',
             default: false,
-            describe: 'symlink a local directory instead of copying it. Only for plugins inside the catode repository: '
-              + 'anywhere else the plugin resolves its own copy of @catode/catode, not the running service',
+            describe: 'symlink a local directory instead of copying it, so a rebuild needs no reinstall. '
+              + 'The plugin then imports the @catode/catode found from its own folder, which has to be this catode: '
+              + 'run the catode that is the plugin\'s dev dependency. Refused otherwise',
           },
         ),
       reporting(

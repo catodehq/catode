@@ -1,9 +1,11 @@
 import {
+  lstat,
   mkdir,
   readFile,
   realpath,
   rename,
   rm,
+  stat,
   symlink,
 } from 'node:fs/promises';
 import {
@@ -60,6 +62,59 @@ const samePath = async (
     return false;
   }
 };
+
+/** The host package a module in `dir` imports: the nearest one in a `node_modules` at or above `dir`. */
+async function hostFoundFrom(dir: string): Promise<string | undefined> {
+  const candidate = join(
+    dir,
+    'node_modules',
+    HOST_PACKAGE,
+  );
+  if (await stat(candidate).catch(() => undefined) !== undefined) {
+    return candidate;
+  }
+  const parent = dirname(dir);
+  return parent === dir ? undefined : hostFoundFrom(parent);
+}
+
+/**
+ * A plugin installed with `--link` is imported from its own directory, so it imports the
+ * host package found from there. Another copy than the running service would be a second
+ * framework in this process, so such a plugin is refused.
+ */
+export async function assertLinkedPluginUsesHost(
+  prefix: string,
+  packageName: string,
+): Promise<void> {
+  const installedAt = join(
+    prefix,
+    'node_modules',
+    packageName,
+  );
+  if ((await lstat(installedAt).catch(() => undefined))?.isSymbolicLink() !== true) {
+    return;
+  }
+  const source = await realpath(installedAt);
+  const found = await hostFoundFrom(source);
+  const host = await findHostRoot();
+  if (found === undefined || await samePath(
+    found,
+    host,
+  )) {
+    return;
+  }
+  throw createError({
+    name: 'PluginLinkMismatchError',
+    component: 'plugin',
+    message: `Package '${packageName}' is linked from ${source}, where ${HOST_PACKAGE} is ${await realpath(found)} `
+      + `and not this catode (${host}). Run a linked plugin with the catode in its own folder, `
+      + 'or install it here without --link',
+    metadata: {
+      packageName,
+      source,
+    },
+  });
+}
 
 export async function hostVersion(): Promise<string> {
   const manifest = JSON.parse(await readFile(
