@@ -82,10 +82,7 @@ export type {
   SchedulerOptions,
   SchedulerState,
 } from './core/scheduler';
-export {
-  PluginManager,
-  checkFilesReadable,
-} from './core/plugin';
+export { PluginManager } from './core/plugin';
 export type {
   ManagerContext,
   PluginManagerOptions,

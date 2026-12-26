@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { connect } from 'mqtt';
 import type {
   IClientOptions,
@@ -17,8 +16,7 @@ import type { CommandRegistry } from '@/core/command';
 import type { EventBus } from '@/core/events';
 import type { Logger } from '@/core/logger';
 import type { Store } from '@/core/storage';
-import { createError } from '@/lib/errors';
-import { usesTls } from './tls';
+import { readTlsFiles } from './tls';
 import {
   commandResultTopic,
   commandTopic,
@@ -362,7 +360,8 @@ function applyTls(
   logger: Logger,
 ): void {
   const tls = config.tls;
-  if (!usesTls(config.broker)) {
+  const files = readTlsFiles(config);
+  if (files === undefined) {
     if (tlsConfigured(tls)) {
       logger.warn(
         { broker: config.broker },
@@ -372,24 +371,10 @@ function applyTls(
     return;
   }
   connectOptions.rejectUnauthorized = tls.rejectUnauthorized;
-  if (tls.ca !== undefined) {
-    connectOptions.ca = readPem(
-      tls.ca,
-      'ca',
-    );
-  }
-  if (tls.cert !== undefined) {
-    connectOptions.cert = readPem(
-      tls.cert,
-      'cert',
-    );
-  }
-  if (tls.key !== undefined) {
-    connectOptions.key = readPem(
-      tls.key,
-      'key',
-    );
-  }
+  Object.assign(
+    connectOptions,
+    files,
+  );
   if (tls.servername !== undefined) {
     connectOptions.servername = tls.servername;
   }
@@ -401,20 +386,4 @@ function tlsConfigured(tls: MqttConfig['tls']): boolean {
     || tls.key !== undefined
     || tls.servername !== undefined
     || tls.rejectUnauthorized !== true;
-}
-
-function readPem(
-  path: string,
-  label: 'ca' | 'cert' | 'key',
-): Buffer {
-  try {
-    return readFileSync(path);
-  } catch (error) {
-    throw createError({
-      name: 'MqttTlsFileError',
-      message: `Failed to read TLS ${label} file at '${path}'`,
-      cause: error,
-      metadata: { path },
-    });
-  }
 }

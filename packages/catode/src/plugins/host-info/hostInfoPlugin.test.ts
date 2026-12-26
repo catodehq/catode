@@ -12,6 +12,7 @@ import {
   expect,
   it,
 } from 'vitest';
+import { createLogger } from '@/core/logger';
 import {
   createTestHarness,
   removeTestDataDir,
@@ -539,30 +540,34 @@ describe(
 );
 
 describe(
-  'paths check',
+  'gather check',
   () => {
     let dir: string;
-    let readable: string;
 
-    const runCheck = (paths: HostInfoConfig['paths']) => hostInfoPlugin.checks?.find((check) => check.name === 'paths')?.run({
+    const runCheck = (paths: HostInfoConfig['paths']) => hostInfoPlugin.checks?.find((check) => check.name === 'gather')?.run({
       config: hostInfoConfigSchema.parse({ paths }),
       dataDir: dir,
       deviceName: 'test',
+      logger: createLogger({ level: 'silent' }),
     });
+
+    const fileWith = async (content: string): Promise<string> => {
+      const path = join(
+        dir,
+        'source',
+      );
+      await writeFile(
+        path,
+        content,
+      );
+      return path;
+    };
 
     beforeEach(async () => {
       dir = await mkdtemp(join(
         tmpdir(),
         'catode-hostinfo-check-',
       ));
-      readable = join(
-        dir,
-        'cid',
-      );
-      await writeFile(
-        readable,
-        '035344534333324780ffffffff00a5',
-      );
     });
 
     afterEach(async () => {
@@ -576,44 +581,49 @@ describe(
     });
 
     it(
-      'does not check a path that is not set',
+      'passes when the gathering that the start runs succeeds',
       async () => {
-        expect(await runCheck({})).toEqual({
-          status: 'ok',
-          message: 'paths.cpuinfo, paths.cid, paths.route not set',
-        });
-      },
-    );
-
-    it(
-      'passes when every set path can be read',
-      async () => {
-        expect(await runCheck({
-          cid: readable,
-          route: readable,
-        })).toEqual({
-          status: 'ok',
-          message: 'paths.cid, paths.route readable',
+        expect(await runCheck({ cid: await fileWith('035344534333324780ffffffff00a5ff\n') })).toEqual({
+          status: 'pass',
+          message: 'host info gathered',
         });
       },
     );
 
     it.each([
-      'cpuinfo',
-      'cid',
-      'route',
+      [
+        'cpuinfo',
+        'could not be read',
+      ],
+      [
+        'cid',
+        'does not exist',
+      ],
+      [
+        'route',
+        'could not be read',
+      ],
     ] as const)(
-      'fails when paths.%s is set to a file that does not exist',
-      async (key) => {
+      'throws the error of the start when paths.%s is set to a file that does not exist',
+      async (
+        key,
+        reason,
+      ) => {
         const missing = join(
           dir,
           'missing',
         );
 
-        expect(await runCheck({ [key]: missing })).toEqual({
-          status: 'fail',
-          message: `paths.${key} '${missing}' cannot be read (ENOENT)`,
-        });
+        await expect(runCheck({ [key]: missing })).rejects.toThrow(`Configured paths.${key} '${missing}' ${reason}`);
+      },
+    );
+
+    it(
+      'throws the error of the start when paths.cid can be read but does not hold a CID',
+      async () => {
+        const path = await fileWith('not a cid\n');
+
+        await expect(runCheck({ cid: path })).rejects.toThrow(`Configured paths.cid '${path}' could not be read or decoded`);
       },
     );
   },

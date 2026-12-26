@@ -1,3 +1,15 @@
+export {
+  isTimeoutError,
+  runWithTimeout,
+} from './runWithTimeout';
+
+export function countOf(
+  count: number,
+  noun: string,
+): string {
+  return `${String(count)} ${noun}${count === 1 ? '' : 's'}`;
+}
+
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
   return (
     typeof value === 'object'

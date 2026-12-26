@@ -44,6 +44,7 @@ import {
   runDoctor,
 } from './DoctorTool';
 import type { DoctorCheck } from './DoctorTool';
+import { runPluginChecks } from './pluginChecks';
 
 const silentLogger = createLogger({ level: 'silent' });
 
@@ -436,7 +437,7 @@ describe(
               checks: [
                 {
                   name: 'sync-ok',
-                  run: () => ({ status: 'ok' }),
+                  run: () => ({ status: 'pass' }),
                 },
                 {
                   name: 'async-warn',
@@ -479,16 +480,28 @@ describe(
                 name: 'check:first:sync-ok',
                 status: 'pass',
                 message: '',
+                pluginCheck: {
+                  plugin: 'first',
+                  check: 'sync-ok',
+                },
               },
               {
                 name: 'check:first:async-warn',
                 status: 'warn',
                 message: 'certificate expires in 3 days',
+                pluginCheck: {
+                  plugin: 'first',
+                  check: 'async-warn',
+                },
               },
               {
                 name: 'check:second:server',
                 status: 'fail',
                 message: 'no answer from 10.0.0.9',
+                pluginCheck: {
+                  plugin: 'second',
+                  check: 'server',
+                },
               },
             ]);
             expect(result.exitCode).toBe(1);
@@ -505,7 +518,7 @@ describe(
               checks: [
                 {
                   name: 'fine',
-                  run: () => ({ status: 'ok' }),
+                  run: () => ({ status: 'pass' }),
                 },
                 {
                   name: 'soon',
@@ -549,7 +562,7 @@ describe(
                 },
                 {
                   name: 'after',
-                  run: () => ({ status: 'ok' }),
+                  run: () => ({ status: 'pass' }),
                 },
               ],
             };
@@ -564,16 +577,28 @@ describe(
                 name: 'check:thrower:sync',
                 status: 'fail',
                 message: 'cert.pem is not a certificate',
+                pluginCheck: {
+                  plugin: 'thrower',
+                  check: 'sync',
+                },
               },
               {
                 name: 'check:thrower:async',
                 status: 'fail',
                 message: 'fetch failed',
+                pluginCheck: {
+                  plugin: 'thrower',
+                  check: 'async',
+                },
               },
               {
                 name: 'check:thrower:after',
                 status: 'pass',
                 message: '',
+                pluginCheck: {
+                  plugin: 'thrower',
+                  check: 'after',
+                },
               },
             ]);
             expect(result.exitCode).toBe(1);
@@ -592,20 +617,23 @@ describe(
                 },
                 {
                   name: 'quick',
-                  run: () => ({ status: 'ok' }),
+                  run: () => ({ status: 'pass' }),
                 },
               ],
             };
+            const app = await buildCtx(
+              [plugin],
+              { 'data-dir': dataDir },
+            ).buildApp();
+            app.config.finalize(app.logger);
 
-            const result = await runDoctor(
-              buildCtx(
-                [plugin],
-                { 'data-dir': dataDir },
-              ),
-              { checkTimeoutMs: 20 },
+            const reported = await runPluginChecks(
+              [plugin],
+              app,
+              20,
             );
 
-            expect(pluginChecks(result)).toEqual([
+            expect(reported).toMatchObject([
               {
                 name: 'check:slow:never',
                 status: 'fail',
@@ -617,8 +645,6 @@ describe(
                 message: '',
               },
             ]);
-            expect(result.exitCode).toBe(1);
-            expect(result.checks.find((check) => check.name === 'plugin:slow')).toBeDefined();
           },
         );
 
@@ -635,7 +661,7 @@ describe(
                 },
                 {
                   name: 'bare-string',
-                  run: invalid('ok'),
+                  run: invalid('pass'),
                 },
                 {
                   name: 'unknown-status',
@@ -644,7 +670,7 @@ describe(
                 {
                   name: 'message-not-text',
                   run: invalid({
-                    status: 'ok',
+                    status: 'pass',
                     message: 42,
                   }),
                 },
@@ -690,7 +716,7 @@ describe(
                   run: (context) => {
                     seen = context;
                     return {
-                      status: 'ok',
+                      status: 'pass',
                       message: `${context.config.host}:${String(context.config.port)}`,
                     };
                   },
@@ -707,7 +733,7 @@ describe(
               },
             ));
 
-            expect(seen).toEqual({
+            expect(seen).toMatchObject({
               config: {
                 port: 8080,
                 host: 'example.test',
@@ -715,11 +741,16 @@ describe(
               dataDir,
               deviceName: 'lobby',
             });
+            expect(seen?.logger.bindings()).toEqual({ plugin: 'typed' });
             expect(pluginChecks(result)).toEqual([
               {
                 name: 'check:typed:config',
                 status: 'pass',
                 message: 'example.test:8080',
+                pluginCheck: {
+                  plugin: 'typed',
+                  check: 'config',
+                },
               },
             ]);
           },
@@ -728,7 +759,7 @@ describe(
         it(
           'runs no check when a plugin config is not valid',
           async () => {
-            const run = vi.fn(() => ({ status: 'ok' as const }));
+            const run = vi.fn(() => ({ status: 'pass' as const }));
             const broken: Plugin = {
               name: 'broken',
               configSchema: z.object({ port: z.number() }),
@@ -763,11 +794,6 @@ describe(
             expect(run).not.toHaveBeenCalled();
             expect(pluginChecks(result)).toEqual([]);
             expect(result.checks.find((check) => check.name === 'plugin-config')?.status).toBe('fail');
-            expect(result.checks.find((check) => check.name === 'plugin-checks')).toEqual({
-              name: 'plugin-checks',
-              status: 'info',
-              message: 'Plugin checks not run (2): they read the plugin config, which is not valid',
-            });
             expect(result.exitCode).toBe(1);
           },
         );
@@ -824,19 +850,31 @@ describe(
               message: 'Core config valid',
             },
             {
-              name: 'check:host-info:paths',
+              name: 'check:host-info:gather',
               status: 'pass',
-              message: 'paths.cid readable',
+              message: 'host info gathered',
+              pluginCheck: {
+                plugin: 'host-info',
+                check: 'gather',
+              },
             },
             {
               name: 'check:mqtt:tls-files',
               status: 'fail',
-              message: 'tls.ca \'/etc/ca.pem\' cannot be read (ENOENT)',
+              message: 'Failed to read TLS ca file at \'/etc/ca.pem\'',
+              pluginCheck: {
+                plugin: 'mqtt',
+                check: 'tls-files',
+              },
             },
             {
               name: 'check:mqtt:quiet',
               status: 'warn',
               message: '',
+              pluginCheck: {
+                plugin: 'mqtt',
+                check: 'quiet',
+              },
             },
             {
               name: 'plugin:mqtt',
@@ -850,8 +888,8 @@ describe(
           '✓ Core config valid',
           '',
           'Plugin checks (3):',
-          '  ✓ host-info  paths      paths.cid readable',
-          '  ✖ mqtt       tls-files  tls.ca \'/etc/ca.pem\' cannot be read (ENOENT)',
+          '  ✓ host-info  gather     host info gathered',
+          '  ✖ mqtt       tls-files  Failed to read TLS ca file at \'/etc/ca.pem\'',
           '  ⚠ mqtt       quiet',
           '',
           'Registered plugins (1):',

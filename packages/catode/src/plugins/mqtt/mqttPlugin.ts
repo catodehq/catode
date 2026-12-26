@@ -1,8 +1,7 @@
-import { checkFilesReadable } from '@/core/plugin';
 import type { Plugin } from '@/core/plugin';
 import { createReducer } from '@/core/storage';
 import { mqttConfigSchema } from './configSchema';
-import { usesTls } from './tls';
+import { readTlsFiles } from './tls';
 import type {
   MqttConfig,
   MqttState,
@@ -17,21 +16,17 @@ export const mqttPlugin: Plugin<MqttConfig> = {
       run: ({ config }) => {
         if (!config.enabled) {
           return {
-            status: 'ok',
+            status: 'pass',
             message: 'mqtt is disabled',
           };
         }
-        if (!usesTls(config.broker)) {
-          return {
-            status: 'ok',
-            message: 'the broker URL has no TLS scheme (mqtts://, wss://), so no TLS file is read',
-          };
-        }
-        return checkFilesReadable({
-          'tls.ca': config.tls.ca,
-          'tls.cert': config.tls.cert,
-          'tls.key': config.tls.key,
-        });
+        const files = readTlsFiles(config);
+        return {
+          status: 'pass',
+          message: files === undefined
+            ? 'the broker URL has no TLS scheme, so no TLS file is read'
+            : `TLS files read: ${Object.keys(files).join(', ') || 'none is set'}`,
+        };
       },
     },
   ],

@@ -8,6 +8,7 @@ import type {
   Tool,
   ToolContext,
 } from '@/cli';
+import { exitAfter } from '@/cli/exitAfter';
 import { assertTrustProxyDisjoint } from '@/core/config';
 import { currentInstallation } from '@/core/installation';
 import {
@@ -23,13 +24,10 @@ import {
   unitName,
 } from '@/core/service';
 import type { ServiceHost } from '@/core/service';
+import { countOf } from '@/core/utils';
 import type { App } from '@/createApp';
 import { isAppError } from '@/lib/errors';
-import { exitAfter } from '@/tools/gateway/GatewayTool';
-import {
-  PLUGIN_CHECK_TIMEOUT_MS,
-  runPluginChecks,
-} from './pluginChecks';
+import { runPluginChecks } from './pluginChecks';
 
 const silentLogger = createLogger({ level: 'silent' });
 
@@ -40,6 +38,11 @@ export type DoctorCheck = {
   name: string;
   status: DoctorStatus;
   message: string;
+  /** Set on the result of a plugin's check: which plugin, and the check's name there. */
+  pluginCheck?: {
+    plugin: string;
+    check: string;
+  };
 };
 
 export type DoctorResult = {
@@ -50,8 +53,6 @@ export type DoctorResult = {
 export type DoctorOptions = {
   /** Where to look for installed services. Defaults to this installation; `null` skips the check. */
   serviceHost?: ServiceHost | null;
-  /** How long one plugin check may take before it is reported as failed. Defaults to 5 s. */
-  checkTimeoutMs?: number;
 };
 
 async function installationServiceHost(): Promise<ServiceHost | null> {
@@ -238,27 +239,11 @@ export async function runDoctor(
     const pluginChecks = await runPluginChecks(
       ctx.plugins,
       app,
-      options.checkTimeoutMs ?? PLUGIN_CHECK_TIMEOUT_MS,
     );
     if (pluginChecks.some((check) => check.status === 'fail')) {
       exitCode = 1;
     }
     checks.push(...pluginChecks);
-  } else {
-    const skipped = ctx.plugins.reduce(
-      (
-        count,
-        plugin,
-      ) => count + (plugin.checks?.length ?? 0),
-      0,
-    );
-    if (skipped > 0) {
-      checks.push({
-        name: 'plugin-checks',
-        status: 'info',
-        message: `Plugin checks not run (${String(skipped)}): they read the plugin config, which is not valid`,
-      });
-    }
   }
 
   for (const plugin of ctx.plugins) {
@@ -292,33 +277,30 @@ export async function runDoctor(
 }
 
 const PLUGIN_PREFIX = 'plugin:';
-const CHECK_PREFIX = 'check:';
 
 export function formatDoctor(result: DoctorResult): string {
-  const pluginChecks = result.checks.filter((check) => check.name.startsWith(CHECK_PREFIX));
-  const plugins = result.checks.filter((check) => check.name.startsWith(PLUGIN_PREFIX));
-  const lines = result.checks
-    .filter((check) => !check.name.startsWith(CHECK_PREFIX) && !check.name.startsWith(PLUGIN_PREFIX))
-    .map((check) => `${glyph(check.status)} ${check.message}`);
-
-  if (pluginChecks.length > 0) {
-    lines.push(
-      '',
-      `Plugin checks (${String(pluginChecks.length)}):`,
-      ...table(pluginChecks.map((check) => {
-        const [
-          plugin = '',
-          ...name
-        ] = check.name.slice(CHECK_PREFIX.length).split(':');
-        return {
+  const pluginCheckRows = result.checks.flatMap((check) => (check.pluginCheck === undefined
+    ? []
+    : [
+        {
           status: check.status,
           cells: [
-            plugin,
-            name.join(':'),
+            check.pluginCheck.plugin,
+            check.pluginCheck.check,
             check.message,
           ],
-        };
-      })),
+        },
+      ]));
+  const plugins = result.checks.filter((check) => check.name.startsWith(PLUGIN_PREFIX));
+  const lines = result.checks
+    .filter((check) => check.pluginCheck === undefined && !check.name.startsWith(PLUGIN_PREFIX))
+    .map((check) => `${glyph(check.status)} ${check.message}`);
+
+  if (pluginCheckRows.length > 0) {
+    lines.push(
+      '',
+      `Plugin checks (${String(pluginCheckRows.length)}):`,
+      ...table(pluginCheckRows),
     );
   }
 
@@ -339,9 +321,25 @@ export function formatDoctor(result: DoctorResult): string {
   return lines.join('\n');
 }
 
-function table(rows: { status: DoctorStatus;
-  cells: string[]; }[]): string[] {
-  const width = (column: number): number => Math.max(...rows.map((row) => row.cells[column]?.length ?? 0));
+type Row = {
+  status: DoctorStatus;
+  cells: string[];
+};
+
+function table(rows: Row[]): string[] {
+  const widths = rows.reduce<number[]>(
+    (
+      max,
+      { cells },
+    ) => cells.map((
+      cell,
+      column,
+    ) => Math.max(
+      max[column] ?? 0,
+      cell.length,
+    )),
+    [],
+  );
   return rows.map(({
     status,
     cells,
@@ -349,16 +347,9 @@ function table(rows: { status: DoctorStatus;
     const padded = cells.map((
       cell,
       column,
-    ) => (column < cells.length - 1 ? cell.padEnd(width(column)) : cell));
+    ) => (column < cells.length - 1 ? cell.padEnd(widths[column] ?? 0) : cell));
     return `  ${glyph(status)} ${padded.join('  ')}`.trimEnd();
   });
-}
-
-function countOf(
-  count: number,
-  noun: string,
-): string {
-  return `${String(count)} ${noun}${count === 1 ? '' : 's'}`;
 }
 
 function glyph(status: DoctorStatus): string {

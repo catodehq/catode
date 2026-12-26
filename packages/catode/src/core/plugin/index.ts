@@ -1,4 +1,3 @@
-export { checkFilesReadable } from './checkFilesReadable';
 export {
   isValidPluginName,
   PLUGIN_NAME_RULE,

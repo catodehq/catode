@@ -45,17 +45,12 @@ export type PluginContext<S = unknown> = {
 };
 
 export type PluginCheckResult = {
-  status: 'ok' | 'warn' | 'fail';
+  status: 'pass' | 'warn' | 'fail';
   message?: string;
 };
 
-/** What a check may read. `catode doctor` does not start the app, so there is no store, no bus and no running transport. */
-export type PluginCheckContext<S = unknown> = {
-  /** The plugin's validated config, as `context.config` is in a lifecycle hook. */
-  config: S;
-  dataDir: string;
-  deviceName: string;
-};
+/** The part of the plugin context that exists when `catode doctor` runs: it does not start the app, so there is no store, no bus and no running transport. */
+export type PluginCheckContext<S = unknown> = Pick<PluginContext<S>, 'config' | 'dataDir' | 'deviceName' | 'logger'>;
 
 export type PluginCheck<S = unknown> = {
   /** Short kebab-case label, unique within the plugin. `catode doctor` prints it beside the plugin's name. */
