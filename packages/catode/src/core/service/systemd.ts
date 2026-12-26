@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 
-export type CommandResult = {
+export type ProgramResult = {
   code: number;
   stdout: string;
   stderr: string;
@@ -8,8 +8,8 @@ export type CommandResult = {
 
 /** The three programs service management talks to. `systemctl` always runs with `--user`. */
 export type Systemd = {
-  systemctl: (args: string[]) => Promise<CommandResult>;
-  loginctl: (args: string[]) => Promise<CommandResult>;
+  systemctl: (args: string[]) => Promise<ProgramResult>;
+  loginctl: (args: string[]) => Promise<ProgramResult>;
   /** Runs journalctl on this terminal and resolves with its exit code. */
   journalctl: (args: string[]) => Promise<number>;
 };
@@ -19,7 +19,7 @@ const COMMAND_NOT_FOUND = 127;
 function capture(
   command: string,
   args: string[],
-): Promise<CommandResult> {
+): Promise<ProgramResult> {
   return new Promise((done) => {
     const child = spawn(
       command,

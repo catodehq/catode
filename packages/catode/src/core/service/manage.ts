@@ -9,7 +9,7 @@ import { writeFileAtomic } from '@/core/storage';
 import { createError } from '@/lib/errors';
 import { hostSystemd } from './systemd';
 import type {
-  CommandResult,
+  ProgramResult,
   Systemd,
 } from './systemd';
 import {
@@ -96,7 +96,7 @@ async function readUnit(path: string): Promise<string | undefined> {
   }
 }
 
-const describeFailure = (result: CommandResult): string => result.stderr.trim() || `exit code ${String(result.code)}`;
+const describeFailure = (result: ProgramResult): string => result.stderr.trim() || `exit code ${String(result.code)}`;
 
 async function systemctl(
   host: ServiceHost,

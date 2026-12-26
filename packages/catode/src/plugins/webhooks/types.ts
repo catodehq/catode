@@ -47,14 +47,16 @@ declare module '@catode/catode' {
 declare module '@catode/catode/wire' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface CommandMap {
-    'webhooks:create': WebhookInput;
+    'webhooks:create': { args: WebhookInput };
     'webhooks:update': {
-      name: string;
-      patch: WebhookPatch;
+      args: {
+        name: string;
+        patch: WebhookPatch;
+      };
     };
-    'webhooks:delete': { name: string };
-    'webhooks:enable': { name: string };
-    'webhooks:disable': { name: string };
-    'webhooks:fire': { name: string };
+    'webhooks:delete': { args: { name: string } };
+    'webhooks:enable': { args: { name: string } };
+    'webhooks:disable': { args: { name: string } };
+    'webhooks:fire': { args: { name: string } };
   }
 }
