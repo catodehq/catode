@@ -1,5 +1,6 @@
 import {
   mkdtemp,
+  rm,
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -11,6 +12,7 @@ import {
   expect,
   it,
 } from 'vitest';
+import { createLogger } from '@/core/logger';
 import {
   createTestHarness,
   removeTestDataDir,
@@ -532,6 +534,87 @@ describe(
         const before = state();
         await refreshNetwork(harness.pluginContextFor<HostInfoConfig>('host-info'));
         expect(state()).toBe(before);
+      },
+    );
+  },
+);
+
+describe(
+  'gather check',
+  () => {
+    let dir: string;
+
+    const runCheck = (paths: HostInfoConfig['paths']) => hostInfoPlugin.checks?.find((check) => check.name === 'gather')?.run({
+      config: hostInfoConfigSchema.parse({ paths }),
+      dataDir: dir,
+      deviceName: 'test',
+      logger: createLogger({ level: 'silent' }),
+    });
+
+    const fileWith = async (content: string): Promise<string> => {
+      const path = join(
+        dir,
+        'source',
+      );
+      await writeFile(
+        path,
+        content,
+      );
+      return path;
+    };
+
+    beforeEach(async () => {
+      dir = await mkdtemp(join(
+        tmpdir(),
+        'catode-hostinfo-check-',
+      ));
+    });
+
+    afterEach(async () => {
+      await rm(
+        dir,
+        {
+          recursive: true,
+          force: true,
+        },
+      );
+    });
+
+    it(
+      'passes when the gathering that the start runs succeeds',
+      async () => {
+        expect(await runCheck({ cid: await fileWith('035344534333324780ffffffff00a5ff\n') })).toEqual({
+          status: 'pass',
+          message: 'host info gathered',
+        });
+      },
+    );
+
+    it.each([
+      [
+        'cpuinfo',
+        'could not be read',
+      ],
+      [
+        'cid',
+        'does not exist',
+      ],
+      [
+        'route',
+        'could not be read',
+      ],
+    ] as const)(
+      'throws the error of the start when paths.%s is set to a file that does not exist',
+      async (
+        key,
+        reason,
+      ) => {
+        const missing = join(
+          dir,
+          'missing',
+        );
+
+        await expect(runCheck({ [key]: missing })).rejects.toThrow(`Configured paths.${key} '${missing}' ${reason}`);
       },
     );
   },

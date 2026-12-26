@@ -10,5 +10,8 @@ export type {
 export type {
   CleanupFunction,
   Plugin,
+  PluginCheck,
+  PluginCheckContext,
+  PluginCheckResult,
   PluginContext,
 } from './types';

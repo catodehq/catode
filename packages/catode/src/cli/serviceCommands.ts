@@ -17,6 +17,7 @@ import type {
   ServiceHost,
   ServiceState,
 } from '@/core/service';
+import { countOf } from '@/core/utils';
 import type { Tool } from './types';
 
 type ServiceAction = (host: ServiceHost, argv: Arguments) => Promise<number | void>;
@@ -64,7 +65,10 @@ export function formatServiceState(
   const details = [
     ...(state.since === undefined ? [] : [`since ${state.since}`]),
     ...(state.pid === undefined ? [] : [`pid ${String(state.pid)}`]),
-    `${String(state.restarts)} restart${state.restarts === 1 ? '' : 's'}`,
+    countOf(
+      state.restarts,
+      'restart',
+    ),
   ];
   return [
     state.unit,
