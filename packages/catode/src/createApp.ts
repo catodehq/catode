@@ -12,6 +12,8 @@ import { Content } from '@/core/content';
 import { EventBus } from '@/core/events';
 import { createLogger } from '@/core/logger';
 import type { Logger } from '@/core/logger';
+import { MethodRegistry } from '@/core/method';
+import type { PluginMethods } from '@/core/method';
 import { PluginManager } from '@/core/plugin';
 import type {
   Plugin,
@@ -54,6 +56,7 @@ export type App = {
   store: Store;
   commands: CommandRegistry;
   queries: QueryRegistry;
+  methods: PluginMethods;
   authn: Authenticator;
   authz: Authorizer;
   settings: Settings;
@@ -109,6 +112,8 @@ export async function createApp(options: CreateAppOptions): Promise<App> {
 
   const queries = new QueryRegistry({ store });
 
+  const methods = new MethodRegistry();
+
   const authn = new Authenticator();
 
   const authz = new Authorizer({
@@ -145,6 +150,7 @@ export async function createApp(options: CreateAppOptions): Promise<App> {
       config,
       commands,
       queries,
+      methods,
       authn,
       authz,
       settings,
@@ -279,6 +285,7 @@ export async function createApp(options: CreateAppOptions): Promise<App> {
     store,
     commands,
     queries,
+    methods: methods.byPlugin,
     authn,
     authz,
     settings,

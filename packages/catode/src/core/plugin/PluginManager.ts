@@ -1,6 +1,7 @@
 import type { ZodType } from 'zod';
 import type { Config } from '@/core/config';
 import type { Content } from '@/core/content';
+import type { MethodRegistry } from '@/core/method';
 import type { QueryRegistry } from '@/core/query';
 import type { Settings } from '@/core/settings';
 import {
@@ -21,9 +22,10 @@ import type {
   PluginContext,
 } from './types';
 
-export type ManagerContext = Omit<PluginContext, 'pluginName' | 'onCleanup' | 'settings' | 'content' | 'queries' | 'config' | 'plugins' | 'createError'> & {
+export type ManagerContext = Omit<PluginContext, 'pluginName' | 'onCleanup' | 'settings' | 'content' | 'queries' | 'config' | 'plugins' | 'createError' | 'methods' | 'provideMethods'> & {
   settings: Settings;
   queries: QueryRegistry;
+  methods: MethodRegistry;
   content: Content;
   config: Config;
 };
@@ -91,6 +93,7 @@ export class PluginManager {
         plugin.configSchema as ZodType<unknown>,
       );
     }
+    this.context.methods.reserve(plugin.name);
     this.plugins.push(plugin as Plugin);
   }
 
@@ -324,6 +327,13 @@ export class PluginManager {
       settings: this.context.settings.forPlugin(plugin.name),
       queries: this.context.queries.forPlugin(plugin.name),
       content: this.context.content.forPlugin(plugin.name),
+      methods: this.context.methods.byPlugin,
+      provideMethods: (methods) => {
+        this.context.methods.provide(
+          plugin.name,
+          methods,
+        );
+      },
       config: this.context.config.getPluginValue(plugin.name),
       createError: (spec) => createError({
         ...spec,

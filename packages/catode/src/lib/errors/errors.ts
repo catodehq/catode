@@ -5,6 +5,7 @@ type ErrorMetadata = {
 type KnownErrorComponent
   = | 'command'
     | 'config'
+    | 'method'
     | 'plugin'
     | 'query'
     | 'repl'

@@ -25,6 +25,7 @@ import type { App } from './createApp';
 import { counterPlugin } from './test-fixtures/counterPlugin';
 import type { CounterState } from './test-fixtures/counterPlugin';
 import { fakeLogger } from './test-fixtures/fakeLogger';
+import { createSessionPlugins } from './test-fixtures/sessionPlugins';
 
 describe(
   'createApp',
@@ -401,6 +402,78 @@ describe(
 
         expect(configSchema).toHaveProperty('$schema');
         expect(settingsSchema).toHaveProperty('counter');
+      },
+    );
+
+    it(
+      'lets a plugin call a method of a plugin it depends on, in onStart and in a command',
+      async () => {
+        const {
+          provider,
+          consumer,
+          received,
+          sent,
+        } = createSessionPlugins();
+        app = await createApp({
+          configRaw: { 'data-dir': dataDir },
+          logger: silentLogger,
+          plugins: [
+            consumer,
+            provider,
+          ],
+        });
+
+        await app.start();
+        expect(received).toHaveLength(1);
+
+        await app.commands.execute({ 'acme-user:send': { text: 'hello' } });
+        expect(sent).toEqual(['main sent hello']);
+        expect(received).toHaveLength(2);
+        expect(received[1]).toBe(received[0]);
+        expect(await app.methods.acme.getSession()).toBe(received[0]);
+      },
+    );
+
+    it(
+      'fails the start when a plugin calls the methods of a plugin that provides none',
+      async () => {
+        const { consumer } = createSessionPlugins();
+        app = await createApp({
+          configRaw: { 'data-dir': dataDir },
+          logger: silentLogger,
+          plugins: [
+            consumer,
+            { name: 'acme' },
+          ],
+        });
+
+        await expect(app.start()).rejects.toMatchObject({
+          name: 'MethodsNotProvidedError',
+          metadata: { plugin: 'acme' },
+        });
+      },
+    );
+
+    it(
+      'fails the start with a TypeError as cause when a plugin calls the methods of a plugin that is not registered and not a dependency',
+      async () => {
+        const { consumer } = createSessionPlugins();
+        app = await createApp({
+          configRaw: { 'data-dir': dataDir },
+          logger: silentLogger,
+          plugins: [
+            {
+              ...consumer,
+              dependencies: [],
+            },
+          ],
+        });
+
+        await expect(app.start()).rejects.toMatchObject({
+          name: 'PluginStartFailedError',
+          metadata: { plugin: 'acme-user' },
+          cause: expect.any(TypeError),
+        });
       },
     );
   },
