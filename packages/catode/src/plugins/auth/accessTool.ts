@@ -13,12 +13,8 @@ import type {
   Tool,
   ToolContext,
 } from '@/cli';
-import {
-  API_PREFIX,
-  authHeaders,
-  resolveRestBaseUrl,
-  restRequest,
-} from '@/plugins/rest-api';
+import type { GatewayClient } from '@/plugins/rest-api';
+import { gatewayClient } from '@/plugins/rest-api';
 
 type ListedClient = {
   id: string;
@@ -28,23 +24,19 @@ type ListedClient = {
   role?: string;
 };
 
-const resolveBaseUrl = async (
+const gatewayFor = (
   argv: Arguments,
   ctx: ToolContext,
-): Promise<string> => {
+): Promise<GatewayClient> => {
   const url = argv['url'];
-  if (typeof url === 'string' && url.length > 0) {
-    return `${url.replace(
-      /\/+$/,
-      '',
-    )}${API_PREFIX}`;
-  }
-  return resolveRestBaseUrl(ctx.argv);
-};
-
-const resolveToken = (argv: Arguments): string | undefined => {
   const token = argv['token'];
-  return typeof token === 'string' ? token : process.env['CATODE_TOKEN'];
+  return gatewayClient(
+    ctx.argv,
+    {
+      ...(typeof url === 'string' ? { url } : {}),
+      ...(typeof token === 'string' ? { token } : {}),
+    },
+  );
 };
 
 const runRequest = async (
@@ -57,21 +49,20 @@ const runRequest = async (
   const tokenHash = createHash('sha256').update(secret)
     .digest('hex');
 
-  const baseUrl = await resolveBaseUrl(
+  const gateway = await gatewayFor(
     argv,
     ctx,
   );
-  const result = await restRequest(
-    `${baseUrl}/auth/access/request`,
+  const result = await gateway.request(
+    '/auth/access/request',
     {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
+      body: {
         name,
         tokenHash,
         ...(typeof role === 'string' ? { requestedRole: role } : {}),
         metadata: { hostname: hostname() },
-      }),
+      },
     },
   );
   if (!result.ok) {
@@ -88,15 +79,11 @@ const runRequest = async (
     return;
   }
 
-  const approval = await restRequest(
-    `${baseUrl}/auth/access/${data.id}/approve`,
+  const approval = await gateway.request(
+    `/auth/access/${data.id}/approve`,
     {
       method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        ...authHeaders(resolveToken(argv)),
-      },
-      body: JSON.stringify({}),
+      body: {},
     },
   );
   if (approval.ok) {
@@ -112,14 +99,11 @@ const runList = async (
   argv: Arguments,
   ctx: ToolContext,
 ): Promise<void> => {
-  const baseUrl = await resolveBaseUrl(
+  const gateway = await gatewayFor(
     argv,
     ctx,
   );
-  const result = await restRequest(
-    `${baseUrl}/auth/access`,
-    { headers: authHeaders(resolveToken(argv)) },
-  );
+  const result = await gateway.request('/auth/access');
   if (!result.ok) {
     stderr.write(`error: ${result.error}\n`);
     process.exitCode = 1;
@@ -151,19 +135,15 @@ const runAction = async (
 ): Promise<void> => {
   const id = String(argv['id']);
   const role = argv['role'];
-  const baseUrl = await resolveBaseUrl(
+  const gateway = await gatewayFor(
     argv,
     ctx,
   );
-  const result = await restRequest(
-    `${baseUrl}/auth/access/${encodeURIComponent(id)}/${action}`,
+  const result = await gateway.request(
+    `/auth/access/${encodeURIComponent(id)}/${action}`,
     {
       method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        ...authHeaders(resolveToken(argv)),
-      },
-      body: JSON.stringify(action === 'approve' && typeof role === 'string' ? { role } : {}),
+      body: action === 'approve' && typeof role === 'string' ? { role } : {},
     },
   );
   if (!result.ok) {

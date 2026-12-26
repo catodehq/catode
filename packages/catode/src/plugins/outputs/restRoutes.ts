@@ -3,9 +3,6 @@ import type { HttpServer } from '@/core/http';
 import type { PluginContext } from '@/core/plugin';
 import { z } from '@/core/zod';
 import {
-  notFound,
-} from '@/plugins/rest-api';
-import {
   channelRefSchema,
   envSchema,
   outputNameSchema,
@@ -29,8 +26,17 @@ export function registerOutputsRestRoutes(
   app: HttpServer,
   context: PluginContext,
 ): void {
-  const getOutput = (name: string): OutputsState[string] | undefined =>
-    context.store.slice<OutputsState>('outputs').get()[name];
+  const requireOutput = (name: string): OutputsState[string] => {
+    const output = context.store.slice<OutputsState>('outputs').get()[name];
+    if (output === undefined) {
+      throw context.createError({
+        name: 'OutputNotFoundError',
+        message: `Output '${name}' not displaying anything`,
+        metadata: { output: name },
+      });
+    }
+    return output;
+  };
 
   app.get(
     '/',
@@ -53,22 +59,10 @@ export function registerOutputsRestRoutes(
         params: z.object({ name: outputNameSchema }),
       },
     },
-    async (
-      request,
-      reply,
-    ) => {
-      const output = getOutput(request.params.name);
-      if (output === undefined) {
-        return notFound(
-          reply,
-          `Output '${request.params.name}' not displaying anything`,
-        );
-      }
-      return {
-        name: request.params.name,
-        ...output,
-      };
-    },
+    async (request) => ({
+      name: request.params.name,
+      ...requireOutput(request.params.name),
+    }),
   );
 
   app.get(
@@ -78,19 +72,7 @@ export function registerOutputsRestRoutes(
         params: z.object({ name: outputNameSchema }),
       },
     },
-    async (
-      request,
-      reply,
-    ) => {
-      const output = getOutput(request.params.name);
-      if (output === undefined) {
-        return notFound(
-          reply,
-          `Output '${request.params.name}' not displaying anything`,
-        );
-      }
-      return output;
-    },
+    async (request) => requireOutput(request.params.name),
   );
 
   app.put(

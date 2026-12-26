@@ -2,12 +2,8 @@ import type {
   Tool,
   ToolContext,
 } from '@/cli';
+import { gatewayClient } from './client';
 import {
-  resolveRestBaseUrl,
-  restRequest,
-} from './client';
-import {
-  JSON_HEADERS,
   asJson,
   emit,
   jsonOption,
@@ -60,7 +56,7 @@ async function runQuery(
   if (name === undefined) {
     await runRead(
       ctx,
-      'queries',
+      '/queries',
       json,
     );
     return;
@@ -72,12 +68,12 @@ async function runQuery(
   if (args === undefined) {
     return;
   }
-  const response = await restRequest(
-    `${await resolveRestBaseUrl(ctx.argv)}/queries`,
+  const gateway = await gatewayClient(ctx.argv);
+  const response = await gateway.request(
+    '/queries',
     {
       method: 'POST',
-      headers: JSON_HEADERS,
-      body: JSON.stringify({ [name]: args }),
+      body: { [name]: args },
     },
   );
   await emit(

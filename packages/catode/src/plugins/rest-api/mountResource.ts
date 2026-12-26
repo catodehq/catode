@@ -7,7 +7,6 @@ import type {
 } from '@/core/resource';
 import { z } from '@/core/zod';
 import { createError } from '@/lib/errors';
-import { notFound } from './httpHelpers';
 
 const forceQuerySchema = z.object({
   force: z.enum([
@@ -76,17 +75,18 @@ export function mountResource(
       schema: { params: paramsSchema },
       ...readConfig,
     },
-    async (
-      request,
-      reply,
-    ) => {
+    async (request) => {
       const id = idOf(request.params);
       const entity = record()[id];
       if (entity === undefined) {
-        return notFound(
-          reply,
-          `No ${descriptor.name} found for '${id}'`,
-        );
+        throw context.createError({
+          name: 'NotFoundError',
+          message: `No ${descriptor.name} found for '${id}'`,
+          metadata: {
+            resource: descriptor.name,
+            key: id,
+          },
+        });
       }
       return entity;
     },

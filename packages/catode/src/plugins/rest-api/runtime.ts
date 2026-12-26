@@ -43,8 +43,8 @@ import {
 } from '@/lib/errors';
 import type { AppError } from '@/lib/errors';
 import { version } from '../../../package.json';
+import { API_PREFIX } from './apiPrefix';
 import { registerChangeStream } from './changeStream';
-import { API_PREFIX } from './httpHelpers';
 import { mountResource } from './mountResource';
 import type { RestApiConfig } from './types';
 

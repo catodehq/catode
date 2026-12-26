@@ -286,6 +286,30 @@ describe(
     );
 
     it(
+      'an access client that does not exist is a 404 that names it',
+      async () => {
+        const s = await setup(true);
+        harness = s.harness;
+        api = s.api;
+        const id = randomUUID();
+        const response = await api.inject({
+          method: 'GET',
+          url: `/api/v1/auth/access/${id}`,
+          remoteAddress: '127.0.0.1',
+        });
+        expect(response.statusCode).toBe(404);
+        expect(response.json()).toEqual({
+          error: {
+            name: 'AccessClientNotFoundError',
+            code: 'access_client_not_found',
+            message: `Access client '${id}' not found`,
+            statusCode: 404,
+          },
+        });
+      },
+    );
+
+    it(
       'pairing request is public (no credentials, remote address)',
       async () => {
         const s = await setup(true);

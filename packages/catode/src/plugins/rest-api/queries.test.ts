@@ -12,7 +12,6 @@ import { plugin as authPlugin } from '@/plugins/auth';
 import { pairAccessClient } from '@/test-fixtures/pairAccessClient';
 import { registerRoomsQueries } from '@/test-fixtures/roomsQueries';
 import type { RoomsState } from '@/test-fixtures/roomsQueries';
-import { authHeaders } from './client';
 import { buildServer } from './runtime';
 
 const REMOTE = '203.0.113.5';
@@ -70,10 +69,12 @@ describe(
       );
     };
 
-    const as = async (role: Role): Promise<Record<string, string>> => authHeaders(await pairAccessClient(
-      harness,
-      role,
-    ));
+    const as = async (role: Role): Promise<Record<string, string>> => ({
+      authorization: `Bearer ${await pairAccessClient(
+        harness,
+        role,
+      )}`,
+    });
 
     const read = (
       payload: Record<string, unknown>,

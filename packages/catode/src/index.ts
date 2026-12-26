@@ -153,7 +153,16 @@ export type {
   ChannelDefinition,
   ProvideChannelsOptions,
 } from './plugins/channels';
-export { resourceCliTools } from './plugins/rest-api';
+export {
+  gatewayClient,
+  resourceCliTools,
+} from './plugins/rest-api';
+export type {
+  GatewayClient,
+  GatewayClientOptions,
+  GatewayRequest,
+  GatewayResult,
+} from './plugins/rest-api';
 export {
   formatDoctor,
   runDoctor,

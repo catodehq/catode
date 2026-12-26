@@ -432,6 +432,14 @@ describe(
               url: '/api/v1/outputs/main',
             });
             expect(get.statusCode).toBe(404);
+            expect(get.json()).toEqual({
+              error: {
+                name: 'OutputNotFoundError',
+                code: 'output_not_found',
+                message: 'Output \'main\' not displaying anything',
+                statusCode: 404,
+              },
+            });
           },
         );
 
@@ -793,6 +801,14 @@ describe(
               url: '/api/v1/screenshots/nonexistent',
             });
             expect(response.statusCode).toBe(404);
+            expect(response.json()).toEqual({
+              error: {
+                name: 'ScreenshotNotFoundError',
+                code: 'screenshot_not_found',
+                message: 'Screenshot \'nonexistent\' not found',
+                statusCode: 404,
+              },
+            });
           },
         );
 
@@ -1006,8 +1022,14 @@ describe(
               url: '/api/v1/screenshots/nobody/latest',
             });
             expect(missing.statusCode).toBe(404);
-            const body = missing.json() as { error: { message: string } };
-            expect(body.error.message).toContain('nobody');
+            expect(missing.json()).toEqual({
+              error: {
+                name: 'ScreenshotNotFoundError',
+                code: 'screenshot_not_found',
+                message: 'No screenshots for renderer \'nobody\'',
+                statusCode: 404,
+              },
+            });
 
             const missingThumb = await api.inject({
               method: 'GET',

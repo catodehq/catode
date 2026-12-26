@@ -9,12 +9,8 @@ import type {
   CollectionResource,
   SingletonResource,
 } from '@/core/resource';
+import { gatewayClient } from './client';
 import {
-  resolveRestBaseUrl,
-  restRequest,
-} from './client';
-import {
-  JSON_HEADERS,
   asJson,
   emit,
   fail,
@@ -49,7 +45,7 @@ function singletonTool(resource: SingletonResource): Tool {
       ctx,
     ) => runRead(
       ctx,
-      resource.name,
+      `/${resource.name}`,
       asJson(argv),
     ),
   };
@@ -75,7 +71,7 @@ function collectionTool(resource: CollectionResource): Tool {
           (sub) => sub,
           (argv) => runRead(
             ctx,
-            name,
+            `/${name}`,
             asJson(argv),
           ),
         )
@@ -88,7 +84,7 @@ function collectionTool(resource: CollectionResource): Tool {
           ),
           (argv) => runRead(
             ctx,
-            `${name}/${encodeURIComponent(String(argv[key]))}`,
+            `/${name}/${encodeURIComponent(String(argv[key]))}`,
             asJson(argv),
           ),
         );
@@ -99,7 +95,7 @@ function collectionTool(resource: CollectionResource): Tool {
           (sub) => bodyPositional(sub),
           (argv) => runWrite(
             ctx,
-            name,
+            `/${name}`,
             'POST',
             String(argv['body']),
             asJson(argv),
@@ -116,7 +112,7 @@ function collectionTool(resource: CollectionResource): Tool {
           )),
           (argv) => runWrite(
             ctx,
-            `${name}/${encodeURIComponent(String(argv[key]))}`,
+            `/${name}/${encodeURIComponent(String(argv[key]))}`,
             'PATCH',
             String(argv['body']),
             asJson(argv),
@@ -198,14 +194,13 @@ async function runWrite(
   if (parsed === undefined) {
     return;
   }
-  const base = await resolveRestBaseUrl(ctx.argv);
+  const gateway = await gatewayClient(ctx.argv);
   await emit(
-    await restRequest(
-      `${base}/${path}`,
+    await gateway.request(
+      path,
       {
         method,
-        headers: JSON_HEADERS,
-        body: JSON.stringify(parsed),
+        body: parsed,
       },
     ),
     json,
@@ -219,9 +214,9 @@ async function runDelete(
   json: boolean,
   force: boolean,
 ): Promise<void> {
-  const base = await resolveRestBaseUrl(ctx.argv);
-  const result = await restRequest(
-    `${base}/${name}/${encodeURIComponent(id)}${force ? '?force=true' : ''}`,
+  const gateway = await gatewayClient(ctx.argv);
+  const result = await gateway.request(
+    `/${name}/${encodeURIComponent(id)}${force ? '?force=true' : ''}`,
     { method: 'DELETE' },
   );
   if (!result.ok) {

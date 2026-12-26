@@ -8,10 +8,7 @@ import type {
   Tool,
   ToolContext,
 } from '@/cli';
-import {
-  resolveRestBaseUrl,
-  restRequest,
-} from '@/plugins/rest-api';
+import { gatewayClient } from '@/plugins/rest-api';
 
 const URL_PATTERN = /^https?:\/\//i;
 
@@ -29,30 +26,28 @@ const runAdd = async (
   const source = String(argv['source']);
   const replace = Boolean(argv['replace']);
 
-  const baseUrl = await resolveRestBaseUrl(ctx.argv);
+  const gateway = await gatewayClient(ctx.argv);
   const isUrl = URL_PATTERN.test(source);
   const result = isUrl
-    ? await restRequest(
-        `${baseUrl}/certs/import`,
+    ? await gateway.request(
+        '/certs/import',
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
+          body: {
             name,
             url: source,
             replace,
-          }),
+          },
         },
       )
-    : await restRequest(
-        `${baseUrl}/certs`,
+    : await gateway.request(
+        '/certs',
         {
           method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
+          body: {
             name,
             fingerprint: source,
-          }),
+          },
         },
       );
 
@@ -65,8 +60,8 @@ const runAdd = async (
 };
 
 const runList = async (ctx: ToolContext): Promise<void> => {
-  const baseUrl = await resolveRestBaseUrl(ctx.argv);
-  const result = await restRequest(`${baseUrl}/certs`);
+  const gateway = await gatewayClient(ctx.argv);
+  const result = await gateway.request('/certs');
   if (!result.ok) {
     stderr.write(`error: ${result.error}\n`);
     process.exitCode = 1;
@@ -88,9 +83,9 @@ const runRemove = async (
   ctx: ToolContext,
 ): Promise<void> => {
   const name = String(argv['name']);
-  const baseUrl = await resolveRestBaseUrl(ctx.argv);
-  const result = await restRequest(
-    `${baseUrl}/certs/${encodeURIComponent(name)}`,
+  const gateway = await gatewayClient(ctx.argv);
+  const result = await gateway.request(
+    `/certs/${encodeURIComponent(name)}`,
     { method: 'DELETE' },
   );
   if (!result.ok) {

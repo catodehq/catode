@@ -1,27 +1,82 @@
 import { loadConfigRaw } from '@/core/config';
+import { API_PREFIX } from './apiPrefix';
 import { restApiConfigSchema } from './configSchema';
-import { API_PREFIX } from './httpHelpers';
 
-export async function resolveRestBaseUrl(argv: string[]): Promise<string> {
-  const raw = await loadConfigRaw({ argv });
-  const restApi = restApiConfigSchema.parse(raw['rest-api'] ?? {});
-  return `http://${restApi.host}:${String(restApi.port)}${API_PREFIX}`;
-}
-
-export function authHeaders(token: string | undefined): Record<string, string> {
-  return token === undefined || token === '' ? {} : { authorization: `Bearer ${token}` };
-}
-
-export type RestResult
+export type GatewayResult
   = | { ok: true;
     data: unknown; }
     | { ok: false;
       error: string; };
 
-export async function restRequest(
+export type GatewayRequest = {
+  method?: string;
+  body?: unknown;
+};
+
+export type GatewayClient = {
+  request: (path: string, request?: GatewayRequest) => Promise<GatewayResult>;
+};
+
+export type GatewayClientOptions = {
+  url?: string;
+  token?: string;
+};
+
+const WILDCARD_HOSTS = new Set([
+  '0.0.0.0',
+  '::',
+]);
+
+export async function gatewayClient(
+  argv: string[],
+  options: GatewayClientOptions = {},
+): Promise<GatewayClient> {
+  const origin = options.url === undefined || options.url === ''
+    ? await configuredOrigin(argv)
+    : options.url.replace(
+        /\/+$/,
+        '',
+      );
+  const token = options.token ?? process.env['CATODE_TOKEN'];
+  const authorization = token === undefined || token === '' ? {} : { authorization: `Bearer ${token}` };
+
+  return {
+    request: (
+      path,
+      {
+        method = 'GET',
+        body,
+      } = {},
+    ) => send(
+      `${origin}${API_PREFIX}${path}`,
+      body === undefined
+        ? {
+            method,
+            headers: authorization,
+          }
+        : {
+            method,
+            headers: {
+              ...authorization,
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify(body),
+          },
+    ),
+  };
+}
+
+async function configuredOrigin(argv: string[]): Promise<string> {
+  const raw = await loadConfigRaw({ argv });
+  const restApi = restApiConfigSchema.parse(raw['rest-api'] ?? {});
+  const host = WILDCARD_HOSTS.has(restApi.host) ? '127.0.0.1' : restApi.host;
+  return `http://${host.includes(':') ? `[${host}]` : host}:${String(restApi.port)}`;
+}
+
+async function send(
   url: string,
-  init?: RequestInit,
-): Promise<RestResult> {
+  init: RequestInit,
+): Promise<GatewayResult> {
   let response: Response;
   try {
     response = await fetch(

@@ -1,13 +1,11 @@
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import type {
   HttpReply,
   HttpServer,
 } from '@/core/http';
 import type { PluginContext } from '@/core/plugin';
 import { z } from '@/core/zod';
-import {
-  notFound,
-  sendPng,
-} from '@/plugins/rest-api';
 import { rendererNameSchema } from '@/schemas';
 import {
   DEFAULT_RENDERER,
@@ -25,6 +23,26 @@ export function registerScreenshotsRestRoutes(
 ): void {
   const state = (): ScreenshotsState =>
     context.store.slice<ScreenshotsState>('screenshots').get() as ScreenshotsState;
+
+  const notFound = (message: string) => context.createError({
+    name: 'ScreenshotNotFoundError',
+    message,
+  });
+
+  const sendLatest = (
+    reply: HttpReply,
+    entry: ScreenshotEntry | undefined,
+    renderer: string,
+    field: 'path' | 'thumbPath',
+  ): Promise<HttpReply> => {
+    if (entry === undefined) {
+      throw notFound(`No screenshots for renderer '${renderer}'`);
+    }
+    return sendPng(
+      reply,
+      entry[field],
+    );
+  };
 
   // find-my-way resolves static segments before params, so /latest beats /:id regardless of order.
   app.get(
@@ -117,10 +135,7 @@ export function registerScreenshotsRestRoutes(
         request.params.id,
       );
       if (entry === undefined) {
-        return notFound(
-          reply,
-          `Screenshot '${request.params.id}' not found`,
-        );
+        throw notFound(`Screenshot '${request.params.id}' not found`);
       }
       return sendPng(
         reply,
@@ -145,10 +160,7 @@ export function registerScreenshotsRestRoutes(
         request.params.id,
       );
       if (entry === undefined) {
-        return notFound(
-          reply,
-          `Screenshot '${request.params.id}' not found`,
-        );
+        throw notFound(`Screenshot '${request.params.id}' not found`);
       }
       return sendPng(
         reply,
@@ -158,20 +170,18 @@ export function registerScreenshotsRestRoutes(
   );
 }
 
-function sendLatest(
+async function sendPng(
   reply: HttpReply,
-  entry: ScreenshotEntry | undefined,
-  renderer: string,
-  field: 'path' | 'thumbPath',
-): unknown {
-  if (entry === undefined) {
-    return notFound(
-      reply,
-      `No screenshots for renderer '${renderer}'`,
-    );
-  }
-  return sendPng(
-    reply,
-    entry[field],
+  path: string,
+): Promise<HttpReply> {
+  const stats = await stat(path);
+  reply.header(
+    'content-type',
+    'image/png',
   );
+  reply.header(
+    'content-length',
+    stats.size,
+  );
+  return reply.send(createReadStream(path));
 }

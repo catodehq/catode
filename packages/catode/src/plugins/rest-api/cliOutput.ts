@@ -7,13 +7,8 @@ import type {
   ToolContext,
 } from '@/cli';
 import { isPlainObject } from '@/core/utils';
-import type { RestResult } from './client';
-import {
-  resolveRestBaseUrl,
-  restRequest,
-} from './client';
-
-export const JSON_HEADERS = { 'content-type': 'application/json' };
+import type { GatewayResult } from './client';
+import { gatewayClient } from './client';
 
 export function jsonOption(y: Argv): Argv {
   return y.option(
@@ -35,15 +30,15 @@ export async function runRead(
   path: string,
   json: boolean,
 ): Promise<void> {
-  const base = await resolveRestBaseUrl(ctx.argv);
+  const gateway = await gatewayClient(ctx.argv);
   await emit(
-    await restRequest(`${base}/${path}`),
+    await gateway.request(path),
     json,
   );
 }
 
 export async function emit(
-  result: RestResult,
+  result: GatewayResult,
   json: boolean,
 ): Promise<void> {
   if (!result.ok) {

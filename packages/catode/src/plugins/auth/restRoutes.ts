@@ -6,9 +6,6 @@ import type { PluginContext } from '@/core/plugin';
 import type { DeepReadonly } from '@/core/storage';
 import { z } from '@/core/zod';
 import {
-  notFound,
-} from '@/plugins/rest-api';
-import {
   clientIdSchema,
   accessRequestBodySchema,
 } from './schemas';
@@ -72,16 +69,14 @@ export function registerAuthRestRoutes(
       schema: { params: idParamsSchema },
       config: { read: 'access' },
     },
-    async (
-      request,
-      reply,
-    ) => {
+    async (request) => {
       const client = accessSlice(context)[request.params.id];
       if (client === undefined) {
-        return notFound(
-          reply,
-          `Access client '${request.params.id}' not found`,
-        );
+        throw context.createError({
+          name: 'AccessClientNotFoundError',
+          message: `Access client '${request.params.id}' not found`,
+          metadata: { id: request.params.id },
+        });
       }
       return publicView(client);
     },
