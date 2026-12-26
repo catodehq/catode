@@ -13,6 +13,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from 'vitest';
 import { z } from 'zod';
 import type {
@@ -21,20 +22,29 @@ import type {
 } from '@/cli';
 import { writeRegistry } from '@/core/installedPlugins/registry';
 import { createLogger } from '@/core/logger';
-import type { Plugin } from '@/core/plugin';
+import type {
+  Plugin,
+  PluginCheck,
+  PluginCheckContext,
+  PluginCheckResult,
+} from '@/core/plugin';
 import {
   renderUnit,
   unitName,
 } from '@/core/service';
 import type {
-  CommandResult,
+  ProgramResult,
   ServiceHost,
 } from '@/core/service';
 import { createApp } from '@/createApp';
+import { createError } from '@/lib/errors';
 import {
+  doctorTool,
   formatDoctor,
   runDoctor,
 } from './DoctorTool';
+import type { DoctorCheck } from './DoctorTool';
+import { runPluginChecks } from './pluginChecks';
 
 const silentLogger = createLogger({ level: 'silent' });
 
@@ -341,7 +351,7 @@ describe(
               }),
             );
           }
-          const answer = (stdout: string): Promise<CommandResult> => Promise.resolve({
+          const answer = (stdout: string): Promise<ProgramResult> => Promise.resolve({
             code: 0,
             stdout,
             stderr: '',
@@ -412,6 +422,383 @@ describe(
         );
       },
     );
+
+    describe(
+      'plugin checks',
+      () => {
+        const pluginChecks = (result: { checks: { name: string }[] }): unknown[] => result.checks
+          .filter((check) => check.name.startsWith('check:'));
+
+        it(
+          'reports each check of each plugin in plugin order, from a synchronous and an asynchronous run',
+          async () => {
+            const first: Plugin = {
+              name: 'first',
+              checks: [
+                {
+                  name: 'sync-ok',
+                  run: () => ({ status: 'pass' }),
+                },
+                {
+                  name: 'async-warn',
+                  run: async () => {
+                    await new Promise((resolve) => setTimeout(
+                      resolve,
+                      5,
+                    ));
+                    return {
+                      status: 'warn',
+                      message: 'certificate expires in 3 days',
+                    };
+                  },
+                },
+              ],
+            };
+            const second: Plugin = {
+              name: 'second',
+              checks: [
+                {
+                  name: 'server',
+                  run: () => Promise.resolve({
+                    status: 'fail',
+                    message: 'no answer from 10.0.0.9',
+                  }),
+                },
+              ],
+            };
+
+            const result = await runDoctor(buildCtx(
+              [
+                first,
+                second,
+              ],
+              { 'data-dir': dataDir },
+            ));
+
+            expect(pluginChecks(result)).toEqual([
+              {
+                name: 'check:first:sync-ok',
+                status: 'pass',
+                message: '',
+                pluginCheck: {
+                  plugin: 'first',
+                  check: 'sync-ok',
+                },
+              },
+              {
+                name: 'check:first:async-warn',
+                status: 'warn',
+                message: 'certificate expires in 3 days',
+                pluginCheck: {
+                  plugin: 'first',
+                  check: 'async-warn',
+                },
+              },
+              {
+                name: 'check:second:server',
+                status: 'fail',
+                message: 'no answer from 10.0.0.9',
+                pluginCheck: {
+                  plugin: 'second',
+                  check: 'server',
+                },
+              },
+            ]);
+            expect(result.exitCode).toBe(1);
+            expect(result.checks.find((check) => check.name === 'plugin:first')?.message).toBe('2 checks');
+            expect(result.checks.find((check) => check.name === 'plugin:second')?.message).toBe('1 check');
+          },
+        );
+
+        it(
+          'exits 0 when checks pass or warn',
+          async () => {
+            const plugin: Plugin = {
+              name: 'calm',
+              checks: [
+                {
+                  name: 'fine',
+                  run: () => ({ status: 'pass' }),
+                },
+                {
+                  name: 'soon',
+                  run: () => ({
+                    status: 'warn',
+                    message: 'disk 91 % full',
+                  }),
+                },
+              ],
+            };
+
+            const result = await runDoctor(buildCtx(
+              [plugin],
+              { 'data-dir': dataDir },
+            ));
+
+            expect(result.exitCode).toBe(0);
+            expect(pluginChecks(result)).toHaveLength(2);
+          },
+        );
+
+        it(
+          'reports a check that throws as failed, with the message without its component prefix',
+          async () => {
+            const plugin: Plugin = {
+              name: 'thrower',
+              checks: [
+                {
+                  name: 'sync',
+                  run: () => {
+                    throw createError({
+                      name: 'CertUnreadableError',
+                      component: 'plugin:thrower',
+                      message: 'cert.pem is not a certificate',
+                    });
+                  },
+                },
+                {
+                  name: 'async',
+                  run: () => Promise.reject(new TypeError('fetch failed')),
+                },
+                {
+                  name: 'after',
+                  run: () => ({ status: 'pass' }),
+                },
+              ],
+            };
+
+            const result = await runDoctor(buildCtx(
+              [plugin],
+              { 'data-dir': dataDir },
+            ));
+
+            expect(pluginChecks(result)).toEqual([
+              {
+                name: 'check:thrower:sync',
+                status: 'fail',
+                message: 'cert.pem is not a certificate',
+                pluginCheck: {
+                  plugin: 'thrower',
+                  check: 'sync',
+                },
+              },
+              {
+                name: 'check:thrower:async',
+                status: 'fail',
+                message: 'fetch failed',
+                pluginCheck: {
+                  plugin: 'thrower',
+                  check: 'async',
+                },
+              },
+              {
+                name: 'check:thrower:after',
+                status: 'pass',
+                message: '',
+                pluginCheck: {
+                  plugin: 'thrower',
+                  check: 'after',
+                },
+              },
+            ]);
+            expect(result.exitCode).toBe(1);
+          },
+        );
+
+        it(
+          'reports a check that does not finish in time as failed and still reports the others',
+          async () => {
+            const plugin: Plugin = {
+              name: 'slow',
+              checks: [
+                {
+                  name: 'never',
+                  run: () => new Promise<never>(() => undefined),
+                },
+                {
+                  name: 'quick',
+                  run: () => ({ status: 'pass' }),
+                },
+              ],
+            };
+            const app = await buildCtx(
+              [plugin],
+              { 'data-dir': dataDir },
+            ).buildApp();
+            app.config.finalize(app.logger);
+
+            const reported = await runPluginChecks(
+              [plugin],
+              app,
+              20,
+            );
+
+            expect(reported).toMatchObject([
+              {
+                name: 'check:slow:never',
+                status: 'fail',
+                message: 'did not finish within 0.02 s',
+              },
+              {
+                name: 'check:slow:quick',
+                status: 'pass',
+                message: '',
+              },
+            ]);
+          },
+        );
+
+        it(
+          'reports a check that returns something other than a result as failed',
+          async () => {
+            const invalid = (value: unknown): PluginCheck['run'] => () => value as PluginCheckResult;
+            const plugin: Plugin = {
+              name: 'sloppy',
+              checks: [
+                {
+                  name: 'nothing',
+                  run: invalid(undefined),
+                },
+                {
+                  name: 'bare-string',
+                  run: invalid('pass'),
+                },
+                {
+                  name: 'unknown-status',
+                  run: invalid({ status: 'great' }),
+                },
+                {
+                  name: 'message-not-text',
+                  run: invalid({
+                    status: 'pass',
+                    message: 42,
+                  }),
+                },
+              ],
+            };
+
+            const result = await runDoctor(buildCtx(
+              [plugin],
+              { 'data-dir': dataDir },
+            ));
+
+            const reported = pluginChecks(result) as DoctorCheck[];
+            expect(reported.map((check) => check.status)).toEqual([
+              'fail',
+              'fail',
+              'fail',
+              'fail',
+            ]);
+            for (const check of reported) {
+              expect(check.message).toContain('did not return a check result');
+            }
+            expect(reported[2]?.message).toContain('status:');
+            expect(reported[3]?.message).toContain('message:');
+            expect(result.exitCode).toBe(1);
+          },
+        );
+
+        it(
+          'hands a check its validated config, the data directory and the device name',
+          async () => {
+            type Config = { port: number;
+              host: string; };
+            let seen: PluginCheckContext<Config> | undefined;
+            const plugin: Plugin<Config> = {
+              name: 'typed',
+              configSchema: z.object({
+                port: z.number().default(8080),
+                host: z.string(),
+              }),
+              checks: [
+                {
+                  name: 'config',
+                  run: (context) => {
+                    seen = context;
+                    return {
+                      status: 'pass',
+                      message: `${context.config.host}:${String(context.config.port)}`,
+                    };
+                  },
+                },
+              ],
+            };
+
+            const result = await runDoctor(buildCtx(
+              [plugin],
+              {
+                'data-dir': dataDir,
+                name: 'lobby',
+                typed: { host: 'example.test' },
+              },
+            ));
+
+            expect(seen).toMatchObject({
+              config: {
+                port: 8080,
+                host: 'example.test',
+              },
+              dataDir,
+              deviceName: 'lobby',
+            });
+            expect(seen?.logger.bindings()).toEqual({ plugin: 'typed' });
+            expect(pluginChecks(result)).toEqual([
+              {
+                name: 'check:typed:config',
+                status: 'pass',
+                message: 'example.test:8080',
+                pluginCheck: {
+                  plugin: 'typed',
+                  check: 'config',
+                },
+              },
+            ]);
+          },
+        );
+
+        it(
+          'runs no check when a plugin config is not valid',
+          async () => {
+            const run = vi.fn(() => ({ status: 'pass' as const }));
+            const broken: Plugin = {
+              name: 'broken',
+              configSchema: z.object({ port: z.number() }),
+              checks: [
+                {
+                  name: 'port',
+                  run,
+                },
+              ],
+            };
+            const valid: Plugin = {
+              name: 'valid',
+              checks: [
+                {
+                  name: 'other',
+                  run,
+                },
+              ],
+            };
+
+            const result = await runDoctor(buildCtx(
+              [
+                broken,
+                valid,
+              ],
+              {
+                'data-dir': dataDir,
+                broken: { port: 'eighty' },
+              },
+            ));
+
+            expect(run).not.toHaveBeenCalled();
+            expect(pluginChecks(result)).toEqual([]);
+            expect(result.checks.find((check) => check.name === 'plugin-config')?.status).toBe('fail');
+            expect(result.exitCode).toBe(1);
+          },
+        );
+      },
+    );
   },
 );
 
@@ -448,6 +835,66 @@ describe(
         expect(lines[2]).toBe('Registered plugins (2):');
         expect(lines[3]).toBe('  · foo          config');
         expect(lines[4]).toBe('  · longer-name  —');
+      },
+    );
+
+    it(
+      'renders plugin checks in their own block between the system checks and the plugin list',
+      () => {
+        const out = formatDoctor({
+          exitCode: 1,
+          checks: [
+            {
+              name: 'core-config',
+              status: 'pass',
+              message: 'Core config valid',
+            },
+            {
+              name: 'check:host-info:gather',
+              status: 'pass',
+              message: 'host info gathered',
+              pluginCheck: {
+                plugin: 'host-info',
+                check: 'gather',
+              },
+            },
+            {
+              name: 'check:mqtt:tls-files',
+              status: 'fail',
+              message: 'Failed to read TLS ca file at \'/etc/ca.pem\'',
+              pluginCheck: {
+                plugin: 'mqtt',
+                check: 'tls-files',
+              },
+            },
+            {
+              name: 'check:mqtt:quiet',
+              status: 'warn',
+              message: '',
+              pluginCheck: {
+                plugin: 'mqtt',
+                check: 'quiet',
+              },
+            },
+            {
+              name: 'plugin:mqtt',
+              status: 'info',
+              message: 'config, 2 checks',
+            },
+          ],
+        });
+
+        expect(out.split('\n')).toEqual([
+          '✓ Core config valid',
+          '',
+          'Plugin checks (3):',
+          '  ✓ host-info  gather     host info gathered',
+          '  ✖ mqtt       tls-files  Failed to read TLS ca file at \'/etc/ca.pem\'',
+          '  ⚠ mqtt       quiet',
+          '',
+          'Registered plugins (1):',
+          '  · mqtt  config, 2 checks',
+        ]);
       },
     );
 
@@ -502,6 +949,74 @@ describe(
         });
 
         expect(out).toBe('⚠ open');
+      },
+    );
+  },
+);
+
+describe(
+  'doctorTool',
+  () => {
+    let dataDir: string;
+
+    beforeEach(async () => {
+      dataDir = await mkdtemp(join(
+        tmpdir(),
+        'catode-doctor-tool-',
+      ));
+    });
+
+    afterEach(async () => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+      await rm(
+        dataDir,
+        {
+          recursive: true,
+          force: true,
+        },
+      );
+    });
+
+    it(
+      'arms an exit after the report, so that nothing a check left running keeps the process alive',
+      async () => {
+        vi.useFakeTimers({
+          toFake: [
+            'setTimeout',
+            'clearTimeout',
+          ],
+        });
+        const exit = vi.spyOn(
+          process,
+          'exit',
+        ).mockImplementation(() => undefined as never);
+        const written: string[] = [];
+        vi.spyOn(
+          process.stdout,
+          'write',
+        ).mockImplementation((chunk) => {
+          written.push(String(chunk));
+          return true;
+        });
+
+        const exitCode = await doctorTool.run?.(
+          {
+            _: [],
+            $0: 'catode',
+          },
+          buildCtx(
+            [],
+            { 'data-dir': dataDir },
+          ),
+        );
+
+        expect(exitCode).toBe(0);
+        expect(written.join('')).toContain('✓ Core config valid');
+        expect(exit).not.toHaveBeenCalled();
+        expect(vi.getTimerCount()).toBe(1);
+        vi.runAllTimers();
+        expect(exit).toHaveBeenCalledOnce();
       },
     );
   },

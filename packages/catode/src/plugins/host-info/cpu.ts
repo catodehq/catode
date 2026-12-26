@@ -35,21 +35,21 @@ export async function getCpuInfo(
       path,
       'utf8',
     );
-  } catch (err) {
+  } catch (error) {
     if (cpuinfoPath !== undefined) {
       throw createError({
         name: 'HostInfoCpuinfoUnreadableError',
         message: `Configured paths.cpuinfo '${path}' could not be read`,
-        cause: err,
+        cause: error,
         metadata: { path },
       });
     }
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       return base;
     }
     logger.warn(
       {
-        err,
+        error,
         path,
       },
       'host-info: failed to read cpuinfo source; returning base CPU info',

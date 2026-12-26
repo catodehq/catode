@@ -1,6 +1,7 @@
 import type { Plugin } from '@/core/plugin';
 import { createReducer } from '@/core/storage';
 import { mqttConfigSchema } from './configSchema';
+import { readTlsFiles } from './tls';
 import type {
   MqttConfig,
   MqttState,
@@ -9,6 +10,26 @@ import type {
 export const mqttPlugin: Plugin<MqttConfig> = {
   name: 'mqtt',
   configSchema: mqttConfigSchema,
+  checks: [
+    {
+      name: 'tls-files',
+      run: ({ config }) => {
+        if (!config.enabled) {
+          return {
+            status: 'pass',
+            message: 'mqtt is disabled',
+          };
+        }
+        const files = readTlsFiles(config);
+        return {
+          status: 'pass',
+          message: files === undefined
+            ? 'the broker URL has no TLS scheme, so no TLS file is read'
+            : `TLS files read: ${Object.keys(files).join(', ') || 'none is set'}`,
+        };
+      },
+    },
+  ],
 
   onRegister(context) {
     context.store.register<MqttState>({

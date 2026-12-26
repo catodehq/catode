@@ -247,9 +247,12 @@ function registerCommandRoutes(
       request,
       reply,
     ) => {
-      await context.commands.execute(request.body as Command);
+      const result = await context.commands.execute(request.body as Command);
       reply.code(200); // RPC dispatch, not resource creation — no entity, no 201.
-      return { ok: true };
+      return {
+        ok: true,
+        result,
+      };
     },
   );
 }

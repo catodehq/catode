@@ -10,13 +10,18 @@ export interface EventMap extends CoreEventMap {}
 /* eslint-enable @typescript-eslint/no-empty-object-type, @typescript-eslint/consistent-type-definitions */
 
 export type {
+  CommandArgs,
   CommandMap,
+  CommandResult,
   QueryMap,
 } from '@catode/catode/wire';
 
 export type {
   CleanupFunction,
   Plugin,
+  PluginCheck,
+  PluginCheckContext,
+  PluginCheckResult,
   PluginContext,
 } from './core/plugin';
 export type { Logger } from './core/logger';

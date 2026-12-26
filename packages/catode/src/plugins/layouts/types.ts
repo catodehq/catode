@@ -29,18 +29,22 @@ declare module '@catode/catode' {
 declare module '@catode/catode/wire' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface CommandMap {
-    'layouts:create': LayoutInput;
+    'layouts:create': { args: LayoutInput };
     'layouts:update': {
-      name: string;
-      patch: LayoutPatch;
+      args: {
+        name: string;
+        patch: LayoutPatch;
+      };
     };
-    'layouts:delete': { name: string };
-    'layouts:show': { name: string };
-    'layouts:hide': { name: string };
-    'layouts:set-area': z.input<typeof setAreaSchema>;
+    'layouts:delete': { args: { name: string } };
+    'layouts:show': { args: { name: string } };
+    'layouts:hide': { args: { name: string } };
+    'layouts:set-area': { args: z.input<typeof setAreaSchema> };
     'layouts:delete-area': {
-      layout: string;
-      area: string;
+      args: {
+        layout: string;
+        area: string;
+      };
     };
   }
 }
