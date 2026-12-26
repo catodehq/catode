@@ -61,10 +61,10 @@ export const hostInfoPlugin: Plugin<HostInfoConfig> = {
           () => {
             failing = false;
           },
-          (err: unknown) => {
+          (error: unknown) => {
             if (!failing) {
               context.logger.warn(
-                { err },
+                { error },
                 'host-info: reading the network interfaces failed; keeping the last known state',
               );
             }
