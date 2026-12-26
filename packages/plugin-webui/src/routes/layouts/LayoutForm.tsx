@@ -5,6 +5,7 @@ import {
 } from 'solid-js';
 import type { JSX } from 'solid-js';
 import { createStore } from 'solid-js/store';
+import { outputs } from '@/api/resources';
 import type {
   Layout,
   LayoutInput,
@@ -12,6 +13,7 @@ import type {
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
+import { Combobox } from '@/components/ui/Combobox';
 import { Field } from '@/components/ui/Field';
 import { FieldError } from '@/components/ui/FieldFrame';
 import {
@@ -27,7 +29,13 @@ import {
   describeIssue,
 } from '@/lib/createFormErrors';
 import type { FieldIssue } from '@/lib/createFormErrors';
+import { createLiveResource } from '@/lib/createLiveResource';
 import { AreaPreview } from '@/routes/layouts/AreaPreview';
+import { useLayouts } from '@/routes/layouts/context';
+import {
+  isUndisplayed,
+  outputOptions,
+} from '@/routes/layouts/outputOptions';
 import { twc } from '@/styles/twc';
 
 const Editor = twc(
@@ -130,6 +138,14 @@ const AreaCell = twc(
     flex-col
     flex-1
     min-w-0
+  `,
+);
+
+const AreaNote = twc(
+  'p',
+  `
+    text-xs
+    text-fg-muted
   `,
 );
 
@@ -349,6 +365,30 @@ export function LayoutForm(props: Props): JSX.Element {
       .join('; ');
   };
 
+  const { list: savedLayouts } = useLayouts();
+  const existingOutputs = createLiveResource(
+    outputs.list,
+    ['outputs'],
+  );
+  const shownBy = (row: AreaRow): string => row.output.trim() || row.key.trim();
+  const optionsFor = (row: AreaRow) => outputOptions(
+    row.key,
+    {
+      outputs: existingOutputs() ?? [],
+      layouts: savedLayouts() ?? [],
+      otherAreaOutputs: rows.filter((other) => other !== row).map(shownBy),
+    },
+  );
+  const undisplayed = (row: AreaRow): string | undefined => {
+    const loaded = existingOutputs();
+    return loaded !== undefined && isUndisplayed(
+      shownBy(row),
+      loaded,
+    )
+      ? shownBy(row)
+      : undefined;
+  };
+
   const preview = () => rows.map((row) => ({
     key: row.key || '?',
     output: row.output || row.key,
@@ -476,15 +516,16 @@ export function LayoutForm(props: Props): JSX.Element {
                             />
                           </AreaCell>
                           <AreaCell>
-                            <Field
+                            <Combobox
                               label="Output"
-                              aria-invalid={areaIssues(row.key).some((issue) => issue.path[1] === 'output')}
-                              placeholder="same as name"
+                              isInvalid={areaIssues(row.key).some((issue) => issue.path[1] === 'output')}
+                              placeholder={row.key.trim() || 'same as name'}
                               value={row.output}
-                              onInput={(e) => setRows(
+                              options={optionsFor(row)}
+                              onChange={(value) => setRows(
                                 index(),
                                 'output',
-                                e.currentTarget.value,
+                                value,
                               )}
                             />
                           </AreaCell>
@@ -519,6 +560,13 @@ export function LayoutForm(props: Props): JSX.Element {
                             )}
                           </For>
                         </AreaNumbers>
+                        <Show when={undisplayed(row)}>
+                          {(output) => (
+                            <AreaNote>
+                              {`No output named '${output()}' yet. The area shows the idle screen until something is displayed on it.`}
+                            </AreaNote>
+                          )}
+                        </Show>
                         <For each={areaIssues(row.key)}>
                           {(issue) => (
                             <FieldError role="alert">
