@@ -4,18 +4,25 @@ import type {
   Tool,
   ToolContext,
 } from '@/cli';
+import { loadConfigRaw } from '@/core/config';
 import { currentInstallation } from '@/core/installation';
 import {
+  dataDirFor,
   formatPluginUpdates,
   inspectInstalledPlugins,
   installPlugin,
   npmPluginSource,
+  pluginsDirFor,
   removePlugin,
-  resolvePluginsDir,
   setPluginEnabled,
   updateInstalledPlugins,
 } from '@/core/installedPlugins';
 import type { InstalledPlugin } from '@/core/installedPlugins';
+import {
+  describeStartFailure,
+  readPluginStartFailures,
+} from '@/core/plugin';
+import type { PluginStartFailure } from '@/core/plugin';
 import {
   serviceHostFor,
   uninstallService,
@@ -38,6 +45,16 @@ function status(entry: InstalledPlugin): string {
     return 'disabled';
   }
   return entry.error === undefined ? `enabled  plugin '${entry.plugin?.name ?? ''}'` : `FAILED  ${entry.error}`;
+}
+
+export function formatInstalledPlugins(
+  installed: readonly InstalledPlugin[],
+  startFailures: readonly PluginStartFailure[],
+): string[] {
+  return installed.map((entry) => {
+    const failure = startFailures.find((item) => item.plugin === entry.plugin?.name);
+    return `${entry.packageName}@${entry.version ?? '?'}  ${status(entry)}${failure === undefined ? '' : `  ${describeStartFailure(failure)}`}`;
+  });
 }
 
 type ServiceCleanup = () => Promise<void>;
@@ -78,13 +95,15 @@ async function servicesOf(
 
 // A sub-command reports its own failure: the CLI spine only knows about top-level tools.
 const reporting = (
-  action: (argv: Arguments, pluginsDir: string) => Promise<void>,
+  action: (argv: Arguments, pluginsDir: string, dataDir: string) => Promise<void>,
   ctx: ToolContext,
 ) => async (argv: Arguments): Promise<void> => {
   try {
+    const core = await loadConfigRaw({ argv: ctx.argv });
     await action(
       argv,
-      await resolvePluginsDir(ctx.argv),
+      pluginsDirFor(core),
+      dataDirFor(core),
     );
   } catch (error) {
     process.stderr.write(`error: ${error instanceof Error ? error.message : String(error)}\n`);
@@ -140,12 +159,13 @@ export const pluginsTool: Tool = {
     )
     .command(
       'list',
-      'List installed plugins and whether each one loads',
+      'List installed plugins, whether each one loads, and whether the last gateway start left it out',
       (sub) => sub,
       reporting(
         async (
           _argv,
           pluginsDir,
+          dataDir,
         ) => {
           const installed = await inspectInstalledPlugins(
             pluginsDir,
@@ -155,9 +175,11 @@ export const pluginsTool: Tool = {
             process.stdout.write('no plugins installed\n');
             return;
           }
-          for (const entry of installed) {
-            process.stdout.write(`${entry.packageName}@${entry.version ?? '?'}  ${status(entry)}\n`);
-          }
+          const lines = formatInstalledPlugins(
+            installed,
+            await readPluginStartFailures(dataDir),
+          );
+          process.stdout.write(`${lines.join('\n')}\n`);
         },
         ctx,
       ),

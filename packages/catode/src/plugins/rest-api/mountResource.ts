@@ -21,10 +21,12 @@ export function mountResource(
   context: PluginContext,
   prefix: string,
   descriptor: ResourceDescriptor,
+  owner: string,
 ): void {
   assertSliceRegistered(
     context,
     descriptor,
+    owner,
   );
 
   if (descriptor.readRole !== undefined) {
@@ -51,6 +53,7 @@ export function mountResource(
   assertCommandsRegistered(
     context,
     descriptor,
+    owner,
   );
 
   const key = descriptor.key;
@@ -177,13 +180,15 @@ export function mountResource(
 function assertSliceRegistered(
   context: PluginContext,
   descriptor: ResourceDescriptor,
+  owner: string,
 ): void {
   if (!context.store.getSliceNames().includes(descriptor.slice)) {
     throw createError({
       name: 'ResourceSliceMissingError',
       component: 'resource',
-      message: `Resource '${descriptor.name}' declares slice '${descriptor.slice}', which is not registered`,
+      message: `Resource '${descriptor.name}' of plugin '${owner}' declares slice '${descriptor.slice}', which is not registered`,
       metadata: {
+        plugin: owner,
         resource: descriptor.name,
         slice: descriptor.slice,
       },
@@ -194,6 +199,7 @@ function assertSliceRegistered(
 function assertCommandsRegistered(
   context: PluginContext,
   descriptor: CollectionResource,
+  owner: string,
 ): void {
   const registered = new Set(context.commands.getDefinitions().map((definition) => definition.name));
   for (const [
@@ -204,8 +210,9 @@ function assertCommandsRegistered(
       throw createError({
         name: 'ResourceCommandMissingError',
         component: 'resource',
-        message: `Resource '${descriptor.name}' declares ${action} command '${name}', which is not registered`,
+        message: `Resource '${descriptor.name}' of plugin '${owner}' declares ${action} command '${name}', which is not registered`,
         metadata: {
+          plugin: owner,
           resource: descriptor.name,
           action,
           command: name,

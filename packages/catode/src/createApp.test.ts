@@ -14,13 +14,17 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from 'vitest';
 import { z } from 'zod';
 import { createLogger } from '@/core/logger';
+import type { Plugin } from '@/core/plugin';
+import { createError } from '@/lib/errors';
 import { createApp } from './createApp';
 import type { App } from './createApp';
 import { counterPlugin } from './test-fixtures/counterPlugin';
 import type { CounterState } from './test-fixtures/counterPlugin';
+import { fakeLogger } from './test-fixtures/fakeLogger';
 import { createSessionPlugins } from './test-fixtures/sessionPlugins';
 
 describe(
@@ -116,6 +120,211 @@ describe(
         const exit = await app.stop('after-failure');
         expect(exit).toBe(0);
         app = undefined;
+      },
+    );
+
+    describe(
+      'failedStart',
+      () => {
+        const failed = async (
+          plugins: Plugin[],
+          config: Record<string, unknown> = {},
+        ): Promise<App> => {
+          const failing = await createApp({
+            configRaw: {
+              'data-dir': dataDir,
+              ...config,
+            },
+            logger: silentLogger,
+            plugins,
+          });
+          await expect(failing.start()).rejects.toThrow();
+          return failing;
+        };
+
+        it(
+          'is undefined before a start and after one that worked',
+          async () => {
+            app = await createApp({
+              configRaw: { 'data-dir': dataDir },
+              logger: silentLogger,
+              plugins: [counterPlugin],
+            });
+            expect(app.failedStart()).toBeUndefined();
+            await app.start();
+            expect(app.failedStart()).toBeUndefined();
+          },
+        );
+
+        it(
+          'names the plugin whose hook threw',
+          async () => {
+            const failing = await failed([
+              counterPlugin,
+              {
+                name: 'failing',
+                onStart: () => {
+                  throw new Error('boom');
+                },
+              },
+            ]);
+            expect(failing.failedStart()).toEqual({
+              phase: 'onStart',
+              plugins: ['failing'],
+            });
+          },
+        );
+
+        it(
+          'names the plugin whose hook threw before the plugin the error names',
+          async () => {
+            const failing = await failed([
+              {
+                name: 'transport',
+                onStart: () => {
+                  throw createError({
+                    name: 'PluginRoutesFailedError',
+                    component: 'plugin:contributor',
+                    message: 'Routes of plugin \'contributor\' cannot be served',
+                    metadata: { plugin: 'contributor' },
+                  });
+                },
+              },
+              { name: 'contributor' },
+            ]);
+            expect(failing.failedStart()).toEqual({
+              phase: 'onStart',
+              plugins: [
+                'transport',
+                'contributor',
+              ],
+            });
+          },
+        );
+
+        it(
+          'names the plugin that declares a dependency nobody registered',
+          async () => {
+            const failing = await failed([
+              counterPlugin,
+              {
+                name: 'needs-gone',
+                dependencies: ['gone'],
+              },
+            ]);
+            expect(failing.failedStart()).toEqual({
+              phase: 'dependency',
+              plugins: ['needs-gone'],
+            });
+          },
+        );
+
+        it(
+          'names the plugin whose query reads a slice nobody registered',
+          async () => {
+            const failing = await failed([
+              counterPlugin,
+              {
+                name: 'reads-gone',
+                onRegister: (context) => {
+                  context.queries.register({
+                    name: 'reads-gone:get',
+                    slices: ['gone'],
+                    schema: z.object({}),
+                    select: ({ gone }: { gone: unknown }) => gone,
+                  });
+                },
+              },
+            ]);
+            expect(failing.failedStart()).toEqual({
+              phase: 'onRegister',
+              plugins: ['reads-gone'],
+            });
+          },
+        );
+
+        it(
+          'logs the error once, before the cleanups run',
+          async () => {
+            const logger = fakeLogger();
+            const order: string[] = [];
+            vi.mocked(logger.error).mockImplementation(() => void order.push('logged'));
+            const failing = await createApp({
+              configRaw: { 'data-dir': dataDir },
+              logger,
+              plugins: [
+                {
+                  name: 'failing',
+                  onStart: (context) => {
+                    context.onCleanup(() => void order.push('cleanup'));
+                    throw new Error('boom');
+                  },
+                },
+              ],
+            });
+            await expect(failing.start()).rejects.toThrow('boom');
+            expect(order).toEqual([
+              'logged',
+              'cleanup',
+            ]);
+            expect(vi.mocked(logger.error).mock.calls).toEqual([
+              [
+                {
+                  error: expect.objectContaining({
+                    name: 'PluginStartFailedError',
+                    message: '[plugin:failing] boom',
+                  }) as unknown,
+                },
+                'start failed; running cleanups',
+              ],
+            ]);
+          },
+        );
+
+        it(
+          'names the plugin whose config is not valid',
+          async () => {
+            const failing = await failed(
+              [
+                {
+                  name: 'strict',
+                  configSchema: z.object({ size: z.number() }),
+                },
+              ],
+              { strict: { size: 'large' } },
+            );
+            expect(failing.failedStart()).toEqual({
+              phase: 'config',
+              plugins: ['strict'],
+            });
+          },
+        );
+
+        it(
+          'names the plugin a refused trustProxy setting belongs to',
+          async () => {
+            const failing = await failed(
+              [
+                {
+                  name: 'auth',
+                  configSchema: z.object({ trustedNetworks: z.object({ admin: z.array(z.string()) }) }),
+                },
+                {
+                  name: 'rest-api',
+                  configSchema: z.object({ trustProxy: z.array(z.string()) }),
+                },
+              ],
+              {
+                auth: { trustedNetworks: { admin: ['10.0.0.5/32'] } },
+                'rest-api': { trustProxy: ['10.0.0.0/8'] },
+              },
+            );
+            expect(failing.failedStart()).toEqual({
+              phase: 'config',
+              plugins: ['rest-api'],
+            });
+          },
+        );
       },
     );
 

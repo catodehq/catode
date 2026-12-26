@@ -47,6 +47,7 @@ export {
   parseQuery,
 } from './core/query';
 export type {
+  PluginQueryApi,
   QueryDefinition,
   QueryDescription,
   QueryRegistryOptions,
@@ -92,6 +93,8 @@ export { PluginManager } from './core/plugin';
 export type {
   ManagerContext,
   PluginManagerOptions,
+  FailedStart,
+  StartPhase,
 } from './core/plugin';
 export type { ResourceDescriptor } from './core/resource';
 

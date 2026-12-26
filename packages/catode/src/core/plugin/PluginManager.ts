@@ -2,6 +2,7 @@ import type { ZodType } from 'zod';
 import type { Config } from '@/core/config';
 import type { Content } from '@/core/content';
 import type { MethodRegistry } from '@/core/method';
+import type { QueryRegistry } from '@/core/query';
 import type { Settings } from '@/core/settings';
 import {
   isTimeoutError,
@@ -21,8 +22,9 @@ import type {
   PluginContext,
 } from './types';
 
-export type ManagerContext = Omit<PluginContext, 'pluginName' | 'onCleanup' | 'settings' | 'content' | 'config' | 'plugins' | 'createError' | 'methods' | 'provideMethods'> & {
+export type ManagerContext = Omit<PluginContext, 'pluginName' | 'onCleanup' | 'settings' | 'content' | 'queries' | 'config' | 'plugins' | 'createError' | 'methods' | 'provideMethods'> & {
   settings: Settings;
+  queries: QueryRegistry;
   methods: MethodRegistry;
   content: Content;
   config: Config;
@@ -32,14 +34,34 @@ export type PluginManagerOptions = {
   shutdownStepTimeoutMs?: number;
 };
 
+export const START_PHASES = [
+  'config',
+  'dependency',
+  'onRegister',
+  'onStart',
+] as const;
+
+export type StartPhase = typeof START_PHASES[number];
+
+/**
+ * What a failed start was doing, and the plugins the manager knows it failed on: the owner
+ * of the hook that threw, or the members of a dependency cycle. Any other error names its
+ * plugin itself, in `metadata.plugin`.
+ */
+export type FailedStart = {
+  phase: StartPhase;
+  plugins: string[];
+};
+
 const DEFAULT_SHUTDOWN_STEP_TIMEOUT_MS = 5000;
 
 export class PluginManager {
   private readonly plugins: Plugin[] = [];
-  private readonly started: Plugin[] = [];
+  private readonly started = new Set<Plugin>();
   private readonly cleanups = new Map<string, CleanupFunction[]>();
   private readonly shutdownStepTimeoutMs: number;
   private setupDone = false;
+  private failure: FailedStart | undefined;
 
   constructor(
     private readonly context: ManagerContext,
@@ -75,6 +97,11 @@ export class PluginManager {
     this.plugins.push(plugin as Plugin);
   }
 
+  /** After `setupAll` or `startAll` has thrown: the hook or dependency check that failed. */
+  failedStart(): FailedStart | undefined {
+    return this.failure;
+  }
+
   async setupAll(): Promise<void> {
     if (this.setupDone) {
       return;
@@ -84,6 +111,10 @@ export class PluginManager {
       try {
         await plugin.onRegister?.(this.contextFor(plugin));
       } catch (error) {
+        this.failure = {
+          phase: 'onRegister',
+          plugins: [plugin.name],
+        };
         throw ensureAppError(
           error,
           {
@@ -98,7 +129,15 @@ export class PluginManager {
       }
     }
     this.context.content.seal();
-    this.context.queries.assertSlices();
+    try {
+      this.context.queries.assertSlices();
+    } catch (error) {
+      this.failure = {
+        phase: 'onRegister',
+        plugins: [],
+      };
+      throw error;
+    }
     this.setupDone = true;
   }
 
@@ -124,6 +163,10 @@ export class PluginManager {
           ...path.slice(cycleStart),
           plugin.name,
         ];
+        this.failure = {
+          phase: 'dependency',
+          plugins: path.slice(cycleStart),
+        };
         throw createError({
           name: 'PluginDependencyCycleError',
           component: 'plugin',
@@ -135,6 +178,10 @@ export class PluginManager {
       for (const dep of plugin.dependencies ?? []) {
         const depPlugin = byName.get(dep);
         if (depPlugin === undefined) {
+          this.failure = {
+            phase: 'dependency',
+            plugins: [],
+          };
           throw createError({
             name: 'PluginDependencyMissingError',
             component: 'plugin',
@@ -175,11 +222,15 @@ export class PluginManager {
   async startAll(): Promise<void> {
     await this.setupAll();
     for (const plugin of this.plugins) {
-      // Mark before awaiting so cleanups registered before a throw still run during stopAll.
-      this.started.push(plugin);
+      // Marked before awaiting: a plugin whose onStart threw still gets its onStop.
+      this.started.add(plugin);
       try {
         await plugin.onStart?.(this.contextFor(plugin));
       } catch (error) {
+        this.failure = {
+          phase: 'onStart',
+          plugins: [plugin.name],
+        };
         throw ensureAppError(
           error,
           {
@@ -196,11 +247,10 @@ export class PluginManager {
   }
 
   async stopAll(): Promise<void> {
-    while (this.started.length > 0) {
-      const plugin = this.started.pop()!;
+    for (const plugin of [...this.plugins].reverse()) {
       await this.runCleanups(plugin);
       const onStop = plugin.onStop;
-      if (onStop) {
+      if (onStop && this.started.has(plugin)) {
         await this.runShutdownStep(
           () => onStop(this.contextFor(plugin)),
           plugin.name,
@@ -209,6 +259,7 @@ export class PluginManager {
       }
       this.cleanups.delete(plugin.name);
     }
+    this.started.clear();
   }
 
   private async runCleanups(plugin: Plugin): Promise<void> {
@@ -274,6 +325,7 @@ export class PluginManager {
       plugins: this.plugins,
       logger: this.context.logger.child({ plugin: plugin.name }),
       settings: this.context.settings.forPlugin(plugin.name),
+      queries: this.context.queries.forPlugin(plugin.name),
       content: this.context.content.forPlugin(plugin.name),
       methods: this.context.methods.byPlugin,
       provideMethods: (methods) => {

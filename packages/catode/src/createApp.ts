@@ -15,7 +15,10 @@ import type { Logger } from '@/core/logger';
 import { MethodRegistry } from '@/core/method';
 import type { PluginMethods } from '@/core/method';
 import { PluginManager } from '@/core/plugin';
-import type { Plugin } from '@/core/plugin';
+import type {
+  Plugin,
+  FailedStart,
+} from '@/core/plugin';
 import { QueryRegistry } from '@/core/query';
 import { Scheduler } from '@/core/scheduler';
 import { Settings } from '@/core/settings';
@@ -23,7 +26,10 @@ import {
   Store,
   writeFileAtomic,
 } from '@/core/storage';
-import { ensureAppError } from '@/lib/errors';
+import {
+  ensureAppError,
+  isAppError,
+} from '@/lib/errors';
 
 export type CreateAppOptions = {
   plugins: Plugin[];
@@ -40,6 +46,12 @@ export type CreateAppOptions = {
 export type App = {
   start(): Promise<void>;
   stop(cause: string): Promise<number>;
+  /**
+   * After `start()` has rejected: what it was doing and the plugins it failed on, the most
+   * direct first (the plugin whose hook threw, then the plugin the error names in
+   * `metadata.plugin`). Undefined when the failure is not about a plugin.
+   */
+  failedStart(): FailedStart | undefined;
   bus: EventBus;
   store: Store;
   commands: CommandRegistry;
@@ -229,10 +241,13 @@ export async function createApp(options: CreateAppOptions): Promise<App> {
     }
   };
 
+  let failedStart: FailedStart | undefined;
   const start = async (): Promise<void> => {
+    let isConfigChecked = false;
     try {
       config.finalize(logger);
       assertTrustProxyDisjoint(config);
+      isConfigChecked = true;
       await manager.setupAll();
       await store.rehydrate();
       scheduler.rehydrate();
@@ -240,9 +255,18 @@ export async function createApp(options: CreateAppOptions): Promise<App> {
       // After startAll — settings schemas registered in onStart (post-rehydrate) are captured here.
       await writeRuntimeSchemas();
     } catch (error) {
+      failedStart = withPluginNamedBy(
+        error,
+        isConfigChecked
+          ? manager.failedStart()
+          : {
+              phase: 'config',
+              plugins: [],
+            },
+      );
       logger.error(
         { error },
-        'catode failed to start; running cleanups',
+        'start failed; running cleanups',
       );
       await stop('start-failure');
       throw error;
@@ -256,6 +280,7 @@ export async function createApp(options: CreateAppOptions): Promise<App> {
   return {
     start,
     stop,
+    failedStart: () => failedStart,
     bus,
     store,
     commands,
@@ -270,4 +295,23 @@ export async function createApp(options: CreateAppOptions): Promise<App> {
     dataDir,
     deviceName,
   };
+}
+
+function withPluginNamedBy(
+  error: unknown,
+  failure: FailedStart | undefined,
+): FailedStart | undefined {
+  const named = isAppError(error) ? error.metadata?.['plugin'] : undefined;
+  const plugins = [
+    ...new Set([
+      ...(failure?.plugins ?? []),
+      ...(typeof named === 'string' ? [named] : []),
+    ]),
+  ];
+  return failure === undefined || plugins.length === 0
+    ? undefined
+    : {
+        phase: failure.phase,
+        plugins,
+      };
 }

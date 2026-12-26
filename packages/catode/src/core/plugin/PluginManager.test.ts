@@ -14,21 +14,9 @@ import {
   removeTestDataDir,
 } from '@/core/testing';
 import { createError } from '@/lib/errors';
+import { fakeLogger } from '@/test-fixtures/fakeLogger';
 import { PluginManager } from './PluginManager';
 import type { Plugin } from './types';
-
-function fakeLogger(): Logger {
-  const logger = {
-    error: vi.fn(),
-    warn: vi.fn(),
-    info: vi.fn(),
-    debug: vi.fn(),
-    trace: vi.fn(),
-    fatal: vi.fn(),
-    child: () => logger,
-  };
-  return logger as unknown as Logger;
-}
 
 describe(
   'PluginManager',
@@ -923,6 +911,310 @@ describe(
               plugin: 'p',
               phase: 'onStop',
             });
+          },
+        );
+      },
+    );
+
+    describe(
+      'failedStart',
+      () => {
+        const managerWith = async (plugins: Plugin[]): Promise<PluginManager> => {
+          const harness = await createTestHarness({ prefix: 'catode-pm-' });
+          dataDir = harness.dataDir;
+          const manager = new PluginManager(harness.managerContext);
+          for (const plugin of plugins) {
+            manager.register(plugin);
+          }
+          return manager;
+        };
+
+        it(
+          'is undefined when every plugin started',
+          async () => {
+            const manager = await managerWith([{ name: 'a' }]);
+            await manager.startAll();
+            expect(manager.failedStart()).toBeUndefined();
+          },
+        );
+
+        it(
+          'names the plugin whose onRegister threw, whatever it threw',
+          async () => {
+            const thrown = createError({
+              name: 'SomethingElseError',
+              component: 'store',
+              message: 'not about this plugin',
+              metadata: { plugin: 'another' },
+            });
+            const manager = await managerWith([
+              { name: 'a' },
+              {
+                name: 'b',
+                onRegister: () => {
+                  throw thrown;
+                },
+              },
+            ]);
+            await expect(manager.setupAll()).rejects.toBe(thrown);
+            expect(manager.failedStart()).toEqual({
+              phase: 'onRegister',
+              plugins: ['b'],
+            });
+          },
+        );
+
+        it(
+          'names the plugin whose onStart threw',
+          async () => {
+            const manager = await managerWith([
+              { name: 'a' },
+              {
+                name: 'b',
+                onStart: () => {
+                  throw new Error('start boom');
+                },
+              },
+              { name: 'c' },
+            ]);
+            await expect(manager.startAll()).rejects.toMatchObject({ name: 'PluginStartFailedError' });
+            expect(manager.failedStart()).toEqual({
+              phase: 'onStart',
+              plugins: ['b'],
+            });
+          },
+        );
+
+        it(
+          'gives the phase of a dependency nobody registered; the error names the plugin that declares it',
+          async () => {
+            const manager = await managerWith([
+              { name: 'a' },
+              {
+                name: 'b',
+                dependencies: ['gone'],
+              },
+            ]);
+            await expect(manager.setupAll()).rejects.toMatchObject({
+              name: 'PluginDependencyMissingError',
+              metadata: {
+                plugin: 'b',
+                missing: 'gone',
+              },
+            });
+            expect(manager.failedStart()).toEqual({
+              phase: 'dependency',
+              plugins: [],
+            });
+          },
+        );
+
+        it(
+          'names every plugin of a dependency cycle, and no plugin outside it',
+          async () => {
+            const manager = await managerWith([
+              {
+                name: 'outside',
+                dependencies: ['a'],
+              },
+              {
+                name: 'a',
+                dependencies: ['b'],
+              },
+              {
+                name: 'b',
+                dependencies: ['a'],
+              },
+            ]);
+            await expect(manager.setupAll()).rejects.toMatchObject({ name: 'PluginDependencyCycleError' });
+            expect(manager.failedStart()).toEqual({
+              phase: 'dependency',
+              plugins: [
+                'a',
+                'b',
+              ],
+            });
+          },
+        );
+
+        it(
+          'gives the phase of a query over a slice nobody registered; the error names the plugin that registered it',
+          async () => {
+            const manager = await managerWith([
+              {
+                name: 'a',
+                onRegister: (context) => {
+                  context.queries.register({
+                    name: 'a:fine',
+                    slices: [],
+                    schema: z.object({}),
+                    select: () => 1,
+                  });
+                },
+              },
+              {
+                name: 'b',
+                onRegister: (context) => {
+                  context.queries.register({
+                    name: 'b:broken',
+                    slices: ['gone'],
+                    schema: z.object({}),
+                    select: (_state: { gone: unknown }) => 1,
+                  });
+                },
+              },
+            ]);
+            await expect(manager.setupAll()).rejects.toMatchObject({
+              name: 'QuerySliceMissingError',
+              metadata: {
+                query: 'b:broken',
+                missing: ['gone'],
+                plugin: 'b',
+              },
+            });
+            expect(manager.failedStart()).toEqual({
+              phase: 'onRegister',
+              plugins: [],
+            });
+          },
+        );
+
+        it(
+          'names the plugin that registers such a query in onStart, as the hook\'s owner and in the error',
+          async () => {
+            const manager = await managerWith([
+              { name: 'a' },
+              {
+                name: 'b',
+                onStart: (context) => {
+                  context.queries.register({
+                    name: 'b:late',
+                    slices: ['gone'],
+                    schema: z.object({}),
+                    select: (_state: { gone: unknown }) => 1,
+                  });
+                },
+              },
+            ]);
+            await expect(manager.startAll()).rejects.toMatchObject({
+              name: 'QuerySliceMissingError',
+              metadata: { plugin: 'b' },
+            });
+            expect(manager.failedStart()).toEqual({
+              phase: 'onStart',
+              plugins: ['b'],
+            });
+          },
+        );
+
+        it(
+          'runs the cleanups queued in onRegister when a later onRegister threw and nothing started',
+          async () => {
+            const order: string[] = [];
+            const manager = await managerWith([
+              {
+                name: 'a',
+                onRegister: (context) => {
+                  context.onCleanup(() => void order.push('a:cleanup'));
+                },
+                onStop: () => void order.push('a:onStop'),
+              },
+              {
+                name: 'b',
+                onRegister: (context) => {
+                  context.onCleanup(() => void order.push('b:cleanup'));
+                  throw new Error('register boom');
+                },
+              },
+            ]);
+            await expect(manager.setupAll()).rejects.toThrow('register boom');
+            await manager.stopAll();
+            expect(order).toEqual([
+              'b:cleanup',
+              'a:cleanup',
+            ]);
+          },
+        );
+
+        it(
+          'stops in reverse dependency order when an onStart threw: cleanups of every plugin, onStop only of those that started',
+          async () => {
+            const order: string[] = [];
+            const tracked = (
+              name: string,
+              rest: Partial<Plugin> = {},
+            ): Plugin => ({
+              name,
+              onRegister: (context) => {
+                context.onCleanup(() => void order.push(`${name}:cleanup`));
+              },
+              onStop: () => void order.push(`${name}:onStop`),
+              ...rest,
+            });
+            const manager = await managerWith([
+              tracked(
+                'c',
+                { dependencies: ['b'] },
+              ),
+              tracked(
+                'b',
+                {
+                  dependencies: ['a'],
+                  onStart: () => {
+                    throw new Error('start boom');
+                  },
+                },
+              ),
+              tracked('a'),
+            ]);
+            await expect(manager.startAll()).rejects.toThrow('start boom');
+            await manager.stopAll();
+            expect(order).toEqual([
+              'c:cleanup',
+              'b:cleanup',
+              'b:onStop',
+              'a:cleanup',
+              'a:onStop',
+            ]);
+
+            await manager.stopAll();
+            expect(order).toHaveLength(5);
+          },
+        );
+
+        it.each([
+          {
+            when: 'setupAll was never called',
+            dependencies: [],
+            isSetUp: false,
+          },
+          {
+            when: 'the dependency check failed',
+            dependencies: ['gone'],
+            isSetUp: true,
+          },
+        ])(
+          'has nothing to stop when $when: no hook has run, and the plugins are in registration order',
+          async ({
+            dependencies,
+            isSetUp,
+          }) => {
+            const onRegister = vi.fn();
+            const onStop = vi.fn();
+            const manager = await managerWith([
+              {
+                name: 'a',
+                dependencies,
+                onRegister,
+                onStop,
+              },
+            ]);
+            if (isSetUp) {
+              await expect(manager.setupAll()).rejects.toMatchObject({ name: 'PluginDependencyMissingError' });
+            }
+            await manager.stopAll();
+            expect(onRegister).not.toHaveBeenCalled();
+            expect(onStop).not.toHaveBeenCalled();
           },
         );
       },

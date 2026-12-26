@@ -303,6 +303,77 @@ describe(
       },
     );
 
+    describe(
+      'forPlugin',
+      () => {
+        const booked = {
+          name: 'rooms:booked',
+          slices: ['bookings' as const],
+          schema: z.object({}),
+          select: (_state: { bookings: unknown }) => null,
+        };
+
+        it(
+          'registers into the one registry, which every view reads',
+          () => {
+            harness.queries.forPlugin('rooms').register({
+              name: 'rooms:count',
+              slices: ['rooms'],
+              schema: z.object({}),
+              select: ({ rooms }: { rooms: RoomsState }) => Object.keys(rooms).length,
+              readRole: 'operator',
+            });
+            const other = harness.queries.forPlugin('other');
+            expect(other.read(
+              'rooms:count' as string,
+              {},
+            )).toBe(3);
+            expect(read('rooms:count')).toBe(3);
+            expect(other.describe().map((query) => query.name)).toEqual(['rooms:count']);
+            expect(other.getReadRole('rooms:count')).toBe('operator');
+          },
+        );
+
+        it(
+          'names the plugin whose query reads a slice nobody registered',
+          () => {
+            harness.queries.forPlugin('rooms').register(booked);
+            expect(caught(() => harness.queries.assertSlices())).toMatchObject({
+              name: 'QuerySliceMissingError',
+              metadata: {
+                query: 'rooms:booked',
+                missing: ['bookings'],
+                plugin: 'rooms',
+              },
+            });
+          },
+        );
+
+        it(
+          'names the plugin also when the query is registered after the check',
+          () => {
+            harness.queries.assertSlices();
+            expect(caught(() => harness.queries.forPlugin('rooms').register(booked))).toMatchObject({
+              name: 'QuerySliceMissingError',
+              metadata: { plugin: 'rooms' },
+            });
+          },
+        );
+
+        it(
+          'names no plugin for a query registered on the registry itself',
+          () => {
+            harness.queries.register(booked);
+            const error = caught(() => harness.queries.assertSlices()) as { metadata: Record<string, unknown> };
+            expect(error.metadata).toEqual({
+              query: 'rooms:booked',
+              missing: ['bookings'],
+            });
+          },
+        );
+      },
+    );
+
     it(
       'does not compile with a mistyped name or with args of the wrong type',
       () => {

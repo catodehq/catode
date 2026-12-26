@@ -21,6 +21,7 @@ import {
   it,
 } from 'vitest';
 import type { Plugin } from '@/core/plugin';
+import { writePackage } from '@/test-fixtures/pluginPackage';
 import { findClash } from './load';
 import {
   readRegistry,
@@ -33,43 +34,6 @@ import {
   removePlugin,
   setPluginEnabled,
 } from './index';
-
-async function writePackage(
-  root: string,
-  packageName: string,
-  source: string,
-  hostRange = '*',
-): Promise<string> {
-  const dir = join(
-    root,
-    packageName,
-  );
-  await mkdir(
-    dir,
-    { recursive: true },
-  );
-  await writeFile(
-    join(
-      dir,
-      'package.json',
-    ),
-    JSON.stringify({
-      name: packageName,
-      version: '1.2.3',
-      type: 'module',
-      main: 'index.js',
-      peerDependencies: { '@catode/catode': hostRange },
-    }),
-  );
-  await writeFile(
-    join(
-      dir,
-      'index.js',
-    ),
-    source,
-  );
-  return dir;
-}
 
 describe(
   'installed plugins',

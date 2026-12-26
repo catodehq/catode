@@ -1,6 +1,7 @@
 import type { Tool } from '@/cli';
 import { exitAfter } from '@/cli/exitAfter';
 import { ensureAppError } from '@/lib/errors';
+import { startGateway } from './startGateway';
 
 const EXIT_DEADLINE_MS = 5000;
 
@@ -60,7 +61,10 @@ export const gatewayTool: Tool = {
     _argv,
     ctx,
   ) {
-    const app = await ctx.buildApp();
+    const {
+      app,
+      isStarted,
+    } = await startGateway(ctx);
     const exitIfStuck = (): void => {
       exitAfter(
         EXIT_DEADLINE_MS,
@@ -70,9 +74,7 @@ export const gatewayTool: Tool = {
       );
     };
 
-    try {
-      await app.start();
-    } catch {
+    if (!isStarted) {
       exitIfStuck();
       return 1;
     }

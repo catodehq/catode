@@ -59,6 +59,9 @@ export async function buildServer(
     forceCloseConnections: true,
     ...(trustProxy ? { trustProxy: config.trustProxy } : {}),
   });
+  context.onCleanup(async () => {
+    await fastify.close();
+  });
   fastify.setValidatorCompiler(validatorCompiler);
   fastify.setSerializerCompiler(serializerCompiler);
 
@@ -162,6 +165,7 @@ export async function buildServer(
         context,
         API_PREFIX,
         descriptor,
+        plugin.name,
       );
     }
   }

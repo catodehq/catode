@@ -9,9 +9,13 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from 'vitest';
 import { z } from 'zod';
-import type { Plugin } from '@/core/plugin';
+import type {
+  CleanupFunction,
+  Plugin,
+} from '@/core/plugin';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { plugin as certsPlugin } from '@/plugins/certs';
@@ -23,6 +27,7 @@ import { plugin as lockPlugin } from '@/plugins/lock';
 import { plugin as managedChannelsPlugin } from '@/plugins/managed-channels';
 import { plugin as outputsPlugin } from '@/plugins/outputs';
 import { plugin as screenshotsPlugin } from '@/plugins/screenshots';
+import { trackIntervals } from '@/test-fixtures/trackIntervals';
 import { version } from '../../../package.json';
 import { buildServer } from './runtime';
 
@@ -1327,6 +1332,39 @@ describe(
           cors: false,
           trustProxy: [],
         };
+
+        it(
+          'has registered the cleanup that closes the server by the time a resource makes it throw',
+          async () => {
+            const h = await createTestHarness({
+              prefix: 'catode-restapi-val-',
+              plugins: [bogusPlugin],
+            });
+            const cleanups: CleanupFunction[] = [];
+            const {
+              started,
+              cleared,
+            } = trackIntervals();
+            try {
+              await expect(buildServer(
+                {
+                  ...h.pluginContextFor('rest-api'),
+                  onCleanup: (cleanup) => {
+                    cleanups.push(cleanup);
+                  },
+                },
+                config,
+              )).rejects.toThrow(/slice 'ghost'/);
+              expect(started.length).toBeGreaterThan(0);
+              expect(cleanups).toHaveLength(1);
+              await cleanups[0]?.();
+              expect(started.filter((timer) => !cleared.includes(timer))).toEqual([]);
+            } finally {
+              vi.restoreAllMocks();
+              await h.cleanup();
+            }
+          },
+        );
 
         it(
           'throws when a resource names an unregistered slice',

@@ -21,6 +21,7 @@ import { createLogger } from '@/core/logger';
 import { createApp } from '@/createApp';
 import { isAppError } from '@/lib/errors';
 import { plugin as restApiPlugin } from '@/plugins/rest-api';
+import { trackIntervals } from '@/test-fixtures/trackIntervals';
 
 describe(
   'a gateway that fails to start',
@@ -60,25 +61,10 @@ describe(
     it(
       'leaves no timer behind when the REST port is taken',
       async () => {
-        const started: unknown[] = [];
-        const cleared: unknown[] = [];
-        const realSetInterval = globalThis.setInterval;
-        const realClearInterval = globalThis.clearInterval;
-        vi.spyOn(
-          globalThis,
-          'setInterval',
-        ).mockImplementation(((...args: Parameters<typeof setInterval>) => {
-          const timer = realSetInterval(...args);
-          started.push(timer);
-          return timer;
-        }) as typeof setInterval);
-        vi.spyOn(
-          globalThis,
-          'clearInterval',
-        ).mockImplementation((timer) => {
-          cleared.push(timer);
-          realClearInterval(timer);
-        });
+        const {
+          started,
+          cleared,
+        } = trackIntervals();
 
         const app = await createApp({
           plugins: [restApiPlugin],

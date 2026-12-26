@@ -21,8 +21,11 @@ type QueryArgsParameter<K extends keyof QueryMap> = Record<string, never> extend
   ? [args?: QueryMap[K]['args']]
   : [args: QueryMap[K]['args']];
 
+export type PluginQueryApi = Pick<QueryRegistry, 'register' | 'read' | 'describe' | 'getReadRole'>;
+
 export class QueryRegistry {
   private readonly definitions = new Map<string, QueryDefinition>();
+  private readonly owners = new Map<string, string>();
   private readonly store: Store;
   private slicesChecked = false;
 
@@ -31,6 +34,26 @@ export class QueryRegistry {
   }
 
   register<State extends Record<string, unknown>, S extends z.ZodType>(definition: QueryDefinition<State, S>): void {
+    this.add(definition);
+  }
+
+  /** The registry as one plugin sees it: a query it registers is recorded as that plugin's. */
+  forPlugin(plugin: string): PluginQueryApi {
+    return {
+      register: (definition) => this.add(
+        definition,
+        plugin,
+      ),
+      read: this.read.bind(this) as QueryRegistry['read'],
+      describe: () => this.describe(),
+      getReadRole: (name) => this.getReadRole(name),
+    };
+  }
+
+  private add<State extends Record<string, unknown>, S extends z.ZodType>(
+    definition: QueryDefinition<State, S>,
+    owner?: string,
+  ): void {
     if (this.definitions.has(definition.name)) {
       throw createError({
         name: 'QueryAlreadyRegisteredError',
@@ -44,12 +67,19 @@ export class QueryRegistry {
       this.assertSlicesOf(
         stored,
         this.sliceNames(),
+        owner,
       );
     }
     this.definitions.set(
       definition.name,
       stored,
     );
+    if (owner !== undefined) {
+      this.owners.set(
+        definition.name,
+        owner,
+      );
+    }
   }
 
   // Called once every plugin has registered its slices; a query registered later is checked on the spot.
@@ -59,6 +89,7 @@ export class QueryRegistry {
       this.assertSlicesOf(
         definition,
         registered,
+        this.owners.get(definition.name),
       );
     }
     this.slicesChecked = true;
@@ -145,6 +176,7 @@ export class QueryRegistry {
   private assertSlicesOf(
     definition: QueryDefinition,
     registered: Set<string>,
+    owner: string | undefined,
   ): void {
     const missing = definition.slices.filter((slice) => !registered.has(slice));
     if (missing.length > 0) {
@@ -155,6 +187,7 @@ export class QueryRegistry {
         metadata: {
           query: definition.name,
           missing,
+          ...(owner === undefined ? {} : { plugin: owner }),
         },
       });
     }
