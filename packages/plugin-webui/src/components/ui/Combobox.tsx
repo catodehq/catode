@@ -83,12 +83,16 @@ const List = twc(
 const GroupHeading = twc(
   'li',
   `
+    sticky
+    top-0
+    not-first:mt-1
+    mb-1
+    bg-surface
     px-3
-    pt-2
-    pb-1
+    py-1.5
     text-xs
     font-semibold
-    text-fg-faint
+    text-fg-muted
   `,
 );
 
