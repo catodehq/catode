@@ -83,7 +83,7 @@ export async function persistScreenshot(
   } catch (error) {
     context.logger.error(
       {
-        err: error,
+        error,
         renderer: payload.renderer,
       },
       'failed to persist screenshot',

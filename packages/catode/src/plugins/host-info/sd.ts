@@ -70,7 +70,7 @@ export async function getSdCardInfo(
     }
     logger.warn(
       {
-        err: error,
+        error,
         path,
       },
       'host-info: SD card CID decode failed',
