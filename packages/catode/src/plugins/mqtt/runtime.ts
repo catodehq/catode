@@ -234,7 +234,7 @@ export function startMqttClient(options: MqttClientOptions): MqttRuntime {
 }
 
 export type CommandDispatch = {
-  execute: (command: Record<string, unknown>) => Promise<void>;
+  execute: (command: Record<string, unknown>) => Promise<unknown>;
   enabled: boolean;
   /** `undefined` = any command, `[]` = none. */
   allow: readonly string[] | undefined;

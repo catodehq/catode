@@ -1,6 +1,7 @@
 import {
   describe,
   expect,
+  expectTypeOf,
   it,
   vi,
 } from 'vitest';
@@ -9,6 +10,13 @@ import {
   cmd,
   CommandRegistry,
 } from './CommandRegistry';
+
+declare module '@catode/catode/wire' {
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
+  interface CommandMap {
+    'test:entry-without-args-key': { name: string };
+  }
+}
 
 describe(
   'CommandRegistry',
@@ -95,6 +103,99 @@ describe(
         });
         await registry.execute({ slow: {} });
         expect(resolved).toBe(true);
+      },
+    );
+
+    it(
+      'execute resolves with what the handler returns',
+      async () => {
+        const registry = new CommandRegistry();
+        registry.register({
+          name: 'greet',
+          schema: z.object({ who: z.string() }),
+          handler: ({ who }) => ({ greeting: `hello ${who}` }),
+        });
+        registry.register({
+          name: 'greet-later',
+          schema: z.object({ who: z.string() }),
+          handler: async ({ who }) => {
+            await Promise.resolve();
+            return { greeting: `hello ${who}` };
+          },
+        });
+        await expect(registry.execute({ greet: { who: 'world' } })).resolves.toEqual({ greeting: 'hello world' });
+        await expect(registry.execute({ 'greet-later': { who: 'world' } })).resolves.toEqual({ greeting: 'hello world' });
+      },
+    );
+
+    it(
+      'execute resolves with undefined when the handler returns nothing',
+      async () => {
+        const registry = new CommandRegistry();
+        registry.register({
+          name: 'refresh',
+          schema: z.object({}),
+          handler: () => undefined,
+        });
+        registry.register({
+          name: 'refresh-later',
+          schema: z.object({}),
+          handler: async () => {
+            await Promise.resolve();
+          },
+        });
+        await expect(registry.execute({ refresh: {} })).resolves.toBeUndefined();
+        await expect(registry.execute({ 'refresh-later': {} })).resolves.toBeUndefined();
+      },
+    );
+
+    it(
+      'does not check the returned value',
+      async () => {
+        const registry = new CommandRegistry();
+        registry.register({
+          name: 'notifications:show',
+          schema: z.object({}),
+          handler: () => 'not the declared shape',
+        });
+        await expect(registry.execute({ 'notifications:show': {} })).resolves.toBe('not the declared shape');
+      },
+    );
+
+    it(
+      'types the result from the CommandMap entry',
+      async () => {
+        const registry = new CommandRegistry();
+        registry.register({
+          name: 'notifications:show',
+          schema: z.object({ id: z.string() }),
+          handler: ({ id }) => ({ id }),
+        });
+        registry.register({
+          name: 'outputs:refresh',
+          schema: z.object({ output: z.string() }),
+          handler: () => undefined,
+        });
+        const shown = await registry.execute(cmd(
+          'notifications:show',
+          { id: 'drill' },
+        ));
+        expectTypeOf(shown).toEqualTypeOf<{ id: string }>();
+        expect(shown.id).toBe('drill');
+        // @ts-expect-error -- the declared result has no such field
+        expect(shown.title).toBeUndefined();
+
+        const refreshed = await registry.execute({ 'outputs:refresh': { output: 'main' } });
+        expectTypeOf(refreshed).toEqualTypeOf<void>();
+        expect(refreshed).toBeUndefined();
+
+        const name: string = 'notifications:'.concat('show');
+        const dynamic = await registry.execute(cmd(
+          name,
+          { id: 'drill' },
+        ));
+        expectTypeOf(dynamic).toEqualTypeOf<unknown>();
+        expect(dynamic).toEqual({ id: 'drill' });
       },
     );
 
@@ -202,6 +303,32 @@ describe(
           { maxRole: 'operator' },
         );
         expect(handler).toHaveBeenCalledOnce();
+      },
+    );
+
+    it(
+      'maxRole lets the result of an allowed command through and gives none for a refused one',
+      async () => {
+        const registry = new CommandRegistry();
+        registry.register({
+          name: 'op',
+          schema: z.object({}),
+          handler: () => ({ done: true }),
+        });
+        registry.register({
+          name: 'danger',
+          requiredRole: 'admin',
+          schema: z.object({}),
+          handler: () => ({ done: true }),
+        });
+        await expect(registry.execute(
+          { op: {} },
+          { maxRole: 'operator' },
+        )).resolves.toEqual({ done: true });
+        await expect(registry.execute(
+          { danger: {} },
+          { maxRole: 'operator' },
+        )).rejects.toMatchObject({ name: 'CommandRoleExceededError' });
       },
     );
 
@@ -419,6 +546,36 @@ describe(
         );
 
         it(
+          'resolves with the result only when no guard objects or the args override them',
+          async () => {
+            const registry = new CommandRegistry();
+            registry.register({
+              name: 'managed-channels:delete',
+              schema: z.object({
+                name: z.string(),
+                force: z.boolean().optional(),
+              }),
+              overridesGuards: ({ force }) => force === true,
+              handler: ({ name }) => ({ deleted: name }),
+            });
+            await expect(registry.execute({ 'managed-channels:delete': { name: 'news' } }))
+              .resolves.toEqual({ deleted: 'news' });
+            registry.guard(
+              'managed-channels:delete',
+              () => 'in use',
+            );
+            await expect(registry.execute({ 'managed-channels:delete': { name: 'news' } }))
+              .rejects.toMatchObject({ name: 'CommandRefusedError' });
+            await expect(registry.execute({
+              'managed-channels:delete': {
+                name: 'news',
+                force: true,
+              },
+            })).resolves.toEqual({ deleted: 'news' });
+          },
+        );
+
+        it(
           'checks the args before asking the guards',
           async () => {
             const { registry } = setup();
@@ -487,6 +644,17 @@ describe(
             output: 5,
             channel: 'menu',
           },
+        );
+      },
+    );
+
+    it(
+      'does not compile for an entry that is the args type itself',
+      () => {
+        // @ts-expect-error -- the entry has no `args`, so nothing fits
+        cmd(
+          'test:entry-without-args-key',
+          { name: 'news' },
         );
       },
     );

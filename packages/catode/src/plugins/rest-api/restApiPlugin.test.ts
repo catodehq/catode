@@ -10,6 +10,7 @@ import {
   expect,
   it,
 } from 'vitest';
+import { z } from 'zod';
 import type { Plugin } from '@/core/plugin';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
@@ -1056,6 +1057,57 @@ describe(
               url: '/api/v1/managed-channels',
             });
             expect(list.json()).toHaveLength(1);
+          },
+        );
+
+        it(
+          'POST /commands answers with what the command returned',
+          async () => {
+            const setup = await setupHarness();
+            harness = setup.harness;
+            api = setup.api;
+            harness.commands.register({
+              name: 'test:answer',
+              schema: z.object({ question: z.string() }),
+              handler: ({ question }) => ({
+                question,
+                answer: 42,
+              }),
+            });
+            const response = await api.inject({
+              method: 'POST',
+              url: '/api/v1/commands',
+              payload: { 'test:answer': { question: 'everything' } },
+            });
+            expect(response.statusCode).toBe(200);
+            expect(JSON.parse(response.body)).toStrictEqual({
+              ok: true,
+              result: {
+                question: 'everything',
+                answer: 42,
+              },
+            });
+          },
+        );
+
+        it(
+          'POST /commands answers without a result key when the command returned nothing',
+          async () => {
+            const setup = await setupHarness();
+            harness = setup.harness;
+            api = setup.api;
+            const response = await api.inject({
+              method: 'POST',
+              url: '/api/v1/commands',
+              payload: {
+                'managed-channels:create': {
+                  name: 'cli-channel',
+                  url: 'https://example.com',
+                },
+              },
+            });
+            expect(response.statusCode).toBe(200);
+            expect(JSON.parse(response.body)).toStrictEqual({ ok: true });
           },
         );
 

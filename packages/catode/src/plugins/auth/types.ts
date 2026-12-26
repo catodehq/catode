@@ -28,9 +28,9 @@ declare module '@catode/catode' {
 declare module '@catode/catode/wire' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface CommandMap {
-    'auth:request': z.input<typeof accessRequestSchema>;
-    'auth:approve': z.input<typeof approveSchema>;
-    'auth:reject': { id: string };
-    'auth:revoke': { id: string };
+    'auth:request': { args: z.input<typeof accessRequestSchema> };
+    'auth:approve': { args: z.input<typeof approveSchema> };
+    'auth:reject': { args: { id: string } };
+    'auth:revoke': { args: { id: string } };
   }
 }

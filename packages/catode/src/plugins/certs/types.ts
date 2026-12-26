@@ -23,9 +23,9 @@ declare module '@catode/catode' {
 declare module '@catode/catode/wire' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface CommandMap {
-    'certs:create': z.input<typeof certificateSchema>;
-    'certs:delete': { name: string };
-    'certs:import': z.input<typeof certificateImportSchema>;
+    'certs:create': { args: z.input<typeof certificateSchema> };
+    'certs:delete': { args: { name: string } };
+    'certs:import': { args: z.input<typeof certificateImportSchema> };
   }
 }
 

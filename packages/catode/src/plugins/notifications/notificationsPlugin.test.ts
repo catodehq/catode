@@ -6,6 +6,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { cmd } from '@/core/command';
 import { PluginManager } from '@/core/plugin';
 import {
   createTestHarness,
@@ -78,6 +79,47 @@ describe(
             expect(state.hello).toBeDefined();
             expect(state.hello?.title).toBe('Hi');
             expect(state.hello?.severity).toBe('info');
+          },
+        );
+
+        it(
+          'returns the id the caller passed',
+          async () => {
+            const { harness } = await setup();
+            dataDir = harness.dataDir;
+
+            const result = await harness.commands.execute(cmd(
+              'notifications:show',
+              {
+                id: 'hello',
+                title: 'Hi',
+              },
+            ));
+
+            expect(result).toEqual({ id: 'hello' });
+          },
+        );
+
+        it(
+          'returns the id it made up, and that id cancels the notification',
+          async () => {
+            const { harness } = await setup();
+            dataDir = harness.dataDir;
+
+            const { id } = await harness.commands.execute(cmd(
+              'notifications:show',
+              {
+                title: 'Hi',
+                duration: '1m',
+              },
+            ));
+
+            expect(Object.keys(getNotifications(harness))).toEqual([id]);
+            await harness.commands.execute(cmd(
+              'notifications:cancel',
+              { id },
+            ));
+            expect(getNotifications(harness)).toEqual({});
           },
         );
 

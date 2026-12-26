@@ -26,18 +26,18 @@ import {
 } from './manage';
 import type { ServiceHost } from './manage';
 import type {
-  CommandResult,
+  ProgramResult,
   Systemd,
 } from './systemd';
 import { renderUnit } from './unit';
 
-const ok = (stdout = ''): CommandResult => ({
+const ok = (stdout = ''): ProgramResult => ({
   code: 0,
   stdout,
   stderr: '',
 });
 
-const failed = (stderr: string): CommandResult => ({
+const failed = (stderr: string): ProgramResult => ({
   code: 1,
   stdout: '',
   stderr,

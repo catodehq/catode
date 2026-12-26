@@ -7,7 +7,11 @@ import {
 } from '@/core/utils';
 import { z } from '@/core/zod';
 import { createError } from '@/lib/errors';
-import type { CommandMap } from '@catode/catode/wire';
+import type {
+  CommandArgs,
+  CommandMap,
+  CommandResult,
+} from '@catode/catode/wire';
 import type {
   Command,
   CommandDefinition,
@@ -17,8 +21,8 @@ import type {
 
 export function cmd<K extends keyof CommandMap>(
   name: K,
-  args: CommandMap[K],
-): Record<K, CommandMap[K]>;
+  args: CommandArgs<K>,
+): Record<K, CommandArgs<K>>;
 export function cmd<N extends string>(
   name: string extends N ? N : never,
   args: Record<string, unknown>,
@@ -52,7 +56,7 @@ export class CommandRegistry {
   // An objection from whoever depends on what the command would change. The command's owner need not know them.
   guard<K extends keyof CommandMap>(
     name: K,
-    guard: CommandGuard<CommandMap[K]>,
+    guard: CommandGuard<CommandArgs<K>>,
   ): void {
     const guards = this.guards.get(name) ?? [];
     guards.push(guard as CommandGuard);
@@ -63,17 +67,17 @@ export class CommandRegistry {
   }
 
   async execute<K extends keyof CommandMap>(
-    command: Record<K, CommandMap[K]>,
+    command: Record<K, CommandArgs<K>>,
     options?: ExecuteOptions,
-  ): Promise<void>;
+  ): Promise<CommandResult<K>>;
   async execute(
     command: Command,
     options?: ExecuteOptions,
-  ): Promise<void>;
+  ): Promise<unknown>;
   async execute(
     command: Command,
     options?: ExecuteOptions,
-  ): Promise<void> {
+  ): Promise<unknown> {
     const {
       name,
       args,
@@ -121,7 +125,7 @@ export class CommandRegistry {
       definition,
       result.data,
     );
-    await definition.handler(result.data);
+    return definition.handler(result.data);
   }
 
   private assertNotRefused(

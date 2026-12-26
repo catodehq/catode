@@ -12,8 +12,9 @@ import {
 import { createError } from '@/lib/errors';
 import { devHttpConfigSchema } from '@/plugins/dev-http';
 
-export type DispatchResult = { ok: true } | { ok: false;
-  error: string; };
+export type DispatchResult = { ok: true;
+  result?: unknown; } | { ok: false;
+    error: string; };
 export type Dispatcher = (body: Record<string, unknown>) => Promise<DispatchResult>;
 export type Lister = () => Promise<Array<{ name: string;
   description?: string; }>>;
@@ -97,7 +98,10 @@ export async function processReplLine(
   }
 
   const result = await api.dispatch(body);
-  return result.ok ? { output: 'ok' } : { output: `error: ${result.error}` };
+  if (!result.ok) {
+    return { output: `error: ${result.error}` };
+  }
+  return { output: result.result === undefined ? 'ok' : `ok\n${formatResult(result.result)}` };
 }
 
 function httpApi(baseUrl: string): ReplApi {
@@ -120,7 +124,11 @@ function httpApi(baseUrl: string): ReplApi {
         };
       }
       if (response.ok) {
-        return { ok: true };
+        const { result } = (await response.json()) as { result?: unknown };
+        return {
+          ok: true,
+          result,
+        };
       }
       const text = await response.text();
       try {
@@ -190,6 +198,14 @@ function parseInput(line: string): Record<string, unknown> {
     });
   }
   return { [name]: parsed };
+}
+
+function formatResult(result: unknown): string {
+  return JSON.stringify(
+    result,
+    null,
+    2,
+  );
 }
 
 function formatError(error: unknown): string {

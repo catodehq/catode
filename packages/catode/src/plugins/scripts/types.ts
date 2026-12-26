@@ -57,14 +57,16 @@ declare module '@catode/catode' {
 declare module '@catode/catode/wire' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface CommandMap {
-    'scripts:create': z.input<typeof scriptCreateSchema>;
+    'scripts:create': { args: z.input<typeof scriptCreateSchema> };
     'scripts:update': {
-      name: string;
-      patch: z.input<typeof scriptPatchSchema>;
+      args: {
+        name: string;
+        patch: z.input<typeof scriptPatchSchema>;
+      };
     };
-    'scripts:delete': { name: string };
-    'scripts:run': { name: string };
-    'scripts:stop': { name: string };
+    'scripts:delete': { args: { name: string } };
+    'scripts:run': { args: { name: string } };
+    'scripts:stop': { args: { name: string } };
   }
 }
 

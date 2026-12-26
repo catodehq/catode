@@ -24,10 +24,10 @@ declare module '@catode/catode' {
 declare module '@catode/catode/wire' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface CommandMap {
-    'outputs:display': z.input<typeof displaySchema>;
-    'outputs:flash': z.input<typeof flashSchema>;
-    'outputs:cancel-flash': { output: string };
-    'outputs:refresh': { output: string };
+    'outputs:display': { args: z.input<typeof displaySchema> };
+    'outputs:flash': { args: z.input<typeof flashSchema> };
+    'outputs:cancel-flash': { args: { output: string } };
+    'outputs:refresh': { args: { output: string } };
   }
 }
 

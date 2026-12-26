@@ -8,6 +8,7 @@ import {
   resolveDelayMs,
   withOptionalDelay,
 } from '@/schemas';
+import type { CommandResult } from '@catode/catode/wire';
 import type {
   Notification,
   NotificationsState,
@@ -75,7 +76,7 @@ export const notificationsPlugin: Plugin = {
 
     context.commands.register({
       name: 'notifications:show',
-      description: 'Show (or replace) a notification. Optional `duration` (e.g. "30s") or `until` (e.g. "5pm") schedules auto-dismiss. `id` is required for sticky notifications (so the caller can cancel them); for self-clearing notifications `id` may be omitted and the system generates one.',
+      description: 'Show (or replace) a notification. Optional `duration` (e.g. "30s") or `until` (e.g. "5pm") schedules auto-dismiss. `id` is required for sticky notifications (so the caller can cancel them); for self-clearing notifications `id` may be omitted and the system generates one. Returns `{ id }`.',
       schema: withOptionalDelay({
         id: notificationIdSchema.optional(),
         title: z.string().optional(),
@@ -98,7 +99,7 @@ export const notificationsPlugin: Plugin = {
         emergency,
         duration,
         until,
-      }) => {
+      }): CommandResult<'notifications:show'> => {
         const resolvedId = id ?? randomUUID();
         const delayMs = duration != null || until != null
           ? resolveDelayMs({
@@ -136,6 +137,7 @@ export const notificationsPlugin: Plugin = {
           'notifications:shown',
           { notification },
         );
+        return { id: resolvedId };
       },
     });
 

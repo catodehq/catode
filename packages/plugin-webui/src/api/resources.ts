@@ -50,11 +50,14 @@ export const hostInfo = {
 };
 
 export const commands = {
-  execute: (envelope: CommandEnvelope): Promise<{ ok: true }> => request(
-    'POST',
-    '/commands',
-    envelope,
-  ),
+  execute: async (envelope: CommandEnvelope): Promise<unknown> => {
+    const { result } = await request<{ result?: unknown }>(
+      'POST',
+      '/commands',
+      envelope,
+    );
+    return result;
+  },
 };
 
 export const channels = {
