@@ -22,6 +22,7 @@ import {
 } from 'vitest';
 import type { Plugin } from '@/core/plugin';
 import { writePackage } from '@/test-fixtures/pluginPackage';
+import { findHostRoot } from './host';
 import { findClash } from './load';
 import {
   readRegistry,
@@ -869,6 +870,151 @@ describe(
         expect((await loadInstalledPlugins({ argv })).plugins.map((plugin) => plugin.name)).toEqual(['linked']);
       },
       30_000,
+    );
+
+    describe(
+      'a linked plugin and the catode found from its folder',
+      () => {
+        const hostIn = (source: string): string => join(
+          source,
+          'node_modules',
+          '@catode',
+          'catode',
+        );
+        const writeOtherCatode = async (source: string): Promise<void> => {
+          await mkdir(
+            hostIn(source),
+            { recursive: true },
+          );
+          await writeFile(
+            join(
+              hostIn(source),
+              'package.json',
+            ),
+            JSON.stringify({
+              name: '@catode/catode',
+              version: '0.0.0',
+            }),
+          );
+        };
+
+        it(
+          'is installed and loaded when that catode is the running one',
+          async () => {
+            const source = await writePackage(
+              root,
+              'catode-plugin-own-host',
+              'export const plugin = { name: \'own-host\' };',
+            );
+            await mkdir(
+              join(
+                hostIn(source),
+                '..',
+              ),
+              { recursive: true },
+            );
+            await symlink(
+              await findHostRoot(),
+              hostIn(source),
+              'dir',
+            );
+
+            await installPlugin(
+              dir,
+              source,
+              { link: true },
+            );
+            expect((await loadInstalledPlugins({ argv })).plugins.map((plugin) => plugin.name)).toEqual(['own-host']);
+          },
+          30_000,
+        );
+
+        it(
+          'is refused when that catode is another copy, and installs as a copy without link',
+          async () => {
+            const source = await writePackage(
+              root,
+              'catode-plugin-other-host',
+              'export const plugin = { name: \'other-host\' };',
+            );
+            await writeOtherCatode(source);
+
+            await expect(installPlugin(
+              dir,
+              source,
+              { link: true },
+            )).rejects.toMatchObject({
+              name: 'PluginLinkMismatchError',
+              message: expect.stringContaining(`is linked from ${source}, where @catode/catode is ${hostIn(source)}`) as string,
+            });
+            expect(await readRegistry(dir)).toEqual({});
+            expect(await readdir(join(
+              dir,
+              'packages',
+            ))).toEqual([]);
+
+            await installPlugin(
+              dir,
+              source,
+            );
+            expect((await loadInstalledPlugins({ argv })).plugins.map((plugin) => plugin.name)).toEqual(['other-host']);
+          },
+          60_000,
+        );
+
+        it(
+          'is refused when the other copy is in a folder above the plugin',
+          async () => {
+            const workspace = join(
+              root,
+              'workspace',
+            );
+            const source = await writePackage(
+              join(
+                workspace,
+                'packages',
+              ),
+              'catode-plugin-hoisted',
+              'export const plugin = { name: \'hoisted\' };',
+            );
+            await writeOtherCatode(workspace);
+
+            await expect(installPlugin(
+              dir,
+              source,
+              { link: true },
+            )).rejects.toMatchObject({ name: 'PluginLinkMismatchError' });
+          },
+          30_000,
+        );
+
+        it(
+          'is reported and not loaded once another copy appears in its folder',
+          async () => {
+            const source = await writePackage(
+              root,
+              'catode-plugin-later-copy',
+              'export const plugin = { name: \'later-copy\' };',
+            );
+            await installPlugin(
+              dir,
+              source,
+              { link: true },
+            );
+            await writeOtherCatode(source);
+
+            const loaded = await loadInstalledPlugins({ argv });
+            expect(loaded.plugins).toEqual([]);
+            expect(loaded.failures).toEqual([
+              {
+                packageName: 'catode-plugin-later-copy',
+                error: expect.stringContaining('install it here without --link') as string,
+              },
+            ]);
+          },
+          30_000,
+        );
+      },
     );
 
     it(

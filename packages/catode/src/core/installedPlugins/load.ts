@@ -13,6 +13,7 @@ import {
 } from '@/core/resource';
 import { createError } from '@/lib/errors';
 import {
+  assertLinkedPluginUsesHost,
   ensureHostLink,
   HOST_PACKAGE,
   hostVersion,
@@ -140,6 +141,10 @@ export async function importPlugin(
     ),
   );
   await ensureHostLink(prefix);
+  await assertLinkedPluginUsesHost(
+    prefix,
+    packageName,
+  );
   const module = await importFromPrefix(
     prefix,
     packageName,
