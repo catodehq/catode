@@ -6,6 +6,7 @@ import type { PluginContentApi } from '@/core/content';
 import type { EventBus } from '@/core/events';
 import type { HttpServer } from '@/core/http';
 import type { Logger } from '@/core/logger';
+import type { MethodRegistry } from '@/core/method';
 import type { QueryRegistry } from '@/core/query';
 import type { ResourceDescriptor } from '@/core/resource';
 import type { SchedulerApi } from '@/core/scheduler';
@@ -32,6 +33,8 @@ export type PluginContext<S = unknown> = {
   config: S;
   commands: CommandRegistry;
   queries: QueryRegistry;
+  /** Functions plugins offer to each other inside the gateway process. No transport offers them and no call is authorized. */
+  methods: MethodRegistry;
   authn: Authenticator;
   authz: Authorizer;
   settings: PluginSettingsApi;

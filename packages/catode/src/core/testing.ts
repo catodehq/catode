@@ -16,6 +16,7 @@ import { Content } from '@/core/content';
 import { EventBus } from '@/core/events';
 import { createLogger } from '@/core/logger';
 import type { Logger } from '@/core/logger';
+import { MethodRegistry } from '@/core/method';
 import type {
   ManagerContext,
   Plugin,
@@ -33,6 +34,7 @@ export type TestHarness = {
   store: Store;
   commands: CommandRegistry;
   queries: QueryRegistry;
+  methods: MethodRegistry;
   authn: Authenticator;
   authz: Authorizer;
   logger: Logger;
@@ -108,6 +110,7 @@ export async function createTestHarness(options: TestHarnessOptions = {}): Promi
   );
   const commands = new CommandRegistry();
   const queries = new QueryRegistry({ store });
+  const methods = new MethodRegistry();
   const authn = new Authenticator();
   const authz = new Authorizer({
     commandRole: (name) => commands.getRequiredRole(name),
@@ -158,6 +161,7 @@ export async function createTestHarness(options: TestHarnessOptions = {}): Promi
     config,
     commands,
     queries,
+    methods,
     authn,
     authz,
     settings,
@@ -172,6 +176,7 @@ export async function createTestHarness(options: TestHarnessOptions = {}): Promi
     store,
     commands,
     queries,
+    methods,
     authn,
     authz,
     logger,

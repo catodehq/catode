@@ -21,6 +21,7 @@ import { createApp } from './createApp';
 import type { App } from './createApp';
 import { counterPlugin } from './test-fixtures/counterPlugin';
 import type { CounterState } from './test-fixtures/counterPlugin';
+import { createSessionPlugins } from './test-fixtures/sessionPlugins';
 
 describe(
   'createApp',
@@ -192,6 +193,59 @@ describe(
 
         expect(configSchema).toHaveProperty('$schema');
         expect(settingsSchema).toHaveProperty('counter');
+      },
+    );
+
+    it(
+      'lets a plugin call a method of a plugin it depends on, in onStart and in a command',
+      async () => {
+        const {
+          provider,
+          consumer,
+          opened,
+          received,
+          sent,
+        } = createSessionPlugins();
+        app = await createApp({
+          configRaw: { 'data-dir': dataDir },
+          logger: silentLogger,
+          plugins: [
+            consumer,
+            provider,
+          ],
+        });
+
+        await app.start();
+        expect(received).toHaveLength(1);
+
+        await app.commands.execute({ 'acme-user:send': { text: 'hello' } });
+        expect(sent).toEqual(['main sent hello']);
+        expect(received).toHaveLength(2);
+        expect(received[1]).toBe(received[0]);
+        expect(await app.methods.call('acme:session')).toBe(received[0]);
+        expect(opened()).toBe(1);
+      },
+    );
+
+    it(
+      'fails the start when a plugin calls a method nobody registered',
+      async () => {
+        const { consumer } = createSessionPlugins();
+        app = await createApp({
+          configRaw: { 'data-dir': dataDir },
+          logger: silentLogger,
+          plugins: [
+            {
+              ...consumer,
+              dependencies: [],
+            },
+          ],
+        });
+
+        await expect(app.start()).rejects.toMatchObject({
+          name: 'UnknownMethodError',
+          metadata: { method: 'acme:session' },
+        });
       },
     );
   },
