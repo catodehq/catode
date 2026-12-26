@@ -1,10 +1,11 @@
+import { isPlainObject } from '@/core/utils';
 import { createError } from '@/lib/errors';
 import type {
   PersistentSlice,
-  SliceMigration,
+  Slice,
 } from './types';
 
-type Envelope = {
+type Versioned = {
   version: number;
   state: unknown;
 };
@@ -12,17 +13,19 @@ type Envelope = {
 export type RestoredSnapshot = {
   state: unknown;
   storedVersion: number;
+  sliceVersion: number;
 };
 
-export function sliceVersion(migrations: readonly SliceMigration[] | undefined): number {
-  return (migrations?.length ?? 0) + 1;
+function sliceVersion(definition: Slice<unknown>): number {
+  return (definition.migrations?.length ?? 0) + 1;
 }
 
 /** Version 1 is stored as the state itself, so files written before migrations existed stay readable. */
 export function toStored(
-  version: number,
+  definition: Slice<unknown>,
   state: unknown,
 ): unknown {
+  const version = sliceVersion(definition);
   if (version === 1) {
     return state;
   }
@@ -32,24 +35,20 @@ export function toStored(
   };
 }
 
-function readEnvelope(stored: unknown): Envelope | null {
-  if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
-    return null;
+function fromStored(stored: unknown): Versioned {
+  if (
+    isPlainObject(stored)
+    && Object.keys(stored).length === 2
+    && 'state' in stored
+    && typeof stored.version === 'number'
+    && Number.isInteger(stored.version)
+    && stored.version >= 2
+  ) {
+    return {
+      version: stored.version,
+      state: stored.state,
+    };
   }
-  if (Object.keys(stored).length !== 2 || !('version' in stored) || !('state' in stored)) {
-    return null;
-  }
-  const { version } = stored;
-  if (typeof version !== 'number' || !Number.isInteger(version) || version < 2) {
-    return null;
-  }
-  return {
-    version,
-    state: stored.state,
-  };
-}
-
-function unversioned(stored: unknown): Envelope {
   return {
     version: 1,
     state: stored,
@@ -59,7 +58,7 @@ function unversioned(stored: unknown): Envelope {
 function migrate(
   definition: PersistentSlice<unknown>,
   path: string,
-  stored: Envelope,
+  stored: Versioned,
 ): unknown {
   const remaining = (definition.migrations ?? []).slice(stored.version - 1);
   let { state } = stored;
@@ -93,40 +92,23 @@ export function restoreSnapshot(
   path: string,
   stored: unknown,
 ): RestoredSnapshot {
-  const version = sliceVersion(definition.migrations);
-  const envelope = readEnvelope(stored);
-  const read = version > 1 && envelope !== null
-    ? envelope
-    : unversioned(stored);
-  const rejection = (
-    name: string,
-    storedVersion: number,
-    message: string,
-    cause?: unknown,
-  ) => createError({
-    name,
-    component: 'store',
-    message,
-    cause,
-    metadata: {
-      slice: definition.name,
-      path,
-      storedVersion,
-      sliceVersion: version,
-    },
-  });
-  const newerVersion = (
-    storedVersion: number,
-    cause?: unknown,
-  ) => rejection(
-    'SnapshotVersionNewerError',
-    storedVersion,
-    `Snapshot at '${path}' is version ${storedVersion} and slice '${definition.name}' is at version ${version}`,
-    cause,
-  );
-
-  if (read.version > version) {
-    throw newerVersion(read.version);
+  const read = fromStored(stored);
+  const versions = {
+    storedVersion: read.version,
+    sliceVersion: sliceVersion(definition),
+  };
+  const metadata = {
+    slice: definition.name,
+    path,
+    ...versions,
+  };
+  if (versions.storedVersion > versions.sliceVersion) {
+    throw createError({
+      name: 'SnapshotVersionNewerError',
+      component: 'store',
+      message: `Snapshot at '${path}' is version ${versions.storedVersion} and slice '${definition.name}' is at version ${versions.sliceVersion}`,
+      metadata,
+    });
   }
   const parsed = definition.stateSchema.safeParse(migrate(
     definition,
@@ -136,27 +118,23 @@ export function restoreSnapshot(
   if (parsed.success) {
     return {
       state: parsed.data,
-      storedVersion: read.version,
+      ...versions,
     };
   }
-  if (read.version < version) {
-    throw rejection(
-      'SnapshotMigrationInvalidError',
-      read.version,
-      `Snapshot at '${path}', migrated from version ${read.version} to ${version}, does not match the schema of slice '${definition.name}'`,
-      parsed.error,
-    );
+  if (versions.storedVersion < versions.sliceVersion) {
+    throw createError({
+      name: 'SnapshotMigrationInvalidError',
+      component: 'store',
+      message: `Snapshot at '${path}', migrated from version ${versions.storedVersion} to ${versions.sliceVersion}, does not match the schema of slice '${definition.name}'`,
+      cause: parsed.error,
+      metadata,
+    });
   }
-  if (version === 1 && envelope !== null) {
-    throw newerVersion(
-      envelope.version,
-      parsed.error,
-    );
-  }
-  throw rejection(
-    'SnapshotInvalidError',
-    read.version,
-    `Snapshot at '${path}' does not match the schema of slice '${definition.name}'`,
-    parsed.error,
-  );
+  throw createError({
+    name: 'SnapshotInvalidError',
+    component: 'store',
+    message: `Snapshot at '${path}' does not match the schema of slice '${definition.name}'`,
+    cause: parsed.error,
+    metadata,
+  });
 }

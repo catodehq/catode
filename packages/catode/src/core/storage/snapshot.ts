@@ -46,13 +46,11 @@ export async function quarantineSnapshot(path: string): Promise<string | null> {
 export async function keepSnapshotVersion(
   path: string,
   version: number,
-): Promise<string> {
-  const copyPath = `${path}.v${version}`;
+): Promise<void> {
   await copyFile(
     path,
-    copyPath,
+    `${path}.v${version}`,
   );
-  return copyPath;
 }
 
 export async function writeFileAtomic(

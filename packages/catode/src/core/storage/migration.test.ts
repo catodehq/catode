@@ -13,6 +13,7 @@ import {
   vi,
 } from 'vitest';
 import { z } from 'zod';
+import type { ZodType } from 'zod';
 import {
   createTestHarness,
   removeTestDataDir,
@@ -26,8 +27,7 @@ import type {
   SliceMigration,
 } from './types';
 
-type TitledNotes = { items: Record<string, { title: string }> };
-type LabelledNotes = { items: Record<string, { label: string }> };
+type Notes<F extends string> = { items: Record<string, Record<F, string>> };
 type FlatNotes = { labels: Record<string, string> };
 
 const titledSchema = z.object({
@@ -50,7 +50,7 @@ const flatSchema = z.object({
 });
 
 const titleToLabel: SliceMigration = (state) => {
-  const { items } = state as TitledNotes;
+  const { items } = state as Notes<'title'>;
   return {
     items: Object.fromEntries(Object.entries(items).map(([
       name,
@@ -63,7 +63,7 @@ const titleToLabel: SliceMigration = (state) => {
 };
 
 const itemsToLabels: SliceMigration = (state) => {
-  const { items } = state as LabelledNotes;
+  const { items } = state as Notes<'label'>;
   return {
     labels: Object.fromEntries(Object.entries(items).map(([
       name,
@@ -75,7 +75,11 @@ const itemsToLabels: SliceMigration = (state) => {
   };
 };
 
-const titledSlice = (): PersistentSlice<TitledNotes> => ({
+const notesSlice = <F extends string>(
+  field: F,
+  schema: ZodType<Notes<F>>,
+  migrations?: SliceMigration[],
+): PersistentSlice<Notes<F>> => ({
   name: 'notes',
   initialState: { items: {} },
   reducer: (
@@ -89,45 +93,20 @@ const titledSlice = (): PersistentSlice<TitledNotes> => ({
     const {
       name,
       text,
-    } = payload as { name: string;
-      text: string; };
+    } = payload as {
+      name: string;
+      text: string;
+    };
     return {
       items: {
         ...state.items,
-        [name]: { title: text },
+        [name]: { [field]: text } as Record<F, string>,
       },
     };
   },
   persistent: true,
-  stateSchema: titledSchema,
-});
-
-const labelledSlice = (migrations: SliceMigration[] = [titleToLabel]): PersistentSlice<LabelledNotes> => ({
-  name: 'notes',
-  initialState: { items: {} },
-  reducer: (
-    state,
-    event,
-    payload,
-  ) => {
-    if (event !== 'notes:added') {
-      return state;
-    }
-    const {
-      name,
-      text,
-    } = payload as { name: string;
-      text: string; };
-    return {
-      items: {
-        ...state.items,
-        [name]: { label: text },
-      },
-    };
-  },
-  persistent: true,
-  stateSchema: labelledSchema,
-  migrations,
+  stateSchema: schema,
+  ...(migrations === undefined ? {} : { migrations }),
 });
 
 const flatSlice = (migrations: SliceMigration[]): PersistentSlice<FlatNotes> => ({
@@ -144,6 +123,20 @@ const titledFile = JSON.stringify(
   null,
   2,
 );
+
+const labelledFile = JSON.stringify(
+  {
+    version: 2,
+    state: { items: { a: { label: 'first' } } },
+  },
+  null,
+  2,
+);
+
+const firstNote = {
+  name: 'a',
+  text: 'first',
+};
 
 describe(
   'slice migrations',
@@ -192,8 +185,8 @@ describe(
     async function start<S>(slice: Slice<S>): Promise<{
       harness: TestHarness;
       notes: SliceHandle<S>;
-      rejections: () => AppError[];
-      rejectionMessages: () => unknown[];
+      loggedErrors: () => { error: AppError;
+        message: unknown; }[];
     }> {
       const harness = await createTestHarness(dataDir === undefined ? {} : { dataDir });
       ({ dataDir } = harness);
@@ -206,10 +199,13 @@ describe(
       return {
         harness,
         notes,
-        rejections: () => logged.mock.calls.map(([fields]) => (fields as unknown as { error: AppError }).error),
-        rejectionMessages: () => logged.mock.calls.map(([
-          , message,
-        ]) => message),
+        loggedErrors: () => logged.mock.calls.map(([
+          fields,
+          message,
+        ]) => ({
+          error: (fields as unknown as { error: AppError }).error,
+          message,
+        })),
       };
     }
 
@@ -219,22 +215,23 @@ describe(
     }
 
     it(
-      'migrates a version-1 file, writes the envelope and keeps the old file as .v1',
+      'migrates a version-1 file, writes version and state, and keeps the old file as .v1',
       async () => {
         await seed(titledFile);
 
         const {
           notes,
-          rejections,
-        } = await start(labelledSlice());
+          loggedErrors,
+        } = await start(notesSlice(
+          'label',
+          labelledSchema,
+          [titleToLabel],
+        ));
 
         expect(notes.get()).toEqual({ items: { a: { label: 'first' } } });
-        expect(JSON.parse(await readNotesFile())).toEqual({
-          version: 2,
-          state: { items: { a: { label: 'first' } } },
-        });
+        await expect(readNotesFile()).resolves.toBe(labelledFile);
         await expect(readNotesFile('.v1')).resolves.toBe(titledFile);
-        expect(rejections()).toEqual([]);
+        expect(loggedErrors()).toEqual([]);
       },
     );
 
@@ -242,15 +239,22 @@ describe(
       'runs no migration and writes no second copy on the next start',
       async () => {
         await seed(titledFile);
-        await start(labelledSlice());
-        const migrated = await readNotesFile();
+        await start(notesSlice(
+          'label',
+          labelledSchema,
+          [titleToLabel],
+        ));
 
         const migration = vi.fn(titleToLabel);
-        const { notes } = await start(labelledSlice([migration]));
+        const { notes } = await start(notesSlice(
+          'label',
+          labelledSchema,
+          [migration],
+        ));
 
         expect(migration).not.toHaveBeenCalled();
         expect(notes.get()).toEqual({ items: { a: { label: 'first' } } });
-        await expect(readNotesFile()).resolves.toBe(migrated);
+        await expect(readNotesFile()).resolves.toBe(labelledFile);
         await expect(readNotesFile('.v1')).resolves.toBe(titledFile);
         await expect(stateFiles()).resolves.toEqual([
           'notes.json',
@@ -292,10 +296,6 @@ describe(
     it(
       'runs only the migrations above the stored version',
       async () => {
-        const labelledFile = JSON.stringify({
-          version: 2,
-          state: { items: { a: { label: 'first' } } },
-        });
         await seed(labelledFile);
         const first = vi.fn(titleToLabel);
         const second = vi.fn(itemsToLabels);
@@ -328,16 +328,19 @@ describe(
 
         const {
           notes,
-          rejections,
-          rejectionMessages,
-        } = await start(labelledSlice([migration]));
+          loggedErrors,
+        } = await start(notesSlice(
+          'label',
+          labelledSchema,
+          [migration],
+        ));
 
         expect(migration).not.toHaveBeenCalled();
         expect(notes.get()).toEqual({ items: {} });
         await expectSetAside(flatFile);
-        expect(rejectionMessages()).toEqual([`snapshot rejected, using initial state: Snapshot at '${notesPath()}' is version 3 and slice 'notes' is at version 2`]);
-        expect(rejections()[0]?.name).toBe('SnapshotVersionNewerError');
-        expect(rejections()[0]?.metadata).toMatchObject({
+        expect(loggedErrors()).toHaveLength(1);
+        expect(loggedErrors()[0]?.error.name).toBe('SnapshotVersionNewerError');
+        expect(loggedErrors()[0]?.error.metadata).toMatchObject({
           slice: 'notes',
           storedVersion: 3,
           sliceVersion: 2,
@@ -346,27 +349,66 @@ describe(
     );
 
     it(
-      'names the stored version when a slice without migrations finds an envelope it cannot read as its state',
+      'sets aside a version-2 file for a slice without migrations, also when its schema would accept the file',
       async () => {
-        const labelledFile = JSON.stringify({
-          version: 2,
-          state: { items: { a: { label: 'first' } } },
-        });
         await seed(labelledFile);
+        const lenientSchema = z.object({ title: z.string().optional() });
+        expect(lenientSchema.safeParse(JSON.parse(labelledFile)).success).toBe(true);
 
         const {
           notes,
-          rejections,
-        } = await start(titledSlice());
+          loggedErrors,
+        } = await start({
+          name: 'notes',
+          initialState: {},
+          reducer: (state) => state,
+          persistent: true,
+          stateSchema: lenientSchema,
+        });
 
-        expect(notes.get()).toEqual({ items: {} });
+        expect(notes.get()).toEqual({});
         await expectSetAside(labelledFile);
-        expect(rejections()[0]?.name).toBe('SnapshotVersionNewerError');
-        expect(rejections()[0]?.metadata).toMatchObject({
+        expect(loggedErrors()).toHaveLength(1);
+        expect(loggedErrors()[0]?.error.name).toBe('SnapshotVersionNewerError');
+        expect(loggedErrors()[0]?.error.metadata).toMatchObject({
           storedVersion: 2,
           sliceVersion: 1,
         });
-        expect(rejections()[0]?.cause).toBeInstanceOf(z.ZodError);
+      },
+    );
+
+    it(
+      'sets aside the file of a slice whose own state has exactly the keys version and state',
+      async () => {
+        const draftFile = JSON.stringify({
+          version: 2,
+          state: 'draft',
+        });
+        await seed(draftFile);
+
+        const {
+          notes,
+          loggedErrors,
+        } = await start({
+          name: 'notes',
+          initialState: {
+            version: 0,
+            state: '',
+          },
+          reducer: (state) => state,
+          persistent: true,
+          stateSchema: z.object({
+            version: z.number(),
+            state: z.string(),
+          }),
+        });
+
+        expect(notes.get()).toEqual({
+          version: 0,
+          state: '',
+        });
+        await expectSetAside(draftFile);
+        expect(loggedErrors()[0]?.error.name).toBe('SnapshotVersionNewerError');
       },
     );
 
@@ -378,7 +420,7 @@ describe(
 
         const {
           notes,
-          rejections,
+          loggedErrors,
         } = await start(flatSlice([
           titleToLabel,
           () => {
@@ -389,10 +431,10 @@ describe(
         expect(notes.get()).toEqual({ labels: {} });
         await expectSetAside(titledFile);
         await expect(stateFiles()).resolves.toEqual(['notes.json.invalid']);
-        expect(rejections()).toHaveLength(1);
-        expect(rejections()[0]?.name).toBe('SnapshotMigrationFailedError');
-        expect(rejections()[0]?.cause).toBe(failure);
-        expect(rejections()[0]?.metadata).toMatchObject({
+        expect(loggedErrors()).toHaveLength(1);
+        expect(loggedErrors()[0]?.error.name).toBe('SnapshotMigrationFailedError');
+        expect(loggedErrors()[0]?.error.cause).toBe(failure);
+        expect(loggedErrors()[0]?.error.metadata).toMatchObject({
           slice: 'notes',
           storedVersion: 1,
           fromVersion: 2,
@@ -407,15 +449,19 @@ describe(
 
         const {
           notes,
-          rejections,
-        } = await start(labelledSlice([(state) => state]));
+          loggedErrors,
+        } = await start(notesSlice(
+          'label',
+          labelledSchema,
+          [(state) => state],
+        ));
 
         expect(notes.get()).toEqual({ items: {} });
         await expectSetAside(titledFile);
-        expect(rejections()).toHaveLength(1);
-        expect(rejections()[0]?.name).toBe('SnapshotMigrationInvalidError');
-        expect(rejections()[0]?.cause).toBeInstanceOf(z.ZodError);
-        expect(rejections()[0]?.metadata).toMatchObject({
+        expect(loggedErrors()).toHaveLength(1);
+        expect(loggedErrors()[0]?.error.name).toBe('SnapshotMigrationInvalidError');
+        expect(loggedErrors()[0]?.error.cause).toBeInstanceOf(z.ZodError);
+        expect(loggedErrors()[0]?.error.metadata).toMatchObject({
           slice: 'notes',
           storedVersion: 1,
           sliceVersion: 2,
@@ -432,10 +478,14 @@ describe(
         });
         await seed(wrongFile);
 
-        const { rejections } = await start(labelledSlice());
+        const { loggedErrors } = await start(notesSlice(
+          'label',
+          labelledSchema,
+          [titleToLabel],
+        ));
 
         await expectSetAside(wrongFile);
-        expect(rejections()[0]?.name).toBe('SnapshotInvalidError');
+        expect(loggedErrors()[0]?.error.name).toBe('SnapshotInvalidError');
       },
     );
 
@@ -452,13 +502,20 @@ describe(
           ),
           titledFile,
         );
-        const notes = harness.store.register(labelledSlice([
-          () => {
-            throw new TypeError('broken');
-          },
-        ]));
+        const notes = harness.store.register(notesSlice(
+          'label',
+          labelledSchema,
+          [
+            () => {
+              throw new TypeError('broken');
+            },
+          ],
+        ));
         const other = harness.store.register({
-          ...titledSlice(),
+          ...notesSlice(
+            'title',
+            titledSchema,
+          ),
           name: 'other',
         });
 
@@ -472,19 +529,22 @@ describe(
     it(
       'writes and reads a slice without migrations as the state itself',
       async () => {
-        const first = await start(titledSlice());
+        const first = await start(notesSlice(
+          'title',
+          titledSchema,
+        ));
         first.harness.bus.emit(
           'notes:added',
-          {
-            name: 'a',
-            text: 'first',
-          },
+          firstNote,
         );
         await first.harness.store.flush();
 
         await expect(readNotesFile()).resolves.toBe(titledFile);
 
-        const second = await start(titledSlice());
+        const second = await start(notesSlice(
+          'title',
+          titledSchema,
+        ));
 
         expect(second.notes.get()).toEqual({ items: { a: { title: 'first' } } });
         await expect(readNotesFile()).resolves.toBe(titledFile);
@@ -493,13 +553,17 @@ describe(
     );
 
     it(
-      'starts from initialState without a file and writes the envelope at the first change',
+      'starts from initialState without a file and writes version and state at the first change',
       async () => {
         const migration = vi.fn(titleToLabel);
         const {
           harness,
           notes,
-        } = await start(labelledSlice([migration]));
+        } = await start(notesSlice(
+          'label',
+          labelledSchema,
+          [migration],
+        ));
 
         expect(notes.get()).toEqual({ items: {} });
         expect(migration).not.toHaveBeenCalled();
@@ -507,56 +571,17 @@ describe(
 
         harness.bus.emit(
           'notes:added',
-          {
-            name: 'a',
-            text: 'first',
-          },
+          firstNote,
         );
         await harness.store.flush();
 
-        await expect(readNotesFile()).resolves.toBe(JSON.stringify(
-          {
-            version: 2,
-            state: { items: { a: { label: 'first' } } },
-          },
-          null,
-          2,
-        ));
+        await expect(readNotesFile()).resolves.toBe(labelledFile);
         await expect(stateFiles()).resolves.toEqual(['notes.json']);
       },
     );
 
     it(
-      'reads a version-1 state that only resembles an envelope as an envelope once the slice has migrations',
-      async () => {
-        await seed(JSON.stringify({
-          version: 2,
-          state: 'draft',
-        }));
-        const migration = vi.fn((state: unknown) => state);
-
-        const { rejections } = await start({
-          name: 'notes',
-          initialState: {
-            version: 0,
-            state: '',
-          },
-          reducer: (state) => state,
-          persistent: true,
-          stateSchema: z.object({
-            version: z.number(),
-            state: z.string(),
-          }),
-          migrations: [migration],
-        });
-
-        expect(migration).not.toHaveBeenCalled();
-        expect(rejections()[0]?.name).toBe('SnapshotInvalidError');
-      },
-    );
-
-    it(
-      'does not replace the file while its copy cannot be written',
+      'writes the migrated state when the copy of the old file cannot be written',
       async () => {
         await seed(titledFile);
         await mkdir(notesPath('.v1'));
@@ -564,10 +589,16 @@ describe(
         const {
           harness,
           notes,
-        } = await start(labelledSlice());
+          loggedErrors,
+        } = await start(notesSlice(
+          'label',
+          labelledSchema,
+          [titleToLabel],
+        ));
 
         expect(notes.get()).toEqual({ items: { a: { label: 'first' } } });
-        await expect(readNotesFile()).resolves.toBe(titledFile);
+        await expect(readNotesFile()).resolves.toBe(labelledFile);
+        expect(loggedErrors().map(({ message }) => message)).toEqual(['failed to copy snapshot before writing its migrated state']);
 
         harness.bus.emit(
           'notes:added',
@@ -576,34 +607,17 @@ describe(
             text: 'second',
           },
         );
-        await expect(harness.store.flush()).rejects.toMatchObject({ code: 'EISDIR' });
+        await harness.store.flush();
 
-        await expect(readNotesFile()).resolves.toBe(titledFile);
-      },
-    );
-
-    it(
-      'rejects migrations that are not an array of functions',
-      async () => {
-        const harness = await createTestHarness();
-        ({ dataDir } = harness);
-        const invalid = [
-          { 0: titleToLabel },
-          [
-            titleToLabel,
-            'label',
-          ],
-        ];
-
-        for (const migrations of invalid) {
-          expect(() => harness.store.register({
-            ...labelledSlice(),
-            migrations: migrations as SliceMigration[],
-          })).toThrow(expect.objectContaining({
-            name: 'SliceMigrationsInvalidError',
-            metadata: { slice: 'notes' },
-          }));
-        }
+        expect(JSON.parse(await readNotesFile())).toEqual({
+          version: 2,
+          state: {
+            items: {
+              a: { label: 'first' },
+              b: { label: 'second' },
+            },
+          },
+        });
       },
     );
 
@@ -611,14 +625,14 @@ describe(
       'does not accept migrations or a stateSchema on a memory slice',
       () => {
         // @ts-expect-error -- only a persistent slice takes migrations
-        const withMigrations: Slice<LabelledNotes> = {
+        const withMigrations: Slice<Notes<'label'>> = {
           name: 'notes',
           initialState: { items: {} },
           reducer: (state) => state,
           migrations: [titleToLabel],
         };
         // @ts-expect-error -- only a persistent slice takes a stateSchema
-        const withSchema: Slice<LabelledNotes> = {
+        const withSchema: Slice<Notes<'label'>> = {
           name: 'notes',
           initialState: { items: {} },
           reducer: (state) => state,
