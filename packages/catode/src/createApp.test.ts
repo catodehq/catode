@@ -202,7 +202,6 @@ describe(
         const {
           provider,
           consumer,
-          opened,
           received,
           sent,
         } = createSessionPlugins();
@@ -223,7 +222,6 @@ describe(
         expect(received).toHaveLength(2);
         expect(received[1]).toBe(received[0]);
         expect(await app.methods.call('acme:session')).toBe(received[0]);
-        expect(opened()).toBe(1);
       },
     );
 
@@ -243,7 +241,7 @@ describe(
         });
 
         await expect(app.start()).rejects.toMatchObject({
-          name: 'UnknownMethodError',
+          name: 'MethodNotRegisteredError',
           metadata: { method: 'acme:session' },
         });
       },

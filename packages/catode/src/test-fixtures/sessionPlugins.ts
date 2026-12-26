@@ -18,10 +18,16 @@ declare module '@catode/catode' {
   }
 }
 
+export function createSession(account: string): Session {
+  return {
+    account,
+    send: (text) => `${account} sent ${text}`,
+  };
+}
+
 export type SessionPlugins = {
   provider: Plugin;
   consumer: Plugin;
-  opened: () => number;
   received: Session[];
   sent: string[];
 };
@@ -41,17 +47,13 @@ export function createSessionPlugins(): SessionPlugins {
     onRegister(context) {
       context.methods.register({
         name: 'acme:session',
-        description: 'The open session of an account.',
         schema: sessionArgsSchema,
         handler: async ({ account }) => {
           const open = sessions.get(account);
           if (open !== undefined) {
             return open;
           }
-          const session: Session = {
-            account,
-            send: (text) => `${account} sent ${text}`,
-          };
+          const session = createSession(account);
           sessions.set(
             account,
             session,
@@ -86,7 +88,6 @@ export function createSessionPlugins(): SessionPlugins {
   return {
     provider,
     consumer,
-    opened: () => sessions.size,
     received,
     sent,
   };

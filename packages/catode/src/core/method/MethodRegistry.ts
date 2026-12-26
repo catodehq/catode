@@ -1,12 +1,9 @@
 import { describeIssues } from '@/core/utils';
+import type { ArgsParameter } from '@/core/utils';
 import type { z } from '@/core/zod';
 import { createError } from '@/lib/errors';
 import type { MethodMap } from '@catode/catode';
 import type { MethodDefinition } from './types';
-
-type MethodArgsParameter<K extends keyof MethodMap> = Record<string, never> extends MethodMap[K]['args']
-  ? [args?: MethodMap[K]['args']]
-  : [args: MethodMap[K]['args']];
 
 export class MethodRegistry {
   private readonly definitions = new Map<string, MethodDefinition>();
@@ -28,7 +25,7 @@ export class MethodRegistry {
 
   call<K extends keyof MethodMap>(
     name: K,
-    ...args: MethodArgsParameter<K>
+    ...args: ArgsParameter<MethodMap[K]['args']>
   ): Promise<MethodMap[K]['result']>;
   call<N extends string>(
     name: string extends N ? N : never,
@@ -41,18 +38,18 @@ export class MethodRegistry {
     const definition = this.definitions.get(name);
     if (!definition) {
       throw createError({
-        name: 'UnknownMethodError',
+        name: 'MethodNotRegisteredError',
         component: 'method',
-        message: `Unknown method: '${name}'`,
+        message: `No plugin registered a method '${name}'`,
         metadata: { method: name },
       });
     }
     const parsed = definition.schema.safeParse(args);
     if (!parsed.success) {
       throw createError({
-        name: 'InvalidMethodArgsError',
+        name: 'MethodArgsRejectedError',
         component: 'method',
-        message: `Invalid args for method '${name}': ${describeIssues(parsed.error)}`,
+        message: `Method '${name}' rejected its args: ${describeIssues(parsed.error)}`,
         cause: parsed.error,
         metadata: { method: name },
       });

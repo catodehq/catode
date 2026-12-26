@@ -6,7 +6,6 @@ import type * as z from 'zod';
  */
 export type MethodDefinition<S extends z.ZodType = z.ZodType> = {
   name: string;
-  description?: string;
   /** Checked on every call. Use `z.custom` or `z.any` for a field that holds an object with functions. */
   schema: S;
   /** May return a promise. What it throws reaches the caller unchanged. */

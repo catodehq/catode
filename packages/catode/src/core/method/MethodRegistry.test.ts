@@ -9,8 +9,10 @@ import { z } from 'zod';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { createError } from '@/lib/errors';
-import { sessionArgsSchema } from '@/test-fixtures/sessionPlugins';
-import type { Session } from '@/test-fixtures/sessionPlugins';
+import {
+  createSession,
+  sessionArgsSchema,
+} from '@/test-fixtures/sessionPlugins';
 import { MethodRegistry } from './MethodRegistry';
 
 type Client = {
@@ -111,17 +113,11 @@ describe(
       'refuses a second registration of a name',
       () => {
         registerGreet();
-        let error: unknown;
-        try {
-          registerGreet();
-        } catch (thrown) {
-          error = thrown;
-        }
-        expect(error).toMatchObject({
+        expect(registerGreet).toThrow(expect.objectContaining({
           name: 'MethodAlreadyRegisteredError',
           component: 'method',
           metadata: { method: 'rooms:greet' },
-        });
+        }));
       },
     );
 
@@ -131,9 +127,9 @@ describe(
         const pending = call('rooms:missing');
         expect(pending).toBeInstanceOf(Promise);
         await expect(pending).rejects.toMatchObject({
-          name: 'UnknownMethodError',
+          name: 'MethodNotRegisteredError',
           component: 'method',
-          message: '[method] Unknown method: \'rooms:missing\'',
+          message: '[method] No plugin registered a method \'rooms:missing\'',
           metadata: { method: 'rooms:missing' },
         });
       },
@@ -161,11 +157,11 @@ describe(
           },
         ).catch((thrown: unknown) => thrown);
         expect(error).toMatchObject({
-          name: 'InvalidMethodArgsError',
+          name: 'MethodArgsRejectedError',
           component: 'method',
           metadata: { method: 'rooms:book' },
         });
-        expect((error as Error).message).toBe('[method] Invalid args for method \'rooms:book\': name: Invalid input: expected string, received number; seats: Too small: expected number to be >=1');
+        expect((error as Error).message).toBe('[method] Method \'rooms:book\' rejected its args: name: Invalid input: expected string, received number; seats: Too small: expected number to be >=1');
         expect((error as Error).cause).toBeInstanceOf(z.ZodError);
         expect(calls).toBe(0);
       },
@@ -222,7 +218,7 @@ describe(
         await expect(call(
           'rooms:connect',
           { client: { request: 'GET' } },
-        )).rejects.toMatchObject({ name: 'InvalidMethodArgsError' });
+        )).rejects.toMatchObject({ name: 'MethodArgsRejectedError' });
       },
     );
 
@@ -233,10 +229,7 @@ describe(
           methods.register({
             name: 'acme:session',
             schema: sessionArgsSchema,
-            handler: ({ account }): Session => ({
-              account,
-              send: (text) => `${account} sent ${text}`,
-            }),
+            handler: ({ account }) => createSession(account),
           });
         });
 
@@ -257,13 +250,13 @@ describe(
           'does not compile with a mistyped name or with args of the wrong type',
           async () => {
             // @ts-expect-error -- no method has this name
-            await expect(methods.call('acme:sesion')).rejects.toMatchObject({ name: 'UnknownMethodError' });
+            await expect(methods.call('acme:sesion')).rejects.toMatchObject({ name: 'MethodNotRegisteredError' });
             // @ts-expect-error -- `account` is a string
             const wrongArgs = methods.call(
               'acme:session',
               { account: 5 },
             );
-            await expect(wrongArgs).rejects.toMatchObject({ name: 'InvalidMethodArgsError' });
+            await expect(wrongArgs).rejects.toMatchObject({ name: 'MethodArgsRejectedError' });
           },
         );
       },
