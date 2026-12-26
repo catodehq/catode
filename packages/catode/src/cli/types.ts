@@ -28,6 +28,8 @@ export type Tool = {
 
 export type ToolContext = {
   plugins: Plugin[];
+  /** Names of the plugins the gateway may start without when they fail while it starts. */
+  optionalPlugins: readonly string[];
   /** Every tool of this invocation: built-in, plugin-contributed and explicit. */
   tools: readonly Tool[];
   argv: string[];
@@ -37,5 +39,10 @@ export type ToolContext = {
 export type RunCliOptions = {
   argv: string[];
   plugins: Plugin[];
+  /**
+   * Names of plugins the gateway may start without: when one of them fails while the gateway
+   * starts, the gateway starts again without it and reports it. Any other plugin's failure ends the start.
+   */
+  optionalPlugins?: readonly string[];
   tools?: Tool[];
 };

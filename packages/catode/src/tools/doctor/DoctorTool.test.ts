@@ -19,8 +19,14 @@ import type {
   Tool,
   ToolContext,
 } from '@/cli';
+import {
+  installPlugin,
+  loadInstalledPlugins,
+  resolvePluginsDir,
+} from '@/core/installedPlugins';
 import { writeRegistry } from '@/core/installedPlugins/registry';
 import { createLogger } from '@/core/logger';
+import { writeLeftOutPlugins } from '@/core/plugin';
 import type { Plugin } from '@/core/plugin';
 import {
   renderUnit,
@@ -43,6 +49,7 @@ const buildCtx = (
   configRaw: Record<string, unknown>,
 ): ToolContext => ({
   plugins,
+  optionalPlugins: [],
   tools: plugins.flatMap((plugin) => plugin.tools ?? []),
   argv: [],
   buildApp: (overrides) => createApp({
@@ -109,6 +116,103 @@ describe(
         expect(byName['plugin:foo']?.message).toContain('config');
         expect(byName['plugin:bar']?.message).toBe('—');
       },
+    );
+
+    it(
+      'warns about a plugin the last gateway start left out, and not about one that is gone since',
+      async () => {
+        await writeLeftOutPlugins(
+          dataDir,
+          [
+            {
+              plugin: 'boom',
+              phase: 'onStart',
+              message: 'start exploded',
+              time: '2026-12-26T00:00:00.000Z',
+            },
+            {
+              plugin: 'removed-since',
+              phase: 'onRegister',
+              message: 'register exploded',
+              time: '2026-12-26T00:00:00.000Z',
+            },
+          ],
+        );
+
+        const result = await runDoctor(buildCtx(
+          [{ name: 'boom' }],
+          { 'data-dir': dataDir },
+        ));
+
+        expect(result.exitCode).toBe(0);
+        expect(result.checks.filter((check) => check.name.startsWith('left-out:'))).toEqual([
+          {
+            name: 'left-out:boom',
+            status: 'warn',
+            message: 'Plugin \'boom\' was left out at the last gateway start (onStart): start exploded',
+          },
+        ]);
+        expect(formatDoctor(result)).toContain('⚠ Plugin \'boom\' was left out at the last gateway start (onStart): start exploded');
+      },
+    );
+
+    it(
+      'names the installed package of a plugin the last gateway start left out',
+      async () => {
+        const source = join(
+          dataDir,
+          'source',
+        );
+        await mkdir(source);
+        await writeFile(
+          join(
+            source,
+            'package.json',
+          ),
+          JSON.stringify({
+            name: 'catode-plugin-boom',
+            version: '1.2.3',
+            type: 'module',
+            main: 'index.js',
+            peerDependencies: { '@catode/catode': '*' },
+          }),
+        );
+        await writeFile(
+          join(
+            source,
+            'index.js',
+          ),
+          'export const plugin = { name: \'boom\' };',
+        );
+        const argv = [
+          '--data-dir',
+          dataDir,
+        ];
+        await installPlugin(
+          await resolvePluginsDir(argv),
+          source,
+        );
+        await writeLeftOutPlugins(
+          dataDir,
+          [
+            {
+              plugin: 'boom',
+              phase: 'onStart',
+              message: 'start exploded',
+              time: '2026-12-26T00:00:00.000Z',
+            },
+          ],
+        );
+
+        const result = await runDoctor(buildCtx(
+          (await loadInstalledPlugins({ argv })).plugins,
+          { 'data-dir': dataDir },
+        ));
+
+        expect(result.checks.find((check) => check.name === 'left-out:boom')?.message)
+          .toBe('Plugin \'boom\' (installed package catode-plugin-boom) was left out at the last gateway start (onStart): start exploded');
+      },
+      60_000,
     );
 
     it(

@@ -5,6 +5,7 @@ import type { Settings } from '@/core/settings';
 import {
   createError,
   ensureAppError,
+  isAppError,
 } from '@/lib/errors';
 import {
   isValidPluginName,
@@ -26,14 +27,24 @@ export type PluginManagerOptions = {
   shutdownStepTimeoutMs?: number;
 };
 
+export type StartPhase = 'config' | 'dependency' | 'onRegister' | 'onStart';
+
+/** What a failed start was doing, and the plugins it failed on, the most direct first. */
+export type StartFailure = {
+  phase: StartPhase;
+  plugins: string[];
+};
+
 const DEFAULT_SHUTDOWN_STEP_TIMEOUT_MS = 5000;
 
 export class PluginManager {
   private readonly plugins: Plugin[] = [];
   private readonly started: Plugin[] = [];
   private readonly cleanups = new Map<string, CleanupFunction[]>();
+  private readonly queryOwners = new Map<string, string>();
   private readonly shutdownStepTimeoutMs: number;
   private setupDone = false;
+  private failure: StartFailure | undefined;
 
   constructor(
     private readonly context: ManagerContext,
@@ -68,6 +79,11 @@ export class PluginManager {
     this.plugins.push(plugin as Plugin);
   }
 
+  /** After `setupAll` or `startAll` has thrown: the hook or dependency check that failed. */
+  startFailure(): StartFailure | undefined {
+    return this.failure;
+  }
+
   async setupAll(): Promise<void> {
     if (this.setupDone) {
       return;
@@ -77,6 +93,10 @@ export class PluginManager {
       try {
         await plugin.onRegister?.(this.contextFor(plugin));
       } catch (error) {
+        this.failure = {
+          phase: 'onRegister',
+          plugins: [plugin.name],
+        };
         throw ensureAppError(
           error,
           {
@@ -89,10 +109,32 @@ export class PluginManager {
           },
         );
       }
+      for (const query of this.context.queries.names()) {
+        if (!this.queryOwners.has(query)) {
+          this.queryOwners.set(
+            query,
+            plugin.name,
+          );
+        }
+      }
     }
     this.context.content.seal();
-    this.context.queries.assertSlices();
+    this.assertQuerySlices();
     this.setupDone = true;
+  }
+
+  private assertQuerySlices(): void {
+    try {
+      this.context.queries.assertSlices();
+    } catch (error) {
+      const query = isAppError(error) ? error.metadata?.['query'] : undefined;
+      const owner = typeof query === 'string' ? this.queryOwners.get(query) : undefined;
+      this.failure = {
+        phase: 'onRegister',
+        plugins: owner === undefined ? [] : [owner],
+      };
+      throw error;
+    }
   }
 
   private sortPluginsByDependencies(): void {
@@ -117,6 +159,10 @@ export class PluginManager {
           ...path.slice(cycleStart),
           plugin.name,
         ];
+        this.failure = {
+          phase: 'dependency',
+          plugins: path.slice(cycleStart),
+        };
         throw createError({
           name: 'PluginDependencyCycleError',
           component: 'plugin',
@@ -128,6 +174,10 @@ export class PluginManager {
       for (const dep of plugin.dependencies ?? []) {
         const depPlugin = byName.get(dep);
         if (depPlugin === undefined) {
+          this.failure = {
+            phase: 'dependency',
+            plugins: [plugin.name],
+          };
           throw createError({
             name: 'PluginDependencyMissingError',
             component: 'plugin',
@@ -173,6 +223,10 @@ export class PluginManager {
       try {
         await plugin.onStart?.(this.contextFor(plugin));
       } catch (error) {
+        this.failure = {
+          phase: 'onStart',
+          plugins: [plugin.name],
+        };
         throw ensureAppError(
           error,
           {
@@ -200,6 +254,14 @@ export class PluginManager {
           'onStop',
         );
       }
+      this.cleanups.delete(plugin.name);
+    }
+    await this.runCleanupsOfPluginsNeverStarted();
+  }
+
+  private async runCleanupsOfPluginsNeverStarted(): Promise<void> {
+    for (const plugin of [...this.plugins].reverse()) {
+      await this.runCleanups(plugin);
       this.cleanups.delete(plugin.name);
     }
   }

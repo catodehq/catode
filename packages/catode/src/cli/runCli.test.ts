@@ -87,6 +87,40 @@ describe(
     );
 
     it(
+      'tells a tool which plugins are optional, none when the composer names none',
+      async () => {
+        const seen: (readonly string[])[] = [];
+        const tool: Tool = {
+          name: 'peek',
+          description: 'records the optional plugins',
+          async run(
+            _argv,
+            ctx,
+          ) {
+            seen.push(ctx.optionalPlugins);
+          },
+        };
+
+        await runCli({
+          argv: ['peek'],
+          plugins: [{ name: 'extra' }],
+          optionalPlugins: ['extra'],
+          tools: [tool],
+        });
+        await runCli({
+          argv: ['peek'],
+          plugins: [],
+          tools: [tool],
+        });
+
+        expect(seen).toEqual([
+          ['extra'],
+          [],
+        ]);
+      },
+    );
+
+    it(
       'dispatches an explicit tool passed alongside plugins',
       async () => {
         let ran = false;

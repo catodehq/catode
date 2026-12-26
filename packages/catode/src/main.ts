@@ -30,6 +30,7 @@ async function main(): Promise<void> {
   await runCli({
     argv,
     plugins,
+    optionalPlugins: installed.plugins.map((plugin) => plugin.name),
     tools: resourceCliTools(plugins),
   });
 }

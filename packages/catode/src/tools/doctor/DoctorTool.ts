@@ -14,7 +14,12 @@ import {
   inspectInstalledPlugins,
   pluginsDirFor,
 } from '@/core/installedPlugins';
+import type { InstalledPlugin } from '@/core/installedPlugins';
 import { createLogger } from '@/core/logger';
+import {
+  describeLeftOut,
+  readLeftOutPlugins,
+} from '@/core/plugin';
 import {
   installedServices,
   isLingering,
@@ -190,11 +195,13 @@ export async function runDoctor(
     exitCode = 1;
   }
 
+  let installed: InstalledPlugin[] = [];
   try {
-    for (const entry of await inspectInstalledPlugins(
+    installed = await inspectInstalledPlugins(
       pluginsDirFor(app.config.core()),
       ctx.plugins,
-    )) {
+    );
+    for (const entry of installed) {
       if (entry.error !== undefined) {
         checks.push({
           name: `installed:${entry.packageName}`,
@@ -209,6 +216,17 @@ export async function runDoctor(
       status: 'warn',
       message: `Installed plugins could not be inspected: ${formatError(error)}`,
     });
+  }
+
+  for (const entry of await readLeftOutPlugins(app.dataDir)) {
+    if (ctx.plugins.some((plugin) => plugin.name === entry.plugin)) {
+      const packageName = installed.find((item) => item.plugin?.name === entry.plugin)?.packageName;
+      checks.push({
+        name: `left-out:${entry.plugin}`,
+        status: 'warn',
+        message: `Plugin '${entry.plugin}'${packageName === undefined ? '' : ` (installed package ${packageName})`} was ${describeLeftOut(entry)}`,
+      });
+    }
   }
 
   try {

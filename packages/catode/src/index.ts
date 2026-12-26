@@ -83,6 +83,8 @@ export { PluginManager } from './core/plugin';
 export type {
   ManagerContext,
   PluginManagerOptions,
+  StartFailure,
+  StartPhase,
 } from './core/plugin';
 export type { ResourceDescriptor } from './core/resource';
 

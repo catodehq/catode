@@ -153,23 +153,28 @@ export async function buildServer(
     );
   }
 
-  assertApiNamesFree(context);
-
-  for (const plugin of context.plugins) {
-    for (const descriptor of plugin.resources ?? []) {
-      mountResource(
-        app,
-        context,
-        API_PREFIX,
-        descriptor,
-      );
+  try {
+    assertApiNamesFree(context);
+    for (const plugin of context.plugins) {
+      for (const descriptor of plugin.resources ?? []) {
+        mountResource(
+          app,
+          context,
+          API_PREFIX,
+          descriptor,
+          plugin.name,
+        );
+      }
     }
+    await mountPluginRoutes(
+      fastify,
+      context,
+    );
+  } catch (error) {
+    // The change stream's heartbeat is running by now; closing the server stops it.
+    await fastify.close();
+    throw error;
   }
-
-  await mountPluginRoutes(
-    fastify,
-    context,
-  );
 
   return fastify;
 }

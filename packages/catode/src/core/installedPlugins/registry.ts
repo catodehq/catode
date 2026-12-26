@@ -58,6 +58,10 @@ export function packageDir(
   );
 }
 
+export function dataDirFor(core: { 'data-dir'?: unknown }): string {
+  return resolve(typeof core['data-dir'] === 'string' ? core['data-dir'] : DEFAULT_DATA_DIR);
+}
+
 /** `plugins-dir` when set, otherwise `<data-dir>/plugins`. */
 export function pluginsDirFor(core: {
   'data-dir'?: unknown;
@@ -66,14 +70,18 @@ export function pluginsDirFor(core: {
   if (typeof core['plugins-dir'] === 'string') {
     return resolve(core['plugins-dir']);
   }
-  return resolve(
-    typeof core['data-dir'] === 'string' ? core['data-dir'] : DEFAULT_DATA_DIR,
+  return join(
+    dataDirFor(core),
     'plugins',
   );
 }
 
 export async function resolvePluginsDir(argv: string[]): Promise<string> {
   return pluginsDirFor(await loadConfigRaw({ argv }));
+}
+
+export async function resolveDataDir(argv: string[]): Promise<string> {
+  return dataDirFor(await loadConfigRaw({ argv }));
 }
 
 export async function readRegistry(pluginsDir: string): Promise<PluginRegistry> {

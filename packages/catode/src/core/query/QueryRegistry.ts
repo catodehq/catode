@@ -133,6 +133,10 @@ export class QueryRegistry {
     }));
   }
 
+  names(): string[] {
+    return [...this.definitions.keys()];
+  }
+
   // Unknown query → viewer default, not open: the read fails with UnknownQueryError.
   getReadRole(name: string): Role {
     return this.definitions.get(name)?.readRole ?? 'viewer';

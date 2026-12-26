@@ -29,5 +29,6 @@ export type {
 } from './update';
 export {
   pluginsDirFor,
+  resolveDataDir,
   resolvePluginsDir,
 } from './registry';

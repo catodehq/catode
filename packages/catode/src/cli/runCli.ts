@@ -64,6 +64,7 @@ export async function runCli(options: RunCliOptions): Promise<void> {
 
   const ctx = buildToolContext(
     options.plugins,
+    options.optionalPlugins ?? [],
     options.argv,
     [...registry.values()],
   );
@@ -185,11 +186,13 @@ function collectTools(
 
 function buildToolContext(
   plugins: Plugin[],
+  optionalPlugins: readonly string[],
   rawArgv: string[],
   tools: readonly Tool[],
 ): ToolContext {
   return {
     plugins,
+    optionalPlugins,
     tools,
     argv: rawArgv,
     buildApp: (overrides?: Partial<CreateAppOptions>): Promise<App> => createApp({

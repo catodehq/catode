@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
+import { symbols } from 'pino';
 import {
   describe,
   expect,
@@ -46,6 +47,24 @@ describe(
         const logger = createLogger({ level: 'warn' });
         const child = logger.child({ plugin: 'lock' });
         expect(child.level).toBe('warn');
+      },
+    );
+
+    it(
+      'keeps the message, the stack and the cause of an error logged under `error`',
+      () => {
+        const logger = createLogger({ level: 'silent' });
+        const serialize = (logger as unknown as Record<symbol, Record<string, (value: unknown) => unknown>>)[symbols.serializersSym]?.['error'];
+        const error = new Error(
+          'outer',
+          { cause: new Error('inner') },
+        );
+
+        expect(serialize?.(error)).toMatchObject({
+          message: 'outer',
+          stack: expect.stringContaining('Error: outer') as unknown,
+          cause: { message: 'inner' },
+        });
       },
     );
 
