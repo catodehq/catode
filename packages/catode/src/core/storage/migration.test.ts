@@ -75,10 +75,12 @@ const itemsToLabels: SliceMigration = (state) => {
   };
 };
 
+type Versioning = Pick<PersistentSlice<unknown>, 'version' | 'migrations'>;
+
 const notesSlice = <F extends string>(
   field: F,
   schema: ZodType<Notes<F>>,
-  migrations?: SliceMigration[],
+  versioning: Versioning = {},
 ): PersistentSlice<Notes<F>> => ({
   name: 'notes',
   initialState: { items: {} },
@@ -106,16 +108,22 @@ const notesSlice = <F extends string>(
   },
   persistent: true,
   stateSchema: schema,
-  ...(migrations === undefined ? {} : { migrations }),
+  ...versioning,
 });
 
-const flatSlice = (migrations: SliceMigration[]): PersistentSlice<FlatNotes> => ({
+const flatSlice = (migrations: Record<number, SliceMigration>): PersistentSlice<FlatNotes> => ({
   name: 'notes',
   initialState: { labels: {} },
   reducer: (state) => state,
   persistent: true,
   stateSchema: flatSchema,
+  version: 3,
   migrations,
+});
+
+const atVersion2 = (migration: SliceMigration): Versioning => ({
+  version: 2,
+  migrations: { 1: migration },
 });
 
 const titledFile = JSON.stringify(
@@ -225,7 +233,7 @@ describe(
         } = await start(notesSlice(
           'label',
           labelledSchema,
-          [titleToLabel],
+          atVersion2(titleToLabel),
         ));
 
         expect(notes.get()).toEqual({ items: { a: { label: 'first' } } });
@@ -242,14 +250,14 @@ describe(
         await start(notesSlice(
           'label',
           labelledSchema,
-          [titleToLabel],
+          atVersion2(titleToLabel),
         ));
 
         const migration = vi.fn(titleToLabel);
         const { notes } = await start(notesSlice(
           'label',
           labelledSchema,
-          [migration],
+          atVersion2(migration),
         ));
 
         expect(migration).not.toHaveBeenCalled();
@@ -264,21 +272,21 @@ describe(
     );
 
     it(
-      'runs every migration in order on a version-1 file',
+      'runs every migration in the order of the versions on a version-1 file, whatever order they are written in',
       async () => {
         await seed(titledFile);
         const calls: string[] = [];
 
-        const { notes } = await start(flatSlice([
-          (state) => {
-            calls.push('1 to 2');
-            return titleToLabel(state);
-          },
-          (state) => {
+        const { notes } = await start(flatSlice({
+          2: (state) => {
             calls.push('2 to 3');
             return itemsToLabels(state);
           },
-        ]));
+          1: (state) => {
+            calls.push('1 to 2');
+            return titleToLabel(state);
+          },
+        }));
 
         expect(calls).toEqual([
           '1 to 2',
@@ -300,10 +308,10 @@ describe(
         const first = vi.fn(titleToLabel);
         const second = vi.fn(itemsToLabels);
 
-        const { notes } = await start(flatSlice([
-          first,
-          second,
-        ]));
+        const { notes } = await start(flatSlice({
+          1: first,
+          2: second,
+        }));
 
         expect(first).not.toHaveBeenCalled();
         expect(second).toHaveBeenCalledOnce();
@@ -332,7 +340,7 @@ describe(
         } = await start(notesSlice(
           'label',
           labelledSchema,
-          [migration],
+          atVersion2(migration),
         ));
 
         expect(migration).not.toHaveBeenCalled();
@@ -413,6 +421,190 @@ describe(
     );
 
     it(
+      'sets aside a file older than the lowest version that has a migration',
+      async () => {
+        await seed(titledFile);
+        const fromTwo = vi.fn(itemsToLabels);
+
+        const {
+          notes,
+          loggedErrors,
+        } = await start(flatSlice({ 2: fromTwo }));
+
+        expect(fromTwo).not.toHaveBeenCalled();
+        expect(notes.get()).toEqual({ labels: {} });
+        await expectSetAside(titledFile);
+        expect(loggedErrors()).toHaveLength(1);
+        expect(loggedErrors()[0]?.error.name).toBe('SnapshotVersionTooOldError');
+        expect(loggedErrors()[0]?.error.metadata).toMatchObject({
+          slice: 'notes',
+          storedVersion: 1,
+          sliceVersion: 3,
+          oldestReadableVersion: 2,
+        });
+      },
+    );
+
+    it(
+      'migrates a version-2 file when the migration from version 1 was removed',
+      async () => {
+        await seed(labelledFile);
+
+        const { notes } = await start(flatSlice({ 2: itemsToLabels }));
+
+        expect(notes.get()).toEqual({ labels: { a: 'first' } });
+        await expect(readNotesFile('.v2')).resolves.toBe(labelledFile);
+      },
+    );
+
+    it(
+      'sets aside the older file of a slice that raised its version without a migration, and reads its own version',
+      async () => {
+        await seed(titledFile);
+
+        const first = await start(notesSlice(
+          'label',
+          labelledSchema,
+          { version: 2 },
+        ));
+
+        expect(first.notes.get()).toEqual({ items: {} });
+        await expectSetAside(titledFile);
+        expect(first.loggedErrors()[0]?.error.name).toBe('SnapshotVersionTooOldError');
+
+        first.harness.bus.emit(
+          'notes:added',
+          firstNote,
+        );
+        await first.harness.store.flush();
+        const second = await start(notesSlice(
+          'label',
+          labelledSchema,
+          { version: 2 },
+        ));
+
+        expect(second.notes.get()).toEqual({ items: { a: { label: 'first' } } });
+        await expect(readNotesFile()).resolves.toBe(labelledFile);
+      },
+    );
+
+    it.each([
+      {
+        case: 'a version that is not a whole number',
+        versioning: { version: 1.5 },
+        error: 'SliceVersionInvalidError',
+      },
+      {
+        case: 'version 0',
+        versioning: { version: 0 },
+        error: 'SliceVersionInvalidError',
+      },
+      {
+        case: 'migrations without a version',
+        versioning: { migrations: { 1: titleToLabel } },
+        error: 'SliceMigrationsInvalidError',
+      },
+      {
+        case: 'a gap between the migrations',
+        versioning: {
+          version: 4,
+          migrations: {
+            1: titleToLabel,
+            3: titleToLabel,
+          },
+        },
+        error: 'SliceMigrationsInvalidError',
+      },
+      {
+        case: 'migrations that end below the version',
+        versioning: {
+          version: 3,
+          migrations: { 1: titleToLabel },
+        },
+        error: 'SliceMigrationsInvalidError',
+      },
+      {
+        case: 'a migration from the slice\'s own version',
+        versioning: {
+          version: 2,
+          migrations: {
+            1: titleToLabel,
+            2: titleToLabel,
+          },
+        },
+        error: 'SliceMigrationsInvalidError',
+      },
+      {
+        case: 'a migration from version 0',
+        versioning: {
+          version: 2,
+          migrations: {
+            0: titleToLabel,
+            1: titleToLabel,
+          },
+        },
+        error: 'SliceMigrationsInvalidError',
+      },
+    ] satisfies {
+      case: string;
+      versioning: Versioning;
+      error: string;
+    }[])(
+      'refuses to register a slice with $case',
+      async ({
+        versioning,
+        error,
+      }) => {
+        const harness = await createTestHarness({ prefix: 'catode-migrations-' });
+        ({ dataDir } = harness);
+
+        expect(() => harness.store.register(notesSlice(
+          'label',
+          labelledSchema,
+          versioning,
+        ))).toThrowError(expect.objectContaining({
+          name: error,
+          metadata: expect.objectContaining({ slice: 'notes' }),
+        }));
+      },
+    );
+
+    it(
+      'names the versions in the error for migrations with a gap',
+      async () => {
+        const harness = await createTestHarness({ prefix: 'catode-migrations-' });
+        ({ dataDir } = harness);
+
+        expect(() => harness.store.register(notesSlice(
+          'label',
+          labelledSchema,
+          {
+            version: 4,
+            migrations: {
+              1: titleToLabel,
+              3: titleToLabel,
+            },
+          },
+        ))).toThrowError('[store] Slice \'notes\' is at version 4 and has migrations from the versions 1, 3: they must be a run without gaps that ends at 3');
+      },
+    );
+
+    it(
+      'does not compile two migrations from the same version',
+      () => {
+        const versioning: Versioning = {
+          version: 2,
+          migrations: {
+            1: titleToLabel,
+            // @ts-expect-error -- an object literal cannot have two properties with the same name
+            1: itemsToLabels,
+          },
+        };
+        expect(Object.keys(versioning.migrations ?? {})).toEqual(['1']);
+      },
+    );
+
+    it(
       'sets aside the file when a migration throws',
       async () => {
         await seed(titledFile);
@@ -421,12 +613,12 @@ describe(
         const {
           notes,
           loggedErrors,
-        } = await start(flatSlice([
-          titleToLabel,
-          () => {
+        } = await start(flatSlice({
+          1: titleToLabel,
+          2: () => {
             throw failure;
           },
-        ]));
+        }));
 
         expect(notes.get()).toEqual({ labels: {} });
         await expectSetAside(titledFile);
@@ -453,7 +645,7 @@ describe(
         } = await start(notesSlice(
           'label',
           labelledSchema,
-          [(state) => state],
+          atVersion2((state) => state),
         ));
 
         expect(notes.get()).toEqual({ items: {} });
@@ -481,7 +673,7 @@ describe(
         const { loggedErrors } = await start(notesSlice(
           'label',
           labelledSchema,
-          [titleToLabel],
+          atVersion2(titleToLabel),
         ));
 
         await expectSetAside(wrongFile);
@@ -505,11 +697,9 @@ describe(
         const notes = harness.store.register(notesSlice(
           'label',
           labelledSchema,
-          [
-            () => {
-              throw new TypeError('broken');
-            },
-          ],
+          atVersion2(() => {
+            throw new TypeError('broken');
+          }),
         ));
         const other = harness.store.register({
           ...notesSlice(
@@ -562,7 +752,7 @@ describe(
         } = await start(notesSlice(
           'label',
           labelledSchema,
-          [migration],
+          atVersion2(migration),
         ));
 
         expect(notes.get()).toEqual({ items: {} });
@@ -593,7 +783,7 @@ describe(
         } = await start(notesSlice(
           'label',
           labelledSchema,
-          [titleToLabel],
+          atVersion2(titleToLabel),
         ));
 
         expect(notes.get()).toEqual({ items: { a: { label: 'first' } } });
@@ -622,14 +812,21 @@ describe(
     );
 
     it(
-      'does not accept migrations or a stateSchema on a memory slice',
+      'does not accept migrations, a version or a stateSchema on a memory slice',
       () => {
         // @ts-expect-error -- only a persistent slice takes migrations
         const withMigrations: Slice<Notes<'label'>> = {
           name: 'notes',
           initialState: { items: {} },
           reducer: (state) => state,
-          migrations: [titleToLabel],
+          migrations: { 1: titleToLabel },
+        };
+        // @ts-expect-error -- only a persistent slice takes a version
+        const withVersion: Slice<Notes<'label'>> = {
+          name: 'notes',
+          initialState: { items: {} },
+          reducer: (state) => state,
+          version: 2,
         };
         // @ts-expect-error -- only a persistent slice takes a stateSchema
         const withSchema: Slice<Notes<'label'>> = {
@@ -640,6 +837,7 @@ describe(
         };
 
         expect(withMigrations.persistent).toBeUndefined();
+        expect(withVersion.persistent).toBeUndefined();
         expect(withSchema.persistent).toBeUndefined();
       },
     );

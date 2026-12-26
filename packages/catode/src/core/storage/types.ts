@@ -17,6 +17,7 @@ type SliceBase<S> = {
 export type MemorySlice<S> = SliceBase<S> & {
   persistent?: false;
   stateSchema?: never;
+  version?: never;
   migrations?: never;
 };
 
@@ -25,12 +26,15 @@ export type SliceMigration = (state: unknown) => unknown;
 
 /**
  * `stateSchema` validates the snapshot read back from disk; a mismatch falls back to `initialState`.
- * `migrations[n]` turns version `n + 1` into version `n + 2`; the slice is at version `migrations.length + 1`.
+ * `version` is the version of the stored shape, 1 when omitted.
+ * `migrations` is keyed by the version a function takes: `migrations[2]` turns version 2 into version 3.
+ * The keys are a run without gaps that ends at `version - 1`; a snapshot older than the lowest key is set aside.
  */
 export type PersistentSlice<S> = SliceBase<S> & {
   persistent: true;
   stateSchema: ZodType<S>;
-  migrations?: readonly SliceMigration[];
+  version?: number;
+  migrations?: Readonly<Record<number, SliceMigration>>;
 };
 
 export type Slice<S> = MemorySlice<S> | PersistentSlice<S>;

@@ -3,6 +3,7 @@ import type { EventBus } from '@/core/events';
 import type { Logger } from '@/core/logger';
 import { createError } from '@/lib/errors';
 import {
+  assertSliceVersions,
   restoreSnapshot,
   toStored,
 } from './migration';
@@ -74,6 +75,9 @@ export class Store {
         message: `Slice '${definition.name}' already registered`,
         metadata: { slice: definition.name },
       });
+    }
+    if (definition.persistent) {
+      assertSliceVersions(definition as PersistentSlice<unknown>);
     }
     this.entries.set(
       definition.name,

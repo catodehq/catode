@@ -17,7 +17,52 @@ export type RestoredSnapshot = {
 };
 
 function sliceVersion(definition: Slice<unknown>): number {
-  return (definition.migrations?.length ?? 0) + 1;
+  return definition.version ?? 1;
+}
+
+function migratedVersions(definition: Slice<unknown>): number[] {
+  return Object.keys(definition.migrations ?? {}).map(Number).sort((
+    a,
+    b,
+  ) => a - b);
+}
+
+function oldestReadableVersion(definition: Slice<unknown>): number {
+  return migratedVersions(definition)[0] ?? sliceVersion(definition);
+}
+
+export function assertSliceVersions(definition: PersistentSlice<unknown>): void {
+  const version = sliceVersion(definition);
+  const migrated = migratedVersions(definition);
+  const metadata = {
+    slice: definition.name,
+    version,
+    migrations: migrated,
+  };
+  if (!Number.isInteger(version) || version < 1) {
+    throw createError({
+      name: 'SliceVersionInvalidError',
+      component: 'store',
+      message: `Slice '${definition.name}' declares version ${version}: a version is a whole number from 1`,
+      metadata,
+    });
+  }
+  const first = migrated[0] ?? version;
+  const isRunUpToVersion = Number.isInteger(first)
+    && first >= 1
+    && migrated.every((
+      from,
+      index,
+    ) => from === first + index)
+    && first + migrated.length === version;
+  if (!isRunUpToVersion) {
+    throw createError({
+      name: 'SliceMigrationsInvalidError',
+      component: 'store',
+      message: `Slice '${definition.name}' is at version ${version} and has migrations from the versions ${migrated.join(', ')}: they must be a run without gaps that ends at ${version - 1}`,
+      metadata,
+    });
+  }
 }
 
 /** Version 1 is stored as the state itself, so files written before migrations existed stay readable. */
@@ -60,15 +105,11 @@ function migrate(
   path: string,
   stored: Versioned,
 ): unknown {
-  const remaining = (definition.migrations ?? []).slice(stored.version - 1);
+  const target = sliceVersion(definition);
   let { state } = stored;
-  for (const [
-    offset,
-    migration,
-  ] of remaining.entries()) {
-    const fromVersion = stored.version + offset;
+  for (let fromVersion = stored.version; fromVersion < target; fromVersion += 1) {
     try {
-      state = migration(state);
+      state = definition.migrations![fromVersion]!(state);
     } catch (error) {
       throw createError({
         name: 'SnapshotMigrationFailedError',
@@ -108,6 +149,18 @@ export function restoreSnapshot(
       component: 'store',
       message: `Snapshot at '${path}' is version ${versions.storedVersion} and slice '${definition.name}' is at version ${versions.sliceVersion}`,
       metadata,
+    });
+  }
+  const oldestReadable = oldestReadableVersion(definition);
+  if (versions.storedVersion < oldestReadable) {
+    throw createError({
+      name: 'SnapshotVersionTooOldError',
+      component: 'store',
+      message: `Snapshot at '${path}' is version ${versions.storedVersion}; slice '${definition.name}' is at version ${versions.sliceVersion} and has no migration from a version below ${oldestReadable}`,
+      metadata: {
+        ...metadata,
+        oldestReadableVersion: oldestReadable,
+      },
     });
   }
   const parsed = definition.stateSchema.safeParse(migrate(
