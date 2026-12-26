@@ -3,12 +3,20 @@ import type { EventBus } from '@/core/events';
 import type { Logger } from '@/core/logger';
 import { createError } from '@/lib/errors';
 import {
+  assertSliceVersions,
+  restoreSnapshot,
+  toStored,
+} from './migration';
+import type { RestoredSnapshot } from './migration';
+import {
+  keepSnapshotVersion,
   quarantineSnapshot,
   readSnapshot,
   writeSnapshot,
 } from './snapshot';
 import type {
   DeepReadonly,
+  PersistentSlice,
   Slice,
   SliceHandle,
 } from './types';
@@ -68,6 +76,9 @@ export class Store {
         metadata: { slice: definition.name },
       });
     }
+    if (definition.persistent) {
+      assertSliceVersions(definition as PersistentSlice<unknown>);
+    }
     this.entries.set(
       definition.name,
       {
@@ -110,45 +121,96 @@ export class Store {
   }
 
   async rehydrate(): Promise<void> {
+    const migratedWrites: Promise<void>[] = [];
     for (const entry of this.entries.values()) {
       const { definition } = entry;
       if (!definition.persistent) {
         continue;
       }
-      const path = this.snapshotPath(definition.name);
-      try {
-        const snapshot = await readSnapshot<unknown>(path);
-        if (snapshot === null) {
-          continue;
-        }
-        const parsed = definition.stateSchema.safeParse(snapshot);
-        if (!parsed.success) {
-          throw createError({
-            name: 'SnapshotInvalidError',
-            component: 'store',
-            message: `Snapshot at '${path}' does not match the schema of slice '${definition.name}'`,
-            cause: parsed.error,
-            metadata: {
-              slice: definition.name,
-              path,
-            },
-          });
-        }
-        entry.state = parsed.data;
-        for (const subscription of entry.subscriptions) {
-          subscription.last = subscription.selector(entry.state);
-        }
-      } catch (error) {
-        const quarantinePath = await quarantineSnapshot(path);
-        this.logger.error(
-          {
-            slice: definition.name,
-            error,
-            quarantinePath,
-          },
-          'snapshot rejected, using initial state',
-        );
+      const restored = await this.restore(definition);
+      if (restored === null) {
+        continue;
       }
+      entry.state = restored.state;
+      for (const subscription of entry.subscriptions) {
+        subscription.last = subscription.selector(entry.state);
+      }
+      if (restored.storedVersion < restored.sliceVersion) {
+        migratedWrites.push(this.persistMigrated(
+          entry,
+          restored,
+        ));
+      }
+    }
+    await Promise.all(migratedWrites);
+  }
+
+  private async restore(definition: PersistentSlice<unknown>): Promise<RestoredSnapshot | null> {
+    const path = this.snapshotPath(definition.name);
+    try {
+      const stored = await readSnapshot<unknown>(path);
+      if (stored === null) {
+        return null;
+      }
+      return restoreSnapshot(
+        definition,
+        path,
+        stored,
+      );
+    } catch (error) {
+      const quarantinePath = await quarantineSnapshot(path);
+      this.logger.error(
+        {
+          slice: definition.name,
+          error,
+          quarantinePath,
+        },
+        'snapshot rejected, using initial state',
+      );
+      return null;
+    }
+  }
+
+  private async persistMigrated(
+    entry: Entry,
+    {
+      storedVersion,
+      sliceVersion,
+    }: RestoredSnapshot,
+  ): Promise<void> {
+    const context = {
+      slice: entry.definition.name,
+      storedVersion,
+      sliceVersion,
+    };
+    try {
+      await keepSnapshotVersion(
+        this.snapshotPath(entry.definition.name),
+        storedVersion,
+      );
+    } catch (error) {
+      this.logger.error(
+        {
+          ...context,
+          error,
+        },
+        'failed to copy snapshot before writing its migrated state',
+      );
+    }
+    try {
+      await this.write(entry);
+      this.logger.info(
+        context,
+        'snapshot migrated',
+      );
+    } catch (error) {
+      this.logger.error(
+        {
+          ...context,
+          error,
+        },
+        'failed to write migrated snapshot',
+      );
     }
   }
 
@@ -175,7 +237,10 @@ export class Store {
   private write(entry: Entry): Promise<void> {
     const write = (entry.inFlightWrite ?? Promise.resolve()).then(() => writeSnapshot(
       this.snapshotPath(entry.definition.name),
-      entry.state,
+      toStored(
+        entry.definition,
+        entry.state,
+      ),
     ));
     const settled = write.catch(() => undefined).then(() => {
       if (entry.inFlightWrite === settled) {

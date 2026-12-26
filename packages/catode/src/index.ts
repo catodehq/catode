@@ -64,6 +64,7 @@ export type {
   ReducerHandlers,
   Slice,
   SliceHandle,
+  SliceMigration,
   StoreOptions,
 } from './core/storage';
 export { serveDirectory } from './core/content';
