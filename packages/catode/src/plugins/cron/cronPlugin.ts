@@ -3,6 +3,10 @@ import { hasRole } from '@/core/auth';
 import type { Role } from '@/core/auth';
 import { cmd } from '@/core/command';
 import type { Command } from '@/core/command';
+import {
+  applyPatch,
+  patchSchema,
+} from '@/core/patch';
 import type { Plugin } from '@/core/plugin';
 import type { ResourceDescriptor } from '@/core/resource';
 import type { SchedulerApi } from '@/core/scheduler';
@@ -53,7 +57,10 @@ export const cronSchema = z.object({
   description: z.string().max(256).optional(),
 });
 
-export const cronPatchSchema = cronSchema.omit({ name: true }).partial();
+export const cronPatchSchema = patchSchema(
+  cronSchema,
+  'name',
+);
 
 export const cronResource: ResourceDescriptor = {
   name: 'cron',
@@ -317,11 +324,10 @@ export const cronPlugin: Plugin = {
             metadata: { name },
           });
         }
-        const merged = cronSchema.parse({
-          ...existing,
-          ...patch,
-          name,
-        });
+        const merged = cronSchema.parse(applyPatch(
+          existing,
+          patch,
+        ));
         assertCommandWithinCeiling(
           merged.command,
           name,

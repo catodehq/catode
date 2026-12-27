@@ -1,6 +1,10 @@
 import { hasRole } from '@/core/auth';
 import type { Role } from '@/core/auth';
 import type { Command } from '@/core/command';
+import {
+  applyPatch,
+  patchSchema,
+} from '@/core/patch';
 import type { Plugin } from '@/core/plugin';
 import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
@@ -44,7 +48,10 @@ export const scriptSchema = z.object({
 });
 
 export const scriptCreateSchema = scriptSchema;
-export const scriptPatchSchema = scriptSchema.omit({ name: true }).partial();
+export const scriptPatchSchema = patchSchema(
+  scriptSchema,
+  'name',
+);
 
 const SCRIPT_RUNS_SLICE = 'script-runs';
 
@@ -318,11 +325,10 @@ export const scriptsPlugin: Plugin = {
             metadata: { name },
           });
         }
-        const merged = scriptSchema.parse({
-          ...existing,
-          ...patch,
-          name,
-        });
+        const merged = scriptSchema.parse(applyPatch(
+          existing,
+          patch,
+        ));
         validateSteps(
           merged.name,
           merged.steps,

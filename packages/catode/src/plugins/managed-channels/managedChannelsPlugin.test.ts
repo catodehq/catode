@@ -176,6 +176,68 @@ describe(
     );
 
     it(
+      'removes a field the patch sets to null',
+      async () => {
+        const harness = await createTestHarness({ prefix: 'catode-channels-' });
+        dataDir = harness.dataDir;
+        const manager = new PluginManager(harness.managerContext);
+        manager.register(channelsPlugin);
+        manager.register(managedChannelsPlugin);
+        await manager.startAll();
+
+        await harness.commands.execute({
+          'managed-channels:create': {
+            name: 'kiosk',
+            url: 'https://example.com/kiosk',
+            privileged: true,
+            script: 'document.title = "kiosk";',
+            css: 'body { margin: 0 }',
+            env: { room: 'attic' },
+          },
+        });
+        await harness.commands.execute({
+          'managed-channels:update': {
+            name: 'kiosk',
+            patch: {
+              script: null,
+              env: null,
+              privileged: null,
+            },
+          },
+        });
+
+        expect(harness.store.slice<ManagedChannelsState>('managed-channels').get().kiosk).toEqual({
+          name: 'kiosk',
+          url: 'https://example.com/kiosk',
+          privileged: false,
+          interactive: false,
+          css: 'body { margin: 0 }',
+        });
+        expect(harness.store.slice<Record<string, unknown>>('channels').get()['kiosk']).not.toHaveProperty('script');
+      },
+    );
+
+    it(
+      'refuses null for the url',
+      async () => {
+        const harness = await createTestHarness({ prefix: 'catode-channels-' });
+        dataDir = harness.dataDir;
+        const manager = new PluginManager(harness.managerContext);
+        manager.register(channelsPlugin);
+        manager.register(managedChannelsPlugin);
+        await manager.startAll();
+
+        await harness.commands.execute({ 'managed-channels:create': sample });
+        await expect(harness.commands.execute({
+          'managed-channels:update': {
+            name: 'news',
+            patch: { url: null },
+          },
+        })).rejects.toMatchObject({ name: 'InvalidCommandArgsError' });
+      },
+    );
+
+    it(
       'rejects updates to nonexistent channels',
       async () => {
         const harness = await createTestHarness({ prefix: 'catode-channels-' });

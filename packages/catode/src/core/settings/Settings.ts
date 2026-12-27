@@ -3,6 +3,7 @@ import type { ZodType } from 'zod';
 import type { CommandRegistry } from '@/core/command';
 import type { EventBus } from '@/core/events';
 import type { Logger } from '@/core/logger';
+import { applyPatch } from '@/core/patch';
 import { findReferences } from '@/core/reference';
 import { createReducer } from '@/core/storage';
 import type {
@@ -131,17 +132,10 @@ export class Settings {
     }
 
     const previous = this.read<Record<string, unknown>>(plugin);
-    const merged: Record<string, unknown> = { ...previous };
-    for (const [
-      key,
-      value,
-    ] of Object.entries(patch)) {
-      if (value === null) {
-        delete merged[key];
-      } else {
-        merged[key] = value;
-      }
-    }
+    const merged = applyPatch(
+      previous,
+      patch,
+    );
     const result = entry.schema.safeParse(merged);
     if (!result.success) {
       throw invalidSettings(

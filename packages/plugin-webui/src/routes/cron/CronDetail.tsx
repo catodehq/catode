@@ -38,7 +38,10 @@ export function CronDetail(): JSX.Element {
     } = values;
     await cron.update(
       name,
-      patch,
+      {
+        ...patch,
+        description: patch.description ?? null,
+      },
     );
   };
 

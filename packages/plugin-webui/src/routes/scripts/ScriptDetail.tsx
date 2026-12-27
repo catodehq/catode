@@ -107,7 +107,10 @@ export function ScriptDetail(): JSX.Element {
     } = values;
     await scripts.update(
       name,
-      patch,
+      {
+        ...patch,
+        description: patch.description ?? null,
+      },
     );
   };
 

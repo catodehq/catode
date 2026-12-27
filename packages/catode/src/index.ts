@@ -97,6 +97,11 @@ export type {
   StartPhase,
 } from './core/plugin';
 export type { ResourceDescriptor } from './core/resource';
+export {
+  applyPatch,
+  patchSchema,
+} from './core/patch';
+export type { PatchOf } from './core/patch';
 
 export {
   ROLES,

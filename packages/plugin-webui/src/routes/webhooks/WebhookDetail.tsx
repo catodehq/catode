@@ -44,7 +44,10 @@ export function WebhookDetail(): JSX.Element {
     } = values;
     await webhooks.update(
       name,
-      patch,
+      {
+        ...patch,
+        description: patch.description ?? null,
+      },
     );
   };
 

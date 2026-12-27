@@ -185,6 +185,57 @@ describe(
     );
 
     it(
+      'leaves a disabled webhook disabled when the patch does not name enabled',
+      async () => {
+        await harness!.commands.execute(cmd(
+          'webhooks:create',
+          {
+            name: 'wh',
+            command: { 'counter:increment': { by: 1 } },
+            enabled: false,
+          },
+        ));
+        await harness!.commands.execute(cmd(
+          'webhooks:update',
+          {
+            name: 'wh',
+            patch: { description: 'door bell' },
+          },
+        ));
+        expect(webhooks(harness!).wh).toMatchObject({
+          enabled: false,
+          description: 'door bell',
+        });
+      },
+    );
+
+    it(
+      'removes a field the patch sets to null',
+      async () => {
+        await harness!.commands.execute(cmd(
+          'webhooks:create',
+          {
+            name: 'wh',
+            command: { 'counter:increment': { by: 1 } },
+            description: 'door bell',
+          },
+        ));
+        await harness!.commands.execute(cmd(
+          'webhooks:update',
+          {
+            name: 'wh',
+            patch: { description: null },
+          },
+        ));
+        expect(webhooks(harness!).wh).toEqual({
+          name: 'wh',
+          command: { 'counter:increment': { by: 1 } },
+          enabled: true,
+        });
+      },
+    );
+
+    it(
       'errors when updating or deleting an unknown webhook',
       async () => {
         await expect(harness!.commands.execute(cmd(

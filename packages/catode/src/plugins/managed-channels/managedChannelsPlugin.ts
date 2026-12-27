@@ -1,3 +1,7 @@
+import {
+  applyPatch,
+  patchSchema,
+} from '@/core/patch';
 import type {
   Plugin,
   PluginContext,
@@ -17,15 +21,10 @@ import type {
 
 export const managedChannelSchema = channelDefinitionSchema.extend({ url: z.url() });
 
-// `.partial()` would let `.default(false)` fire for absent patch keys, silently resetting them.
-// Override back to plain optional so a patch only changes what it names.
-export const managedChannelPatchSchema = managedChannelSchema
-  .omit({ name: true })
-  .partial()
-  .extend({
-    privileged: z.boolean().optional(),
-    interactive: z.boolean().optional(),
-  });
+export const managedChannelPatchSchema = patchSchema(
+  managedChannelSchema,
+  'name',
+);
 
 export const managedChannelsResource: ResourceDescriptor = {
   name: 'managed-channels',
@@ -128,11 +127,10 @@ export const managedChannelsPlugin: Plugin = {
             metadata: { name },
           });
         }
-        const merged = managedChannelSchema.parse({
-          ...existing,
-          ...patch,
-          name,
-        });
+        const merged = managedChannelSchema.parse(applyPatch(
+          existing,
+          patch,
+        ));
         context.bus.emit(
           'managed-channels:updated',
           merged,

@@ -217,6 +217,17 @@ describe(
               steps: [{ 'test:sink': { v: 2 } }],
               description: 'first',
             });
+
+            await harness.commands.execute({
+              'scripts:update': {
+                name: 'job',
+                patch: { description: null },
+              },
+            });
+            expect(getScripts(harness).job).toEqual({
+              name: 'job',
+              steps: [{ 'test:sink': { v: 2 } }],
+            });
           },
         );
 

@@ -2,6 +2,10 @@ import { hasRole } from '@/core/auth';
 import type { Role } from '@/core/auth';
 import { cmd } from '@/core/command';
 import type { Command } from '@/core/command';
+import {
+  applyPatch,
+  patchSchema,
+} from '@/core/patch';
 import type { Plugin } from '@/core/plugin';
 import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
@@ -35,7 +39,10 @@ export const webhookSchema = z.object({
   description: z.string().max(256).optional(),
 });
 
-export const webhookPatchSchema = webhookSchema.omit({ name: true }).partial();
+export const webhookPatchSchema = patchSchema(
+  webhookSchema,
+  'name',
+);
 
 export const webhooksResource: ResourceDescriptor = {
   name: 'webhooks',
@@ -225,11 +232,10 @@ export const webhooksPlugin: Plugin = {
         if (!existing) {
           throw notFoundError(name);
         }
-        const merged = webhookSchema.parse({
-          ...existing,
-          ...patch,
-          name,
-        });
+        const merged = webhookSchema.parse(applyPatch(
+          existing,
+          patch,
+        ));
         assertCommandWithinCeiling(
           merged.command,
           name,

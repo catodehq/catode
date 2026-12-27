@@ -63,7 +63,13 @@ export function ChannelDetail(): JSX.Element {
     } = values;
     await managedChannels.update(
       name,
-      patch,
+      {
+        ...patch,
+        description: patch.description ?? null,
+        script: patch.script ?? null,
+        css: patch.css ?? null,
+        env: patch.env ?? null,
+      },
     );
   };
 

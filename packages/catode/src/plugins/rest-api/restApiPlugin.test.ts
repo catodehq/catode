@@ -299,6 +299,62 @@ describe(
         );
 
         it(
+          'PATCH with null removes a field the channel does not require',
+          async () => {
+            const setup = await setupHarness();
+            harness = setup.harness;
+            api = setup.api;
+            await api.inject({
+              method: 'POST',
+              url: '/api/v1/managed-channels',
+              payload: {
+                ...sample,
+                script: 'document.title = 1',
+                env: { foo: 1 },
+              },
+            });
+            const response = await api.inject({
+              method: 'PATCH',
+              url: '/api/v1/managed-channels/news',
+              payload: {
+                script: null,
+                env: null,
+              },
+            });
+            expect(response.statusCode).toBe(200);
+            const channel = response.json() as Record<string, unknown>;
+            expect(channel).toMatchObject({
+              name: 'news',
+              url: sample.url,
+            });
+            expect(channel).not.toHaveProperty('script');
+            expect(channel).not.toHaveProperty('env');
+          },
+        );
+
+        it(
+          'PATCH with null for a field the channel requires is a 400 that names the field',
+          async () => {
+            const setup = await setupHarness();
+            harness = setup.harness;
+            api = setup.api;
+            await api.inject({
+              method: 'POST',
+              url: '/api/v1/managed-channels',
+              payload: sample,
+            });
+            const response = await api.inject({
+              method: 'PATCH',
+              url: '/api/v1/managed-channels/news',
+              payload: { url: null },
+            });
+            expect(response.statusCode).toBe(400);
+            const body = response.json() as { error: { issues: { path: string[] }[] } };
+            expect(body.error.issues.map((issue) => issue.path.join('.'))).toEqual(['url']);
+          },
+        );
+
+        it(
           'DELETE returns 204 and removes the channel',
           async () => {
             const setup = await setupHarness();
@@ -530,6 +586,35 @@ describe(
               url: '/api/v1/cron/nightly',
             });
             expect(deleted.statusCode).toBe(204);
+          },
+        );
+
+        it(
+          'PATCH of a disabled cron that does not name enabled leaves it disabled',
+          async () => {
+            const setup = await setupHarness();
+            harness = setup.harness;
+            api = setup.api;
+            await api.inject({
+              method: 'POST',
+              url: '/api/v1/cron',
+              payload: {
+                name: 'nightly',
+                schedule: '0 3 * * *',
+                command: { 'outputs:refresh': { output: 'main' } },
+                enabled: false,
+              },
+            });
+            const response = await api.inject({
+              method: 'PATCH',
+              url: '/api/v1/cron/nightly',
+              payload: { description: 'Every night' },
+            });
+            expect(response.statusCode).toBe(200);
+            expect(response.json()).toMatchObject({
+              description: 'Every night',
+              enabled: false,
+            });
           },
         );
 

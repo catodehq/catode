@@ -273,6 +273,90 @@ describe(
         );
 
         it(
+          'leaves a disabled cron disabled when the patch does not name enabled',
+          async () => {
+            const { harness } = await setupWithSink();
+            dataDir = harness.dataDir;
+
+            await harness.commands.execute({
+              'cron:create': {
+                name: 'job',
+                schedule: '* * * * *',
+                command: { 'test:sink': {} },
+                enabled: false,
+              },
+            });
+            await harness.commands.execute({
+              'cron:update': {
+                name: 'job',
+                patch: { description: 'nightly' },
+              },
+            });
+
+            expect(getCrons(harness).job).toMatchObject({
+              enabled: false,
+              description: 'nightly',
+            });
+          },
+        );
+
+        it(
+          'removes a field the patch sets to null',
+          async () => {
+            const { harness } = await setupWithSink();
+            dataDir = harness.dataDir;
+
+            await harness.commands.execute({
+              'cron:create': {
+                name: 'job',
+                schedule: '* * * * *',
+                command: { 'test:sink': {} },
+                enabled: false,
+                description: 'nightly',
+              },
+            });
+            await harness.commands.execute({
+              'cron:update': {
+                name: 'job',
+                patch: {
+                  description: null,
+                  enabled: null,
+                },
+              },
+            });
+
+            expect(getCrons(harness).job).toEqual({
+              name: 'job',
+              schedule: '* * * * *',
+              command: { 'test:sink': {} },
+              enabled: true,
+            });
+          },
+        );
+
+        it(
+          'refuses null for a field a cron requires',
+          async () => {
+            const { harness } = await setupWithSink();
+            dataDir = harness.dataDir;
+
+            await harness.commands.execute({
+              'cron:create': {
+                name: 'job',
+                schedule: '* * * * *',
+                command: { 'test:sink': {} },
+              },
+            });
+            await expect(harness.commands.execute({
+              'cron:update': {
+                name: 'job',
+                patch: { schedule: null },
+              },
+            })).rejects.toMatchObject({ name: 'InvalidCommandArgsError' });
+          },
+        );
+
+        it(
           'deletes a cron',
           async () => {
             const { harness } = await setupWithSink();
