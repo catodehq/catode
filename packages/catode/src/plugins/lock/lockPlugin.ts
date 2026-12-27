@@ -6,7 +6,6 @@ import type {
 import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
 import { z } from '@/core/zod';
-import { provideLayers } from '@/plugins/layers';
 import type { LayerDefinition } from '@/plugins/layers';
 import {
   channelRefSchema,
@@ -78,7 +77,7 @@ function lockLayers({
 }
 
 function provideLockLayers(context: PluginContext): void {
-  provideLayers(
+  context.methods.layers.provide(
     context,
     lockLayers(context.store.slice<LockState>('lock').get()),
   );

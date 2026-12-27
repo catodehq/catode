@@ -12,6 +12,7 @@ import type {
   ChannelDefinition,
   ChannelProvidersState,
   ChannelsState,
+  ProvideChannelsOptions,
 } from './types';
 
 const definitionsSchemaFor = (plugin: string) => z.array(channelDefinitionSchema.extend({
@@ -36,15 +37,6 @@ const definitionsSchemaFor = (plugin: string) => z.array(channelDefinitionSchema
   }),
 })).superRefine(uniqueNames('channel'));
 
-export type ProvideChannelsOptions = {
-  /** `false` provides under bare names. Only one plugin can do that. */
-  prefix?: boolean;
-};
-
-/**
- * Makes `channels` displayable as `<plugin name>:<channel name>`. The list is the
- * plugin's complete set: each call replaces what the plugin provided before.
- */
 export function provideChannels(
   context: PluginContext,
   channels: readonly ChannelDefinition[],

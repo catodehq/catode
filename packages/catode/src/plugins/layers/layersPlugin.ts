@@ -2,8 +2,14 @@ import type { Plugin } from '@/core/plugin';
 import { replaceProvided } from '@/core/provided';
 import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
+import { provideLayers } from './provideLayers';
 import { layerRefSchema } from './schemas';
-import type { LayersState } from './types';
+import type {
+  LayersMethods,
+  LayersState,
+} from './types';
+
+const methods: LayersMethods = { provide: provideLayers };
 
 export const layersResource: ResourceDescriptor = {
   name: 'layers',
@@ -19,6 +25,8 @@ export const layersPlugin: Plugin = {
   rendererSlices: ['layers'],
 
   onRegister(context) {
+    context.provideMethods(methods);
+
     context.store.register<LayersState>({
       name: 'layers',
       initialState: {},

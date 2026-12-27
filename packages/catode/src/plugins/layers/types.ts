@@ -1,3 +1,4 @@
+import type { PluginContext } from '@/core/plugin';
 import type { z } from '@/core/zod';
 import type {
   LAYER_LEVELS,
@@ -17,6 +18,18 @@ export type Layer = z.output<typeof layerDefinitionSchema> & { provider: string 
 
 export type LayersState = Record<string, Layer>;
 
+export type LayersMethods = {
+  /**
+   * Draws `layers` above the layouts on every display, as `<plugin name>:<layer name>`.
+   * The list is the plugin's complete set: each call replaces what the plugin provided
+   * before, and a layer that is left out is removed. `context` is the calling plugin's own.
+   */
+  provide: (
+    context: PluginContext,
+    layers: readonly LayerDefinition[],
+  ) => void;
+};
+
 declare module '@catode/catode' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface EventMap {
@@ -24,6 +37,11 @@ declare module '@catode/catode' {
       provider: string;
       layers: LayersState;
     };
+  }
+
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
+  interface MethodMap {
+    layers: LayersMethods;
   }
 }
 

@@ -7,10 +7,8 @@ import {
 } from 'vitest';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
-import {
-  plugin as channelsPlugin,
-  provideChannels,
-} from './index';
+import { provideChannels } from './provideChannels';
+import { plugin as channelsPlugin } from './index';
 
 describe(
   'channels:get',

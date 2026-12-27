@@ -8,11 +8,9 @@ import {
 } from 'vitest';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
+import { provideChannels } from './provideChannels';
 import type { ChannelsState } from './types';
-import {
-  plugin as channelsPlugin,
-  provideChannels,
-} from './index';
+import { plugin as channelsPlugin } from './index';
 
 const channel = (name: string) => ({
   name,
@@ -32,6 +30,18 @@ describe(
     afterEach(() => harness.cleanup());
 
     const list = () => harness.store.slice<ChannelsState>('channels').get();
+
+    it(
+      'is what the channels plugin provides as its method `provide`',
+      () => {
+        const acme = harness.pluginContextFor('acme');
+        acme.methods.channels.provide(
+          acme,
+          [channel('menu')],
+        );
+        expect(Object.keys(list())).toEqual(['acme:menu']);
+      },
+    );
 
     it(
       'prefixes each channel with the plugin name and records the provider',

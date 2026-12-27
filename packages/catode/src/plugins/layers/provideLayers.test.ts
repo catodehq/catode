@@ -8,11 +8,9 @@ import {
 } from 'vitest';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
+import { provideLayers } from './provideLayers';
 import type { LayersState } from './types';
-import {
-  plugin as layersPlugin,
-  provideLayers,
-} from './index';
+import { plugin as layersPlugin } from './index';
 
 describe(
   'provideLayers',
@@ -27,6 +25,23 @@ describe(
     afterEach(() => harness.cleanup());
 
     const list = () => harness.store.slice<LayersState>('layers').get();
+
+    it(
+      'is what the layers plugin provides as its method `provide`',
+      () => {
+        const alarm = harness.pluginContextFor('alarm');
+        alarm.methods.layers.provide(
+          alarm,
+          [
+            {
+              name: 'banner',
+              page: 'banner/',
+            },
+          ],
+        );
+        expect(Object.keys(list())).toEqual(['alarm:banner']);
+      },
+    );
 
     it(
       'stores a layer under the plugin\'s name with every default filled in',

@@ -9,10 +9,7 @@ import type {
 import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
 import { z } from '@/core/zod';
-import {
-  channelDefinitionSchema,
-  provideChannels,
-} from '@/plugins/channels';
+import { channelDefinitionSchema } from '@/plugins/channels';
 import { channelNameSchema } from '@/schemas';
 import type {
   ManagedChannel,
@@ -52,7 +49,7 @@ export const managedChannelsResource: ResourceDescriptor = {
 };
 
 function provide(context: PluginContext): void {
-  provideChannels(
+  context.methods.channels.provide(
     context,
     Object.values(context.store.slice<ManagedChannelsState>('managed-channels').get()) as ManagedChannel[],
     { prefix: false },

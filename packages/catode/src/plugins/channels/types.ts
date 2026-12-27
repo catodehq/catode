@@ -1,3 +1,4 @@
+import type { PluginContext } from '@/core/plugin';
 import type { z } from '@/core/zod';
 import type {
   channelDefinitionSchema,
@@ -17,6 +18,24 @@ export type ChannelsState = Record<string, Channel>;
 
 export type ChannelProvidersState = Record<string, { prefix: boolean }>;
 
+export type ProvideChannelsOptions = {
+  /** `false` provides under bare names. Only one plugin can do that. */
+  prefix?: boolean;
+};
+
+export type ChannelsMethods = {
+  /**
+   * Makes `channels` displayable as `<plugin name>:<channel name>`. The list is the
+   * plugin's complete set: each call replaces what the plugin provided before.
+   * `context` is the calling plugin's own.
+   */
+  provide: (
+    context: PluginContext,
+    channels: readonly ChannelDefinition[],
+    options?: ProvideChannelsOptions,
+  ) => void;
+};
+
 declare module '@catode/catode' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface EventMap {
@@ -25,6 +44,11 @@ declare module '@catode/catode' {
       prefix: boolean;
       channels: ChannelsState;
     };
+  }
+
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
+  interface MethodMap {
+    channels: ChannelsMethods;
   }
 }
 

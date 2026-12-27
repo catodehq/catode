@@ -4,10 +4,14 @@ import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
 import { z } from '@/core/zod';
 import { channelRefSchema } from '@/schemas';
+import { provideChannels } from './provideChannels';
 import type {
   ChannelProvidersState,
+  ChannelsMethods,
   ChannelsState,
 } from './types';
+
+const methods: ChannelsMethods = { provide: provideChannels };
 
 export const channelsResource: ResourceDescriptor = {
   name: 'channels',
@@ -23,6 +27,8 @@ export const channelsPlugin: Plugin = {
   rendererSlices: ['channels'],
 
   onRegister(context) {
+    context.provideMethods(methods);
+
     context.store.register<ChannelsState>({
       name: 'channels',
       initialState: {},

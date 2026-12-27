@@ -1,6 +1,7 @@
 import type {
   CommandMap,
   CommandResult,
+  MethodMap,
   Plugin,
   QueryMap,
 } from '@catode/catode';
@@ -10,3 +11,4 @@ export const builtInRendererSlice: NonNullable<Plugin['rendererSlices']>[number]
 export const builtInCommand: keyof CommandMap = 'outputs:display';
 export const builtInCommandResult: CommandResult<'notifications:show'> = { id: 'a' };
 export const builtInQuery: keyof QueryMap = 'channels:get';
+export const builtInMethod: keyof MethodMap = 'channels';

@@ -38,12 +38,6 @@ const definitionsSchemaFor = (plugin: string) => z.array(layerDefinitionSchema.t
   };
 })).superRefine(uniqueNames('layer'));
 
-/**
- * Draws `layers` above the layouts on every display, as `<plugin name>:<layer name>`.
- * The list is the plugin's complete set: each call replaces what the plugin provided
- * before, and a layer that is left out is removed. Call it in `onStart` or later,
- * from a plugin that lists `layers` in its `dependencies`.
- */
 export function provideLayers(
   context: PluginContext,
   layers: readonly LayerDefinition[],

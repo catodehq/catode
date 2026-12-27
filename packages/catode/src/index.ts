@@ -159,13 +159,11 @@ export type {
   LoadInstalledPluginsOptions,
   PluginLoadFailure,
 } from './core/installedPlugins';
-export { provideChannels } from './plugins/channels';
 export type {
   Channel,
   ChannelDefinition,
   ProvideChannelsOptions,
 } from './plugins/channels';
-export { provideLayers } from './plugins/layers';
 export {
   providedBy,
   replaceProvided,
