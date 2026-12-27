@@ -18,6 +18,7 @@ const Container = styled.div<{
   $y: number;
   $width: number;
   $height: number;
+  $rank: number;
 }>`
   ${({
     $x,
@@ -30,6 +31,7 @@ const Container = styled.div<{
     $width,
     $height,
   )}
+  z-index: ${({ $rank }) => $rank};
   isolation: isolate;
   overflow: hidden;
   pointer-events: auto;
@@ -43,6 +45,7 @@ const FlashLayer = styled.div`
 type Props = {
   layout: string;
   area: string;
+  rank: number;
 };
 
 export function Area(props: Props) {
@@ -64,6 +67,7 @@ export function Area(props: Props) {
           $y={activeArea().y}
           $width={activeArea().width}
           $height={activeArea().height}
+          $rank={props.rank}
         >
           <Output
             output={activeArea().output}

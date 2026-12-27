@@ -14,6 +14,7 @@ import {
   Layout,
   NoLayouts,
 } from './Layout';
+import { createPlaces } from './places';
 import { rankByOrder } from './rankByOrder';
 import {
   applyStateSync,
@@ -68,10 +69,8 @@ export function App() {
     onCleanup(disconnect);
   });
 
-  const visibleLayoutNames = createMemo(() =>
-    Object.keys(state.layouts)
-      .filter((name) => state.layouts[name]?.visible === true)
-      .sort());
+  const visibleLayoutNames = createPlaces(() =>
+    Object.keys(state.layouts).filter((name) => state.layouts[name]?.visible === true));
 
   const ranks = createMemo(() => rankByOrder(visibleLayoutNames().flatMap((name) => state.layouts[name] ?? [])));
 
