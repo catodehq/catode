@@ -1,5 +1,4 @@
 export { ListColumn } from './ListColumn';
-export { ListGroupTitle } from './ListGroupTitle';
 export { ListHeader } from './ListHeader';
 export { ListItem } from './ListItem';
 export { ListItemDescription } from './ListItemDescription';

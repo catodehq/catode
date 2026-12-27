@@ -17,6 +17,7 @@ import {
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol';
 import { Muted } from '@/components/ui/text';
 import {
+  isManaged,
   providerOf,
   shortChannelName,
 } from '@/lib/channels';
@@ -57,6 +58,14 @@ const ChannelText = twc(
 );
 
 const ChannelName = twc(
+  'span',
+  `
+    font-semibold
+    text-fg
+  `,
+);
+
+const ChannelLink = twc(
   A,
   `
     font-semibold
@@ -270,9 +279,14 @@ export function NowShowing(props: Props): JSX.Element {
             />
           </ChannelIcon>
           <ChannelText>
-            <ChannelName href={`/channels/${encodeURIComponent(props.output.channel)}`}>
-              {shortChannelName(props.output.channel)}
-            </ChannelName>
+            <Show
+              when={props.channel !== undefined && isManaged(props.channel)}
+              fallback={<ChannelName>{shortChannelName(props.output.channel)}</ChannelName>}
+            >
+              <ChannelLink href={`/managed-channels/${encodeURIComponent(props.output.channel)}`}>
+                {shortChannelName(props.output.channel)}
+              </ChannelLink>
+            </Show>
             <Show when={providerOf(props.output.channel)}>
               {(provider) => <Muted>{`from ${provider()}`}</Muted>}
             </Show>

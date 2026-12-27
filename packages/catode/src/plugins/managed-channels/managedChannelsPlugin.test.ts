@@ -6,12 +6,16 @@ import {
   it,
 } from 'vitest';
 import { PluginManager } from '@/core/plugin';
+import { describeResource } from '@/core/resource';
 import {
   createTestHarness,
   removeTestDataDir,
 } from '@/core/testing';
 import { plugin as channelsPlugin } from '@/plugins/channels';
-import { managedChannelsPlugin } from './managedChannelsPlugin';
+import {
+  managedChannelsPlugin,
+  managedChannelsResource,
+} from './managedChannelsPlugin';
 import type {
   ManagedChannel,
   ManagedChannelsState,
@@ -318,6 +322,62 @@ describe(
 
         const state = second.store.slice<ManagedChannelsState>('managed-channels').get();
         expect(state.news).toEqual(sample);
+      },
+    );
+
+    it(
+      'describes a page and a form whose fields say what they hold',
+      async () => {
+        const harness = await createTestHarness({ prefix: 'catode-channels-' });
+        dataDir = harness.dataDir;
+        const manager = new PluginManager(harness.managerContext);
+        manager.register(channelsPlugin);
+        manager.register(managedChannelsPlugin);
+        await manager.startAll();
+
+        const described = describeResource(
+          managedChannelsResource,
+          'managed-channels',
+          (name) => harness.commands.getDefinition(name),
+        );
+
+        expect(described).toMatchObject({
+          kind: 'collection',
+          page: {
+            label: 'Channels',
+            noun: 'channel',
+            text: 'url',
+          },
+          delete: { force: true },
+        });
+        const fields = (described.kind === 'collection' ? described.create?.schema : undefined) as {
+          properties: Record<string, Record<string, unknown>>;
+          required: string[];
+        };
+        expect(Object.keys(fields.properties)).toEqual([
+          'name',
+          'url',
+          'description',
+          'privileged',
+          'interactive',
+          'script',
+          'css',
+          'env',
+        ]);
+        expect(fields.required).toEqual([
+          'name',
+          'url',
+        ]);
+        expect(fields.properties.url).toMatchObject({
+          title: 'URL',
+          format: 'uri',
+        });
+        expect(fields.properties.script).toMatchObject({ contentMediaType: 'text/javascript' });
+        expect(fields.properties.css).toMatchObject({ contentMediaType: 'text/css' });
+        expect(fields.properties.privileged).toMatchObject({
+          type: 'boolean',
+          default: false,
+        });
       },
     );
   },

@@ -15,7 +15,6 @@ import {
 } from '@/components/detailView';
 import {
   ListColumn,
-  ListGroupTitle,
   ListHeader,
   ListScroll,
   ListSearch,
@@ -23,7 +22,6 @@ import {
 import { Button } from '@/components/ui/Button';
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol';
 import { createLiveResource } from '@/lib/createLiveResource';
-import { groupItems } from '@/lib/groupItems';
 import type { ResourceContext } from '@/lib/resourceContext';
 import { twc } from '@/styles/twc';
 
@@ -51,8 +49,6 @@ type Props<T> = {
   basePath: string;
   matches: (item: T, term: string) => boolean;
   item: (item: T) => JSX.Element;
-  /** Puts items under a heading; `undefined` leaves an item above all headings. */
-  groupOf?: (item: T) => string | undefined;
   newHref?: string;
   children?: JSX.Element;
 };
@@ -80,11 +76,6 @@ export function ResourceListLayout<T>(props: Props<T>): JSX.Element {
           term,
         ));
   });
-
-  const groups = createMemo(() => groupItems(
-    filtered(),
-    (item) => props.groupOf?.(item),
-  ));
 
   return (
     <props.context.Context.Provider value={{ list }}>
@@ -118,16 +109,7 @@ export function ResourceListLayout<T>(props: Props<T>): JSX.Element {
           <Show when={!list.error && query().trim() !== '' && filtered().length === 0 && (list()?.length ?? 0) > 0}>
             <EmptyState>{`No ${props.label} match your search.`}</EmptyState>
           </Show>
-          <For each={groups()}>
-            {(group) => (
-              <>
-                <Show when={group.name}>
-                  <ListGroupTitle>{group.name}</ListGroupTitle>
-                </Show>
-                <For each={group.items}>{(item) => props.item(item)}</For>
-              </>
-            )}
-          </For>
+          <For each={filtered()}>{(item) => props.item(item)}</For>
         </ListScroll>
       </ListColumn>
 

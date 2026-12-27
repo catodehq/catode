@@ -12,9 +12,6 @@ import type {
   LayoutInput,
   LayoutPatch,
   LockState,
-  ManagedChannel,
-  ManagedChannelInput,
-  ManagedChannelPatch,
   Notification,
   NotificationInput,
   PluginSettings,
@@ -128,8 +125,6 @@ export const resources = {
     '/resources',
   ),
 };
-
-export const managedChannels = entries<ManagedChannel, ManagedChannelInput, ManagedChannelPatch>('managed-channels');
 
 export const outputs = {
   list: (): Promise<OutputEntry[]> => request(

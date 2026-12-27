@@ -34,6 +34,11 @@ import { Button } from '@/components/ui/Button';
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol';
 import { createLiveResource } from '@/lib/createLiveResource';
 import {
+  beyondTabs,
+  inSidebarOrder,
+  tabsOf,
+} from '@/lib/navOrder';
+import {
   iconOf,
   pagedResources,
   PagesContext,
@@ -54,11 +59,6 @@ const ownItems: NavItem[] = [
     href: '/',
     label: 'Dashboard',
     icon: 'dashboard',
-  },
-  {
-    href: '/channels',
-    label: 'Channels',
-    icon: 'live_tv',
   },
   {
     href: '/outputs',
@@ -82,15 +82,6 @@ const settingsItem: NavItem = {
   label: 'Settings',
   icon: 'settings',
 };
-
-const TAB_ORDER = [
-  '/',
-  '/outputs',
-  '/layouts',
-  '/channels',
-];
-
-const tabItems = TAB_ORDER.flatMap((href) => ownItems.filter((item) => item.href === href));
 
 const isCurrent = (
   item: NavItem,
@@ -133,15 +124,18 @@ export function Layout(props: { children?: JSX.Element }): JSX.Element {
   );
   const pages = createMemo(() => pagedResources(described()));
   const navItems = createMemo((): NavItem[] => [
-    ...ownItems,
-    ...pages().map((resource) => ({
-      href: `/${resource.name}`,
-      label: resource.page.label,
-      icon: iconOf(resource.page),
-    })),
+    ...inSidebarOrder([
+      ...ownItems,
+      ...pages().map((resource) => ({
+        href: `/${resource.name}`,
+        label: resource.page.label,
+        icon: iconOf(resource.page),
+      })),
+    ]),
     settingsItem,
   ]);
-  const moreItems = () => navItems().filter((item) => !TAB_ORDER.includes(item.href));
+  const tabItems = () => tabsOf(navItems());
+  const moreItems = () => beyondTabs(navItems());
   const titleForPath = (path: string): string => navItems().find((item) => isCurrent(
     item,
     path,
@@ -229,7 +223,7 @@ export function Layout(props: { children?: JSX.Element }): JSX.Element {
         </TabSheet>
       </Show>
       <TabBar aria-label="Main">
-        <For each={tabItems}>
+        <For each={tabItems()}>
           {(item) => (
             <TabLink
               href={item.href}

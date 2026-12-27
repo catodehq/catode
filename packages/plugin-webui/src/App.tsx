@@ -5,10 +5,6 @@ import {
 import type { JSX } from 'solid-js';
 import { AuthProvider } from '@/auth/AuthProvider';
 import { Layout } from '@/components/Layout';
-import { ChannelCreate } from '@/routes/channels/ChannelCreate';
-import { ChannelDetail } from '@/routes/channels/ChannelDetail';
-import { ChannelsIndex } from '@/routes/channels/ChannelsIndex';
-import { ChannelsLayout } from '@/routes/channels/ChannelsLayout';
 import { Dashboard } from '@/routes/dashboard/Dashboard';
 import { LayoutCreate } from '@/routes/layouts/LayoutCreate';
 import { LayoutDetail } from '@/routes/layouts/LayoutDetail';
@@ -50,23 +46,6 @@ export function App(): JSX.Element {
           path="/"
           component={Dashboard}
         />
-        <Route
-          path="/channels"
-          component={ChannelsLayout}
-        >
-          <Route
-            path="/"
-            component={ChannelsIndex}
-          />
-          <Route
-            path="/new"
-            component={ChannelCreate}
-          />
-          <Route
-            path="/:name"
-            component={ChannelDetail}
-          />
-        </Route>
         <Route
           path="/outputs"
           component={OutputsLayout}

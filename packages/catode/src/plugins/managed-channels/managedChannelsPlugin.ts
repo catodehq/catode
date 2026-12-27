@@ -19,7 +19,12 @@ import type {
   ManagedChannelsState,
 } from './types';
 
-export const managedChannelSchema = channelDefinitionSchema.extend({ url: z.url() });
+export const managedChannelSchema = channelDefinitionSchema.extend({
+  url: z.url().meta({
+    title: 'URL',
+    examples: ['https://example.com'],
+  }),
+});
 
 export const managedChannelPatchSchema = patchSchema(
   managedChannelSchema,
@@ -38,6 +43,12 @@ export const managedChannelsResource: ResourceDescriptor = {
     delete: 'managed-channels:delete',
   },
   forceDelete: true,
+  page: {
+    label: 'Channels',
+    noun: 'channel',
+    icon: 'live_tv',
+    text: 'url',
+  },
 };
 
 function provide(context: PluginContext): void {
