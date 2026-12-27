@@ -1,9 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { cmd } from '@/core/command';
-import type { Plugin } from '@/core/plugin';
+import { serveDirectory } from '@/core/content';
+import { bundledPageDirectory } from '@/core/content/bundledPage';
+import type {
+  Plugin,
+  PluginContext,
+} from '@/core/plugin';
 import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
 import { z } from '@/core/zod';
+import type { LayerDefinition } from '@/plugins/layers';
 import {
   nameSchema,
   resolveDelayMs,
@@ -44,12 +50,57 @@ export const notificationsResource: ResourceDescriptor = {
   commands: { delete: 'notifications:cancel' },
 };
 
+const PAGE = 'index.html';
+
+const PAGE_SLICES = [
+  'notifications',
+  'lock',
+];
+
+/**
+ * The two stacks of notifications on a display, there only while there is a notification:
+ * one above the layouts, and one above a lock screen for the emergency ones.
+ */
+function notificationLayers(state: NotificationsState): LayerDefinition[] {
+  if (Object.keys(state).length === 0) {
+    return [];
+  }
+  return [
+    {
+      name: 'toasts',
+      page: PAGE,
+      slices: PAGE_SLICES,
+      env: { emergency: false },
+    },
+    {
+      name: 'emergency',
+      level: 'alert',
+      page: PAGE,
+      slices: PAGE_SLICES,
+      env: { emergency: true },
+    },
+  ];
+}
+
+function provideNotificationLayers(context: PluginContext): void {
+  context.methods.layers.provide(
+    context,
+    notificationLayers(context.store.slice<NotificationsState>('notifications').get()),
+  );
+}
+
 export const notificationsPlugin: Plugin = {
   name: 'notifications',
+  dependencies: ['layers'],
   resources: [notificationsResource],
   rendererSlices: ['notifications'],
 
   onRegister(context) {
+    context.content.mount(async (app) => serveDirectory(
+      app,
+      await bundledPageDirectory('notifications'),
+    ));
+
     const slice = context.store.register<NotificationsState>({
       name: 'notifications',
       initialState: {},
@@ -156,5 +207,13 @@ export const notificationsPlugin: Plugin = {
         );
       },
     });
+  },
+
+  onStart(context) {
+    provideNotificationLayers(context);
+    context.onCleanup(context.store.slice<NotificationsState>('notifications').subscribe(
+      (state) => Object.keys(state).length === 0,
+      () => provideNotificationLayers(context),
+    ));
   },
 };

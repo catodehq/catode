@@ -3,5 +3,6 @@ export type {
   Layer,
   LayerDefinition,
   LayerLevel,
+  LayerPageMessage,
   LayersState,
 } from './types';

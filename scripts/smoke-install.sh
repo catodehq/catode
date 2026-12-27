@@ -17,6 +17,7 @@ CATODE_PACKAGE="$catode_package" sh "$repo/install.sh"
 catode="$CATODE_HOME/bin/catode"
 
 "$catode" --version
+test -f "$CATODE_HOME/app/node_modules/@catode/catode/dist/pages/notifications/index.html"
 "$catode" doctor
 "$catode" plugins install "$webui_package"
 "$catode" plugins list

@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "preserve",
+    "jsxImportSource": "solid-js",
+    "types": [],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "paths": {
+      "@catode/catode/wire": ["./dist/wire.d.ts"]
+    }
+  },
+  "include": ["src/plugins/*/page/**/*"],
+  "exclude": ["dist"]
+}

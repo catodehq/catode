@@ -1,3 +1,4 @@
+import Fastify from 'fastify';
 import {
   afterEach,
   beforeEach,
@@ -7,12 +8,15 @@ import {
   vi,
 } from 'vitest';
 import { cmd } from '@/core/command';
+import type { HttpServer } from '@/core/http';
 import { PluginManager } from '@/core/plugin';
 import {
   createTestHarness,
   removeTestDataDir,
 } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
+import { plugin as layersPlugin } from '@/plugins/layers';
+import type { LayersState } from '@/plugins/layers';
 import { notificationsPlugin } from './notificationsPlugin';
 import type { NotificationsState } from './types';
 
@@ -28,6 +32,7 @@ const setup = async (options?: { dataDir?: string }): Promise<{
       });
   harness.scheduler.registerCommands(harness.commands);
   const manager = new PluginManager(harness.managerContext);
+  manager.register(layersPlugin);
   manager.register(notificationsPlugin);
   await manager.startAll();
   return {
@@ -58,6 +63,136 @@ describe(
         await removeTestDataDir(dataDir);
       }
     });
+
+    it(
+      'serves the page its layers show, with the script the page loads',
+      async () => {
+        const { harness } = await setup();
+        dataDir = harness.dataDir;
+        const routes = harness.pluginContextFor('notifications').content.mounts().get('notifications');
+        const app = Fastify();
+        await app.register(
+          async (scope) => routes?.(scope as unknown as HttpServer),
+          { prefix: '/content/notifications' },
+        );
+
+        const page = await app.inject({
+          method: 'GET',
+          url: '/content/notifications/index.html',
+        });
+        expect(page.statusCode).toBe(200);
+        expect(page.headers['content-type']).toMatch(/text\/html/);
+        const script = /<script[^>]+src="\.\/([^"]+)"/.exec(page.body)?.[1];
+        expect(script).toBeDefined();
+        const loaded = await app.inject({
+          method: 'GET',
+          url: `/content/notifications/${script}`,
+        });
+        expect(loaded.statusCode).toBe(200);
+        expect(loaded.headers['content-type']).toMatch(/javascript/);
+        await app.close();
+      },
+    );
+
+    describe(
+      'layers on a display',
+      () => {
+        const getLayers = (harness: TestHarness) =>
+          harness.store.slice<LayersState>('layers').get();
+
+        it(
+          'provides no layer while there is no notification',
+          async () => {
+            const { harness } = await setup();
+            dataDir = harness.dataDir;
+
+            expect(getLayers(harness)).toEqual({});
+          },
+        );
+
+        it(
+          'provides a stack above the layouts and one above a lock screen while there is a notification',
+          async () => {
+            const { harness } = await setup();
+            dataDir = harness.dataDir;
+
+            await harness.commands.execute(cmd(
+              'notifications:show',
+              {
+                id: 'hello',
+                title: 'Hi',
+              },
+            ));
+
+            expect(getLayers(harness)).toMatchObject({
+              'notifications:toasts': {
+                level: 'normal',
+                interactive: false,
+                page: 'content/notifications/index.html',
+                slices: [
+                  'notifications',
+                  'lock',
+                ],
+                env: { emergency: false },
+              },
+              'notifications:emergency': {
+                level: 'alert',
+                interactive: false,
+                page: 'content/notifications/index.html',
+                slices: [
+                  'notifications',
+                  'lock',
+                ],
+                env: { emergency: true },
+              },
+            });
+          },
+        );
+
+        it(
+          'keeps the same layers while further notifications come and go',
+          async () => {
+            const { harness } = await setup();
+            dataDir = harness.dataDir;
+            await harness.commands.execute(cmd(
+              'notifications:show',
+              { id: 'first' },
+            ));
+            const layers = getLayers(harness);
+
+            await harness.commands.execute(cmd(
+              'notifications:show',
+              { id: 'second' },
+            ));
+            await harness.commands.execute(cmd(
+              'notifications:cancel',
+              { id: 'first' },
+            ));
+
+            expect(getLayers(harness)).toBe(layers);
+          },
+        );
+
+        it(
+          'removes both layers with the last notification',
+          async () => {
+            const { harness } = await setup();
+            dataDir = harness.dataDir;
+            await harness.commands.execute(cmd(
+              'notifications:show',
+              { id: 'only' },
+            ));
+
+            await harness.commands.execute(cmd(
+              'notifications:cancel',
+              { id: 'only' },
+            ));
+
+            expect(getLayers(harness)).toEqual({});
+          },
+        );
+      },
+    );
 
     describe(
       'notifications:show',
@@ -548,6 +683,7 @@ describe(
           });
           harness.scheduler.registerCommands(harness.commands);
           const manager = new PluginManager(harness.managerContext);
+          manager.register(layersPlugin);
           manager.register(notificationsPlugin);
           await manager.setupAll();
           await harness.store.rehydrate();
@@ -555,6 +691,28 @@ describe(
           await manager.startAll();
           return harness;
         };
+
+        it(
+          'provides the layers at start for a notification stored before a restart',
+          async () => {
+            const first = await setup();
+            dataDir = first.harness.dataDir;
+            await first.harness.commands.execute(cmd(
+              'notifications:show',
+              { id: 'sticky' },
+            ));
+            await first.harness.store.flush();
+            await first.manager.stopAll();
+            first.harness.scheduler.stop();
+
+            const second = await restart(first.harness.dataDir);
+
+            expect(Object.keys(second.store.slice<LayersState>('layers').get())).toEqual([
+              'notifications:toasts',
+              'notifications:emergency',
+            ]);
+          },
+        );
 
         it(
           'sticky notifications survive a restart',

@@ -444,7 +444,7 @@ describe(
         );
 
         it(
-          'pushes state_sync when the notifications slice changes',
+          'pushes state_sync for a first notification and again for the layers it is shown in',
           async () => {
             const { harness } = await setupHarness();
             dataDir = harness.dataDir;
@@ -465,12 +465,16 @@ describe(
               },
             });
 
-            expect(sent).toHaveLength(1);
-            const message = sent[0]!;
+            expect(sent).toHaveLength(2);
+            const message = sent[1]!;
             if (message.type !== 'state_sync') {
               throw new Error('unreachable');
             }
             expect(message.payload.notifications.toast?.body).toBe('hello');
+            expect(Object.keys(message.payload.layers)).toEqual([
+              'notifications:toasts',
+              'notifications:emergency',
+            ]);
 
             cleanup();
           },

@@ -37,6 +37,7 @@ export type {
 export type {
   Layer,
   LayerLevel,
+  LayerPageMessage,
   LayersState,
 } from '@/plugins/layers';
 export type { LockState } from '@/plugins/lock';

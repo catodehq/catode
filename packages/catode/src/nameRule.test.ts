@@ -17,6 +17,7 @@ import type { TestHarness } from '@/core/testing';
 import { plugin as certsPlugin } from '@/plugins/certs';
 import { plugin as channelsPlugin } from '@/plugins/channels';
 import { plugin as cronPlugin } from '@/plugins/cron';
+import { plugin as layersPlugin } from '@/plugins/layers';
 import { plugin as layoutsPlugin } from '@/plugins/layouts';
 import { plugin as managedChannelsPlugin } from '@/plugins/managed-channels';
 import { plugin as notificationsPlugin } from '@/plugins/notifications';
@@ -118,6 +119,7 @@ describe(
         scriptsPlugin,
         webhooksPlugin,
         certsPlugin,
+        layersPlugin,
         notificationsPlugin,
       ]) {
         manager.register(plugin);

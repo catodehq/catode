@@ -1,5 +1,6 @@
 import type { PluginContext } from '@/core/plugin';
 import type { z } from '@/core/zod';
+import type { RendererStateMap } from '@catode/catode/wire';
 import type {
   LAYER_LEVELS,
   layerDefinitionSchema,
@@ -17,6 +18,15 @@ export type LayerDefinition = z.input<typeof layerDefinitionSchema>;
 export type Layer = z.output<typeof layerDefinitionSchema> & { provider: string };
 
 export type LayersState = Record<string, Layer>;
+
+/**
+ * What a renderer posts to a layer's page, when the page has loaded and on every change:
+ * the layer's env, and each slice the layer names that the gateway sends to renderers.
+ */
+export type LayerPageMessage = {
+  env: Record<string, unknown>;
+  state: Partial<RendererStateMap>;
+};
 
 export type LayersMethods = {
   /**

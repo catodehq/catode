@@ -5,5 +5,8 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   // A developer who also has catode installed must not have tests read that installation.
-  test: { env: { CATODE_HOME: '' } },
+  test: {
+    env: { CATODE_HOME: '' },
+    globalSetup: './vitest.globalSetup.ts',
+  },
 });

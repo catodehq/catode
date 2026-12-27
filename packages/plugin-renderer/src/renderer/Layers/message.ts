@@ -1,4 +1,7 @@
-import type { Layer } from '@catode/catode/wire';
+import type {
+  Layer,
+  LayerPageMessage,
+} from '@catode/catode/wire';
 
 /** What a layer's page is posted: its env, and each slice it names that the gateway sends. */
 export function layerMessage(
@@ -7,10 +10,7 @@ export function layerMessage(
     slices,
   }: Pick<Layer, 'env' | 'slices'>,
   synced: Record<string, unknown>,
-): {
-  env: Record<string, unknown>;
-  state: Record<string, unknown>;
-} {
+): LayerPageMessage {
   return {
     env: env ?? {},
     state: Object.fromEntries((slices ?? [])
