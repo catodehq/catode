@@ -25,6 +25,7 @@ export type CollectionResource = ResourceBase & {
   actions?: Record<string, string>;
   /** Asks a client that draws pages (the web UI) for a list and a form of this resource, built from the schemas of its commands. */
   page?: ResourcePage;
+  /** Only when what a caller may send differs from what the command takes. Left out, the create body is the create command's arguments and the update body the `patch` of the update command's. */
   bodySchema?: {
     create?: ZodType;
     update?: ZodType;

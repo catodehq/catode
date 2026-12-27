@@ -67,10 +67,6 @@ export const webhooksResource: ResourceDescriptor = {
     update: 'webhooks:update',
     delete: 'webhooks:delete',
   },
-  bodySchema: {
-    create: webhookSchema,
-    update: webhookPatchSchema,
-  },
   actions: { trigger: 'webhooks:trigger' },
   page: {
     label: 'Webhooks',

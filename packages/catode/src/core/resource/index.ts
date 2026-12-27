@@ -10,6 +10,10 @@ export {
   apiNames,
 } from './apiNames';
 export type { ReservedApiName } from './apiNames';
+export {
+  createBody,
+  updateBody,
+} from './bodies';
 export { describeResource } from './describe';
 export type {
   CollectionDescription,

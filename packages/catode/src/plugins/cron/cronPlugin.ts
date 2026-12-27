@@ -87,10 +87,6 @@ export const cronResource: ResourceDescriptor = {
     update: 'cron:update',
     delete: 'cron:delete',
   },
-  bodySchema: {
-    create: cronSchema,
-    update: cronPatchSchema,
-  },
   actions: { fire: 'cron:fire' },
   page: {
     label: 'Cron',

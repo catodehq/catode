@@ -111,10 +111,6 @@ export const layoutsResource: ResourceDescriptor = {
     update: 'layouts:update',
     delete: 'layouts:delete',
   },
-  bodySchema: {
-    create: layoutCreateSchema,
-    update: layoutPatchSchema,
-  },
 };
 
 export const layoutsPlugin: Plugin = {

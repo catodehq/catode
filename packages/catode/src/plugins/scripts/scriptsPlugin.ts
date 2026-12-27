@@ -66,10 +66,6 @@ export const scriptsResource: ResourceDescriptor = {
     update: 'scripts:update',
     delete: 'scripts:delete',
   },
-  bodySchema: {
-    create: scriptCreateSchema,
-    update: scriptPatchSchema,
-  },
 };
 
 export const scriptRunsResource: ResourceDescriptor = {

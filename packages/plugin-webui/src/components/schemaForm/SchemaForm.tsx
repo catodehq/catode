@@ -26,10 +26,7 @@ import {
 import { Picker } from '@/components/ui/Picker';
 import { Select } from '@/components/ui/Select';
 import { channelOptions } from '@/lib/channels';
-import {
-  describeIssue,
-  fieldPath,
-} from '@/lib/createFormErrors';
+import { describeIssue } from '@/lib/createFormErrors';
 import { createLiveResource } from '@/lib/createLiveResource';
 import {
   asSchema,
@@ -521,7 +518,7 @@ export function SchemaForm(props: Props): JSX.Element {
     const placed: Record<string, string> = {};
     const unplaced: string[] = [];
     for (const issue of issues) {
-      const path = fieldPath(issue);
+      const { path } = issue;
       const located = locateField(
         props.schema,
         path,

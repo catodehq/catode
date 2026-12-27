@@ -1,16 +1,14 @@
 import type { CommandDefinition } from '@/core/command';
 import { inputJsonSchema } from '@/core/utils';
+import {
+  createBody,
+  updateBody,
+} from './bodies';
 import type {
   CollectionDescription,
-  JsonSchema,
   ResourceDescription,
   ResourceDescriptor,
 } from './types';
-
-function patchOf(update: CommandDefinition): JsonSchema {
-  const { properties } = inputJsonSchema(update.schema) as { properties?: Record<string, JsonSchema> };
-  return properties?.['patch'] ?? {};
-}
 
 /** A resource as a client is told about it. `find` returns a command the caller may run, and `undefined` for any other. */
 export function describeResource(
@@ -33,6 +31,12 @@ export function describeResource(
   const lookup = (command: string | undefined): CommandDefinition | undefined => (command === undefined ? undefined : find(command));
   const create = lookup(descriptor.commands?.create);
   const update = lookup(descriptor.commands?.update);
+  const patch = update === undefined
+    ? undefined
+    : updateBody(
+        descriptor,
+        update,
+      );
   const actions: CollectionDescription['actions'] = [];
   for (const [
     name,
@@ -50,10 +54,17 @@ export function describeResource(
     ...base,
     kind: 'collection',
     key: descriptor.key,
-    ...(create === undefined ? {} : { create: { schema: inputJsonSchema(descriptor.bodySchema?.create ?? create.schema) } }),
-    ...(update === undefined
+    ...(create === undefined
       ? {}
-      : { update: { schema: descriptor.bodySchema?.update === undefined ? patchOf(update) : inputJsonSchema(descriptor.bodySchema.update) } }),
+      : {
+          create: {
+            schema: inputJsonSchema(createBody(
+              descriptor,
+              create,
+            )),
+          },
+        }),
+    ...(patch === undefined ? {} : { update: { schema: inputJsonSchema(patch) } }),
     ...(lookup(descriptor.commands?.delete) === undefined ? {} : { delete: { force: descriptor.forceDelete === true } }),
     actions,
     ...(descriptor.page === undefined ? {} : { page: descriptor.page }),

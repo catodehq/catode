@@ -38,10 +38,6 @@ export const managedChannelsResource: ResourceDescriptor = {
     delete: 'managed-channels:delete',
   },
   forceDelete: true,
-  bodySchema: {
-    create: managedChannelSchema,
-    update: managedChannelPatchSchema,
-  },
 };
 
 function provide(context: PluginContext): void {

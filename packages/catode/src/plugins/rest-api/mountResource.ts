@@ -1,16 +1,20 @@
 import { cmd } from '@/core/command';
+import type { CommandDefinition } from '@/core/command';
 import type { HttpServer } from '@/core/http';
 import type { PluginContext } from '@/core/plugin';
 import {
   ACTION_NAME_RULE,
+  createBody,
   invalidActionName,
   takesKeyAlone,
+  updateBody,
 } from '@/core/resource';
 import type {
   CollectionResource,
   ResourceDescriptor,
 } from '@/core/resource';
 import { z } from '@/core/zod';
+import type { ZodType } from '@/core/zod';
 import { createError } from '@/lib/errors';
 
 const forceQuerySchema = z.object({
@@ -64,6 +68,8 @@ export function mountResource(
   const keySchema = descriptor.keySchema ?? z.string().min(1);
   const paramsSchema = z.object({ [key]: keySchema });
 
+  const definitionOf = (command: string): CommandDefinition => context.commands.getDefinition(command) as CommandDefinition;
+
   const record = (): Record<string, unknown> =>
     context.store.slice<Record<string, unknown>>(descriptor.slice).get();
   const idOf = (params: unknown): string => String((params as Record<string, unknown>)[key]);
@@ -103,9 +109,12 @@ export function mountResource(
       base,
       {
         config: { command: createCommand },
-        ...(descriptor.bodySchema?.create
-          ? { schema: { body: descriptor.bodySchema.create } }
-          : {}),
+        schema: {
+          body: createBody(
+            descriptor,
+            definitionOf(createCommand),
+          ),
+        },
       },
       async (
         request,
@@ -130,9 +139,11 @@ export function mountResource(
         config: { command: updateCommand },
         schema: {
           params: paramsSchema,
-          ...(descriptor.bodySchema?.update
-            ? { body: descriptor.bodySchema.update }
-            : {}),
+          body: patchBody(
+            descriptor,
+            definitionOf(updateCommand),
+            owner,
+          ),
         },
       },
       async (
@@ -200,6 +211,30 @@ export function mountResource(
       }),
     );
   }
+}
+
+function patchBody(
+  descriptor: CollectionResource,
+  update: CommandDefinition,
+  owner: string,
+): ZodType {
+  const body = updateBody(
+    descriptor,
+    update,
+  );
+  if (body === undefined) {
+    throw createError({
+      name: 'ResourceCommandInvalidError',
+      component: 'resource',
+      message: `Resource '${descriptor.name}' of plugin '${owner}' declares update command '${update.name}', whose arguments have no 'patch': an update command takes the entry's ${descriptor.key} and a patch`,
+      metadata: {
+        plugin: owner,
+        resource: descriptor.name,
+        command: update.name,
+      },
+    });
+  }
+  return body;
 }
 
 function assertSliceRegistered(

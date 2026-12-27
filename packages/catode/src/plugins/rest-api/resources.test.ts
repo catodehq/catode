@@ -551,5 +551,109 @@ describe(
         );
       },
     );
+
+    describe(
+      'the body of a create and of an update',
+      () => {
+        it(
+          'is checked in the route against what the create command takes',
+          async () => {
+            const server = await start();
+            const response = await server.inject({
+              method: 'POST',
+              url: '/api/v1/rooms',
+              payload: { open: 'yes' },
+            });
+            expect(response.statusCode).toBe(400);
+            expect(response.json()).toMatchObject({
+              error: {
+                code: 'invalid_request',
+                issues: [
+                  {
+                    in: 'body',
+                    path: ['name'],
+                    message: 'Required',
+                  },
+                  {
+                    in: 'body',
+                    path: ['open'],
+                  },
+                ],
+              },
+            });
+          },
+        );
+
+        it(
+          'is checked in the route against the patch of the update command, so an issue names the field as the caller sent it',
+          async () => {
+            const server = await start();
+            const response = await server.inject({
+              method: 'PATCH',
+              url: '/api/v1/rooms/attic',
+              payload: { open: 'yes' },
+            });
+            expect(response.statusCode).toBe(400);
+            expect(response.json()).toMatchObject({
+              error: {
+                code: 'invalid_request',
+                issues: [
+                  {
+                    in: 'body',
+                    path: ['open'],
+                  },
+                ],
+              },
+            });
+          },
+        );
+
+        it(
+          'is checked against the descriptor\'s own schema when it states one',
+          async () => {
+            const server = await start({
+              resource: {
+                ...roomsResource,
+                bodySchema: { create: z.object({ name: z.string().min(3) }) },
+              },
+            });
+            const response = await server.inject({
+              method: 'POST',
+              url: '/api/v1/rooms',
+              payload: { name: 'ab' },
+            });
+            expect(response.json()).toMatchObject({
+              error: {
+                code: 'invalid_request',
+                issues: [{ path: ['name'] }],
+              },
+            });
+            expect(roomsOf(await listing(server)).create?.schema).toMatchObject({ properties: { name: { minLength: 3 } } });
+          },
+        );
+
+        it(
+          'cannot be known for an update command that takes no patch, which stops the start and names the plugin',
+          async () => {
+            await expect(start({
+              resource: {
+                ...roomsResource,
+                commands: {
+                  ...roomsResource.commands,
+                  update: 'rooms:ring',
+                },
+              },
+            })).rejects.toMatchObject({
+              name: 'ResourceCommandInvalidError',
+              metadata: {
+                plugin: 'rooms',
+                resource: 'rooms',
+                command: 'rooms:ring',
+              },
+            });
+          },
+        );
+      },
+    );
   },
 );
