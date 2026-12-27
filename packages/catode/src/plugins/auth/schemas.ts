@@ -50,4 +50,5 @@ export const accessClientSchema = z.object({
   metadata: metadataSchema.optional(),
   requestedAt: z.iso.datetime(),
   approvedAt: z.iso.datetime().optional(),
+  revokedAt: z.iso.datetime().optional(),
 });

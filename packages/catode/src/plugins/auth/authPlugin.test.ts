@@ -122,6 +122,33 @@ describe(
         await harness.commands.execute({ 'auth:approve': { id } });
         await harness.commands.execute({ 'auth:revoke': { id } });
         expect(client(id)?.status).toBe('revoked');
+        expect(client(id)?.revokedAt).toBeTruthy();
+      },
+    );
+
+    it(
+      'auth:revoke on a revoked client keeps the time of the first revocation',
+      async () => {
+        const id = randomUUID();
+        await request(id);
+        await harness.commands.execute({ 'auth:approve': { id } });
+        await harness.commands.execute({ 'auth:revoke': { id } });
+        const revoked = client(id);
+        await harness.commands.execute({ 'auth:revoke': { id } });
+        expect(client(id)).toBe(revoked);
+      },
+    );
+
+    it(
+      'auth:approve on a revoked client removes revokedAt',
+      async () => {
+        const id = randomUUID();
+        await request(id);
+        await harness.commands.execute({ 'auth:approve': { id } });
+        await harness.commands.execute({ 'auth:revoke': { id } });
+        await harness.commands.execute({ 'auth:approve': { id } });
+        expect(client(id)?.status).toBe('approved');
+        expect(client(id)?.revokedAt).toBeUndefined();
       },
     );
 

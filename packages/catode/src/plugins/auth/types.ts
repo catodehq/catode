@@ -21,7 +21,8 @@ declare module '@catode/catode' {
       role: Role;
       approvedAt: string; };
     'auth:rejected': { id: string };
-    'auth:revoked': { id: string };
+    'auth:revoked': { id: string;
+      revokedAt: string; };
   }
 }
 

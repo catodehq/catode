@@ -54,6 +54,7 @@ export const authPlugin: Plugin<AuthConfig> = {
             client.status = 'approved';
             client.role = role;
             client.approvedAt = approvedAt;
+            delete client.revokedAt;
           }
         },
         'auth:rejected': (
@@ -64,11 +65,15 @@ export const authPlugin: Plugin<AuthConfig> = {
         },
         'auth:revoked': (
           state,
-          { id },
+          {
+            id,
+            revokedAt,
+          },
         ) => {
           const client = state[id];
           if (client) {
             client.status = 'revoked';
+            client.revokedAt = revokedAt;
           }
         },
       }),
@@ -172,10 +177,15 @@ export const authPlugin: Plugin<AuthConfig> = {
       requiredRole: 'admin',
       schema: z.object({ id: clientIdSchema }),
       handler: ({ id }) => {
-        requireClient(id);
+        if (requireClient(id).status === 'revoked') {
+          return;
+        }
         context.bus.emit(
           'auth:revoked',
-          { id },
+          {
+            id,
+            revokedAt: new Date().toISOString(),
+          },
         );
       },
     });
