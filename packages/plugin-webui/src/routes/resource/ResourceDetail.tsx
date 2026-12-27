@@ -125,7 +125,6 @@ export function ResourceDetail(): JSX.Element {
                       layout="secondary"
                       size="md"
                       label={actionLabel(action.name)}
-                      msIcon="play_arrow"
                       status={actions.status(action.name)}
                       onClick={() => void actions.run(
                         action.name,
