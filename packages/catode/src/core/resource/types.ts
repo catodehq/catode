@@ -42,8 +42,10 @@ export type ResourcePage = {
   noun: string;
   /** A Material Symbols name. A client that does not draw icons ignores it. */
   icon?: string;
-  /** A field of an entry that a list shows beside the entry's key. */
-  summary?: string;
+  /** A field of an entry whose value a list shows under the entry's key. */
+  text?: string;
+  /** Fields of an entry that a list shows as badges, in this order: a boolean as the field's title or "not <title>", any other value as it is. */
+  badges?: string[];
 };
 
 export type JsonSchema = Record<string, unknown>;

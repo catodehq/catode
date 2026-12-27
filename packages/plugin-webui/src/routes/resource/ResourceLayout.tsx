@@ -1,5 +1,8 @@
 import { useParams } from '@solidjs/router';
-import { Show } from 'solid-js';
+import {
+  For,
+  Show,
+} from 'solid-js';
 import type { JSX } from 'solid-js';
 import { entries } from '@/api/resources';
 import type { Entry } from '@/api/resources';
@@ -7,14 +10,16 @@ import { EmptyState } from '@/components/detailView';
 import {
   ListItem,
   ListItemDescriptionLine,
-  ListItemSub,
   ListItemTitle,
   ResourceListLayout,
 } from '@/components/listEditor';
 import { Badge } from '@/components/ui/Badge';
+import type { JsonSchema } from '@/lib/jsonSchema';
 import { entriesContext } from '@/routes/resource/context';
 import {
-  rowBadge,
+  fieldLabel,
+  rowBadges,
+  rowText,
   searchText,
 } from '@/routes/resource/entryText';
 import {
@@ -25,16 +30,27 @@ import {
   usePages,
 } from '@/routes/resource/pages';
 import type { PagedResource } from '@/routes/resource/pages';
+import { twc } from '@/styles/twc';
+
+const Badges = twc(
+  'span',
+  `
+    flex
+    flex-wrap
+    gap-1
+  `,
+);
 
 function Row(props: {
   resource: PagedResource;
   entry: Entry;
-  hasDescription: boolean;
+  schema: JsonSchema;
 }): JSX.Element {
   const key = () => String(props.entry[props.resource.key]);
-  const badge = () => rowBadge(
+  const badges = () => rowBadges(
     props.entry,
-    props.resource.page.summary,
+    props.resource.page.badges ?? [],
+    props.schema,
   );
   return (
     <ListItem
@@ -42,15 +58,26 @@ function Row(props: {
       href={`/${props.resource.name}/${encodeURIComponent(key())}`}
     >
       <ListItemTitle>{key()}</ListItemTitle>
-      <Show when={props.hasDescription}>
-        <ListItemDescriptionLine text={props.entry['description'] === undefined ? undefined : String(props.entry['description'])} />
-      </Show>
-      <Show when={badge()}>
-        {(current) => (
-          <ListItemSub>
-            <Badge tone={current().tone}>{current().text}</Badge>
-          </ListItemSub>
+      <Show when={props.resource.page.text}>
+        {(field) => (
+          <ListItemDescriptionLine
+            text={rowText(
+              props.entry,
+              field(),
+            )}
+            label={fieldLabel(
+              props.schema,
+              field(),
+            )}
+          />
         )}
+      </Show>
+      <Show when={badges().length > 0}>
+        <Badges>
+          <For each={badges()}>
+            {(badge) => <Badge tone={badge.tone}>{badge.text}</Badge>}
+          </For>
+        </Badges>
       </Show>
     </ListItem>
   );
@@ -72,7 +99,7 @@ export function ResourceLayout(props: { children?: JSX.Element }): JSX.Element {
       keyed
     >
       {(current) => {
-        const hasDescription = 'description' in (entrySchema(current).properties ?? {});
+        const schema = entrySchema(current);
         return (
           <CurrentPageContext.Provider value={current}>
             <ResourceListLayout
@@ -90,7 +117,7 @@ export function ResourceLayout(props: { children?: JSX.Element }): JSX.Element {
                 <Row
                   resource={current}
                   entry={entry}
-                  hasDescription={hasDescription}
+                  schema={schema}
                 />
               )}
             >

@@ -53,7 +53,8 @@ const roomsResource: CollectionResource = {
     label: 'Rooms',
     noun: 'room',
     icon: 'meeting_room',
-    summary: 'note',
+    text: 'note',
+    badges: ['floor'],
   },
 };
 
@@ -210,7 +211,8 @@ describe(
                 label: 'Rooms',
                 noun: 'room',
                 icon: 'meeting_room',
-                summary: 'note',
+                text: 'note',
+                badges: ['floor'],
               },
             });
           },

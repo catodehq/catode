@@ -96,7 +96,11 @@ export const cronResource: ResourceDescriptor = {
     label: 'Cron',
     noun: 'cron',
     icon: 'schedule',
-    summary: 'schedule',
+    text: 'description',
+    badges: [
+      'schedule',
+      'enabled',
+    ],
   },
 };
 

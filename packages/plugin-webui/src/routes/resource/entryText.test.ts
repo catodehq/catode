@@ -5,7 +5,8 @@ import {
 } from 'vitest';
 import {
   patchFrom,
-  rowBadge,
+  rowBadges,
+  rowText,
   searchText,
 } from './entryText';
 
@@ -40,82 +41,142 @@ describe(
   },
 );
 
+const schema = {
+  properties: {
+    schedule: { title: 'Schedule' },
+    enabled: { title: 'Enabled' },
+    description: { title: 'Description' },
+  },
+};
+
 describe(
-  'rowBadge',
+  'rowText',
   () => {
     it(
-      'shows the summary field, toned by whether the entry is enabled',
+      'is the value of the field the page names',
       () => {
-        expect(rowBadge(
+        expect(rowText(
+          {
+            ...nightly,
+            description: 'Every night',
+          },
+          'description',
+        )).toBe('Every night');
+      },
+    );
+
+    it(
+      'is absent when the entry has nothing in that field',
+      () => {
+        expect(rowText(
           nightly,
-          'schedule',
-        )).toEqual({
-          text: '0 3 * * *',
-          tone: 'off',
-        });
-        expect(rowBadge(
+          'description',
+        )).toBeUndefined();
+        expect(rowText(
+          {
+            ...nightly,
+            description: '',
+          },
+          'description',
+        )).toBeUndefined();
+      },
+    );
+  },
+);
+
+describe(
+  'rowBadges',
+  () => {
+    it(
+      'shows a value as it is and a boolean as the title of its field, in the order the page names them',
+      () => {
+        expect(rowBadges(
           {
             ...nightly,
             enabled: true,
           },
-          'schedule',
-        )).toEqual({
-          text: '0 3 * * *',
-          tone: 'on',
-        });
+          [
+            'schedule',
+            'enabled',
+          ],
+          schema,
+        )).toEqual([
+          {
+            text: '0 3 * * *',
+            tone: 'off',
+          },
+          {
+            text: 'enabled',
+            tone: 'on',
+          },
+        ]);
       },
     );
 
     it(
-      'says enabled or disabled when the resource names no summary field',
+      'says not and the title for a boolean that is false',
       () => {
-        expect(rowBadge(
-          { enabled: true },
-          undefined,
-        )).toEqual({
-          text: 'enabled',
-          tone: 'on',
-        });
-        expect(rowBadge(
-          { enabled: false },
-          undefined,
-        )).toEqual({
-          text: 'disabled',
-          tone: 'off',
-        });
+        expect(rowBadges(
+          nightly,
+          ['enabled'],
+          schema,
+        )).toEqual([
+          {
+            text: 'not enabled',
+            tone: 'off',
+          },
+        ]);
       },
     );
 
     it(
-      'falls back to enabled or disabled when the entry has no value in the summary field',
+      'uses the field\'s name when the schema gives it no title',
       () => {
-        expect(rowBadge(
-          { enabled: true },
-          'schedule',
-        )?.text).toBe('enabled');
+        expect(rowBadges(
+          { open: true },
+          ['open'],
+          {},
+        )).toEqual([
+          {
+            text: 'open',
+            tone: 'on',
+          },
+        ]);
       },
     );
 
     it(
-      'is absent for an entry with neither',
+      'leaves out a field the entry has no value in, and shows none when the page names none',
       () => {
-        expect(rowBadge(
+        expect(rowBadges(
           { name: 'attic' },
-          undefined,
-        )).toBeUndefined();
+          [
+            'schedule',
+            'enabled',
+          ],
+          schema,
+        )).toEqual([]);
+        expect(rowBadges(
+          nightly,
+          [],
+          schema,
+        )).toEqual([]);
       },
     );
 
     it(
-      'treats an entry without an enabled field as on',
+      'shows a number as text',
       () => {
-        expect(rowBadge(
+        expect(rowBadges(
           { floor: 3 },
-          'floor',
-        )).toEqual({
-          text: '3',
-          tone: 'on',
-        });
+          ['floor'],
+          {},
+        )).toEqual([
+          {
+            text: '3',
+            tone: 'off',
+          },
+        ]);
       },
     );
   },

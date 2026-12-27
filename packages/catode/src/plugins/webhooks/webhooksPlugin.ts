@@ -76,6 +76,8 @@ export const webhooksResource: ResourceDescriptor = {
     label: 'Webhooks',
     noun: 'webhook',
     icon: 'webhook',
+    text: 'description',
+    badges: ['enabled'],
   },
 };
 
