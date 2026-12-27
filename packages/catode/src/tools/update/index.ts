@@ -1,1 +1,1 @@
-export { updateTool } from './UpdateTool';
+export { updateTool } from './updateTool';

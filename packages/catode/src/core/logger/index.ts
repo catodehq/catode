@@ -1,6 +1,6 @@
-export { createLogger } from './Logger';
+export { createLogger } from './logger';
 export type {
   CreateLoggerOptions,
   Logger,
   LoggerOptions,
-} from './Logger';
+} from './logger';

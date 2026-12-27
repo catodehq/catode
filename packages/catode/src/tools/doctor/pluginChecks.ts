@@ -13,7 +13,7 @@ import { z } from '@/core/zod';
 import type { ZodType } from '@/core/zod';
 import type { App } from '@/createApp';
 import { plainMessage } from '@/lib/errors';
-import type { DoctorCheck } from './DoctorTool';
+import type { DoctorCheck } from './doctorTool';
 
 export const PLUGIN_CHECK_TIMEOUT_MS = 5000;
 

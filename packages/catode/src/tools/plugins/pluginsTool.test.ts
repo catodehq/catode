@@ -17,7 +17,7 @@ import { installPlugin } from '@/core/installedPlugins';
 import { recordPluginStartFailures } from '@/core/plugin';
 import type { PluginStartFailure } from '@/core/plugin';
 import { writePackage } from '@/test-fixtures/pluginPackage';
-import { formatInstalledPlugins } from './PluginsTool';
+import { formatInstalledPlugins } from './pluginsTool';
 
 const boomStartFailure: PluginStartFailure = {
   plugin: 'boom',

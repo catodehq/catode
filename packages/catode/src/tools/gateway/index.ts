@@ -1,1 +1,1 @@
-export { gatewayTool } from './GatewayTool';
+export { gatewayTool } from './gatewayTool';

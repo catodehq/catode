@@ -49,8 +49,8 @@ import {
   doctorTool,
   formatDoctor,
   runDoctor,
-} from './DoctorTool';
-import type { DoctorCheck } from './DoctorTool';
+} from './doctorTool';
+import type { DoctorCheck } from './doctorTool';
 import { runPluginChecks } from './pluginChecks';
 
 const silentLogger = createLogger({ level: 'silent' });

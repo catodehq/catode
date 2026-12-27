@@ -2,10 +2,10 @@ export {
   doctorTool,
   formatDoctor,
   runDoctor,
-} from './DoctorTool';
+} from './doctorTool';
 export type {
   DoctorCheck,
   DoctorOptions,
   DoctorResult,
   DoctorStatus,
-} from './DoctorTool';
+} from './doctorTool';

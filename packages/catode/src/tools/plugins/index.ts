@@ -1,1 +1,1 @@
-export { pluginsTool } from './PluginsTool';
+export { pluginsTool } from './pluginsTool';

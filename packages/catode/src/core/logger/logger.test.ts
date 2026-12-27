@@ -7,8 +7,8 @@ import {
   it,
 } from 'vitest';
 import { createError } from '@/lib/errors';
-import { createLogger } from './Logger';
-import type { CreateLoggerOptions } from './Logger';
+import { createLogger } from './logger';
+import type { CreateLoggerOptions } from './logger';
 
 type LogRecord = Record<string, unknown> & {
   error?: unknown;
@@ -299,7 +299,7 @@ describe(
       'lets the process end on SIGTERM when pretty output has nowhere to go',
       async () => {
         const loggerUrl = new URL(
-          './Logger.ts',
+          './logger.ts',
           import.meta.url,
         ).href;
         const child = spawn(

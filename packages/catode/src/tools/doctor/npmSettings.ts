@@ -2,7 +2,7 @@ import { stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { installationNpmrc } from '@/core/installedPlugins';
-import type { DoctorCheck } from './DoctorTool';
+import type { DoctorCheck } from './doctorTool';
 
 const READABLE_BY_OTHERS = 0o044;
 

@@ -1,1 +1,1 @@
-export { replTool } from './ReplTool';
+export { replTool } from './replTool';

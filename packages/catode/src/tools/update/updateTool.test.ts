@@ -25,7 +25,7 @@ import {
   formatFinish,
   isComplete,
   updateInstallation,
-} from './UpdateTool';
+} from './updateTool';
 
 describe(
   'updateInstallation',
