@@ -1,4 +1,5 @@
 import type { Plugin } from '@/core/plugin';
+import { replaceProvided } from '@/core/provided';
 import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
 import { z } from '@/core/zod';
@@ -33,20 +34,11 @@ export const channelsPlugin: Plugin = {
             provider,
             channels,
           },
-        ) => {
-          for (const [
-            name,
-            channel,
-          ] of Object.entries(state)) {
-            if (channel.provider === provider) {
-              delete state[name];
-            }
-          }
-          Object.assign(
-            state,
-            channels,
-          );
-        },
+        ) => replaceProvided(
+          state,
+          provider,
+          channels,
+        ),
       }),
     });
 

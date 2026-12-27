@@ -3,7 +3,7 @@ import type { RendererConfig } from '@/config';
 export const isElectron: boolean
   = typeof window !== 'undefined' && 'catode' in window;
 
-export const BROWSER_DEFAULT_CONFIG: RendererConfig = {
+const BROWSER_DEFAULT_CONFIG: RendererConfig = {
   bridgeUrl: 'ws://127.0.0.1:5100/',
   rendererName: 'main',
   reconnectMs: 1000,

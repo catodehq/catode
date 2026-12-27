@@ -46,7 +46,7 @@ export const lockResource: ResourceDescriptor = {
 const LOCK_COLOR = 'rgb(0, 170, 212)';
 
 /** What the lock screen is on a display: nothing, a backdrop, or a backdrop with the lock channel over it. */
-export function lockLayers({
+function lockLayers({
   locked,
   channel,
   env,

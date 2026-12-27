@@ -1,6 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
 import { contentUrl } from '@/core/content';
 import type { PluginContext } from '@/core/plugin';
+import {
+  providedBy,
+  uniqueNames,
+} from '@/core/provided';
 import { describeIssues } from '@/core/utils';
 import { z } from '@/core/zod';
 import { channelDefinitionSchema } from './schemas';
@@ -30,28 +34,7 @@ const definitionsSchemaFor = (plugin: string) => z.array(channelDefinitionSchema
     }
     return resolved;
   }),
-})).superRefine((
-  definitions,
-  ctx,
-) => {
-  const seen = new Set<string>();
-  for (const [
-    index,
-    { name },
-  ] of definitions.entries()) {
-    if (seen.has(name)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: [
-          index,
-          'name',
-        ],
-        message: `Duplicate channel name '${name}'`,
-      });
-    }
-    seen.add(name);
-  }
-});
+})).superRefine(uniqueNames('channel'));
 
 export type ProvideChannelsOptions = {
   /** `false` provides under bare names. Only one plugin can do that. */
@@ -138,12 +121,11 @@ function isAlreadyProvided(
   if (providers(context)[context.pluginName]?.prefix !== prefix) {
     return false;
   }
-  const current = Object.entries(context.store.slice<ChannelsState>('channels').get())
-    .filter(([
-      , { provider },
-    ]) => provider === context.pluginName);
   return isDeepStrictEqual(
-    Object.fromEntries(current),
+    providedBy(
+      context.store.slice<ChannelsState>('channels').get(),
+      context.pluginName,
+    ),
     provided,
   );
 }

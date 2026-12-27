@@ -166,6 +166,11 @@ export type {
   ProvideChannelsOptions,
 } from './plugins/channels';
 export { provideLayers } from './plugins/layers';
+export {
+  providedBy,
+  replaceProvided,
+  uniqueNames,
+} from './core/provided';
 export type {
   Layer,
   LayerDefinition,

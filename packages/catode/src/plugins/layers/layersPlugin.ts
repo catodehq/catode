@@ -1,4 +1,5 @@
 import type { Plugin } from '@/core/plugin';
+import { replaceProvided } from '@/core/provided';
 import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
 import { layerRefSchema } from './schemas';
@@ -29,20 +30,11 @@ export const layersPlugin: Plugin = {
             provider,
             layers,
           },
-        ) => {
-          for (const [
-            name,
-            layer,
-          ] of Object.entries(state)) {
-            if (layer.provider === provider) {
-              delete state[name];
-            }
-          }
-          Object.assign(
-            state,
-            layers,
-          );
-        },
+        ) => replaceProvided(
+          state,
+          provider,
+          layers,
+        ),
       }),
     });
   },

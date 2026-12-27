@@ -1,6 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
 import { contentUrl } from '@/core/content';
 import type { PluginContext } from '@/core/plugin';
+import {
+  providedBy,
+  uniqueNames,
+} from '@/core/provided';
 import { describeIssues } from '@/core/utils';
 import { z } from '@/core/zod';
 import { layerDefinitionSchema } from './schemas';
@@ -32,28 +36,7 @@ const definitionsSchemaFor = (plugin: string) => z.array(layerDefinitionSchema.t
     ...definition,
     page,
   };
-})).superRefine((
-  definitions,
-  ctx,
-) => {
-  const seen = new Set<string>();
-  for (const [
-    index,
-    { name },
-  ] of definitions.entries()) {
-    if (seen.has(name)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: [
-          index,
-          'name',
-        ],
-        message: `Duplicate layer name '${name}'`,
-      });
-    }
-    seen.add(name);
-  }
-});
+})).superRefine(uniqueNames('layer'));
 
 /**
  * Draws `layers` above the layouts on every display, as `<plugin name>:<layer name>`.
@@ -87,12 +70,11 @@ export function provideLayers(
     ];
   }));
 
-  const current = Object.entries(context.store.slice<LayersState>('layers').get())
-    .filter(([
-      , layer,
-    ]) => layer.provider === provider);
   if (isDeepStrictEqual(
-    Object.fromEntries(current),
+    providedBy(
+      context.store.slice<LayersState>('layers').get(),
+      provider,
+    ),
     provided,
   )) {
     return;

@@ -2,7 +2,6 @@ import type { z } from '@/core/zod';
 import type {
   LAYER_LEVELS,
   layerDefinitionSchema,
-  layerSchema,
 } from './schemas';
 
 export type LayerLevel = typeof LAYER_LEVELS[number];
@@ -13,8 +12,8 @@ export type LayerLevel = typeof LAYER_LEVELS[number];
  */
 export type LayerDefinition = z.input<typeof layerDefinitionSchema>;
 
-/** A layer every renderer draws, as long as its plugin provides it. */
-export type Layer = z.infer<typeof layerSchema>;
+/** A layer every renderer draws, as long as its plugin provides it. Its name is `<plugin>:<name>`. */
+export type Layer = z.output<typeof layerDefinitionSchema> & { provider: string };
 
 export type LayersState = Record<string, Layer>;
 

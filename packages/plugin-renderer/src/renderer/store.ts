@@ -1,4 +1,7 @@
-import { createSignal } from 'solid-js';
+import {
+  batch,
+  createSignal,
+} from 'solid-js';
 import {
   createStore,
   produce,
@@ -53,25 +56,27 @@ export function setConnected(connected: boolean): void {
 }
 
 export function applyStateSync(payload: StateSyncPayload): void {
-  setSyncedState(payload);
-  setState(produce((draft) => {
-    syncRecord(
-      draft.channels,
-      payload.channels,
-    );
-    syncRecord(
-      draft.outputs,
-      payload.outputs,
-    );
-    syncLayouts(
-      draft.layouts,
-      payload.layouts,
-    );
-    syncRecord(
-      draft.layers,
-      payload.layers,
-    );
-  }));
+  batch(() => {
+    setSyncedState(payload);
+    setState(produce((draft) => {
+      syncRecord(
+        draft.channels,
+        payload.channels,
+      );
+      syncRecord(
+        draft.outputs,
+        payload.outputs,
+      );
+      syncLayouts(
+        draft.layouts,
+        payload.layouts,
+      );
+      syncRecord(
+        draft.layers,
+        payload.layers,
+      );
+    }));
+  });
 }
 
 export function bumpRefresh(output: string): void {

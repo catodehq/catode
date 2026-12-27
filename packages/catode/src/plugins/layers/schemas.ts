@@ -18,7 +18,7 @@ export const LAYER_LEVELS = [
   'alert',
 ] as const;
 
-const layerFieldsSchema = z.object({
+export const layerDefinitionSchema = z.object({
   name: nameSchema('layer name'),
   page: z.string().min(1)
     .optional(),
@@ -36,9 +36,7 @@ const layerFieldsSchema = z.object({
     .optional(),
   env: envSchema.optional(),
   slices: z.array(z.string().min(1)).optional(),
-});
-
-export const layerDefinitionSchema = layerFieldsSchema.superRefine((
+}).superRefine((
   {
     page,
     channel,
@@ -68,8 +66,3 @@ export const layerRefSchema = z
     new RegExp(`^${NAME_PATTERN_SOURCE}:${NAME_PATTERN_SOURCE}$`),
     'layer must be `<plugin>:<name>`',
   );
-
-export const layerSchema = layerFieldsSchema.extend({
-  name: layerRefSchema,
-  provider: z.string(),
-});

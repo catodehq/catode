@@ -28,7 +28,8 @@ export type Props = {
   channel: Channel;
   /** Set on top of the channel's own env; a key here wins. */
   env?: Record<string, unknown> | undefined;
-  sourceOutput: string;
+  /** The output whose refresh reloads this view. */
+  sourceOutput?: string;
   onStartedLoading?: (channelName: string) => void;
   /** `error` set means load failed and we reverted to the previous channel. */
   onFinishedLoading?: (channelName: string, error?: ChannelError) => void;
@@ -269,7 +270,7 @@ export function ChannelView(props: Props) {
   ));
 
   createEffect(on(
-    () => state.refreshTicks[props.sourceOutput] ?? 0,
+    () => (props.sourceOutput === undefined ? 0 : state.refreshTicks[props.sourceOutput] ?? 0),
     () => {
       const webview = webviews.get(currentName);
       if (webview !== undefined) {

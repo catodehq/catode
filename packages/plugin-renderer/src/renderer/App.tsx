@@ -14,6 +14,7 @@ import {
   Layout,
   NoLayouts,
 } from './Layout';
+import { rankByOrder } from './rankByOrder';
 import {
   applyStateSync,
   bumpRefresh,
@@ -72,24 +73,7 @@ export function App() {
       .filter((name) => state.layouts[name]?.visible === true)
       .sort());
 
-  const ranks = createMemo(() => {
-    const ordered = visibleLayoutNames()
-      .map((name) => ({
-        name,
-        order: state.layouts[name]?.order ?? 0,
-      }))
-      .sort((
-        a,
-        b,
-      ) => a.order - b.order || a.name.localeCompare(b.name));
-    return Object.fromEntries(ordered.map((
-      layout,
-      index,
-    ) => [
-      layout.name,
-      index,
-    ]));
-  });
+  const ranks = createMemo(() => rankByOrder(visibleLayoutNames().flatMap((name) => state.layouts[name] ?? [])));
 
   return (
     <div class="root">

@@ -10,7 +10,6 @@ import { styled } from 'solid-styled-components';
 import { resolveContentUrl } from '@/bridgeUrl';
 import { ChannelView } from '@/renderer/components/ChannelView';
 import { bridgeUrl } from '@/renderer/env';
-import type { ChannelError } from '@/renderer/errors';
 import {
   state,
   syncedState,
@@ -111,7 +110,6 @@ function LayerPage(props: {
 }
 
 function LayerChannel(props: {
-  layer: string;
   channel: string;
   env: Record<string, unknown> | undefined;
 }) {
@@ -141,23 +139,20 @@ function LayerChannel(props: {
   ));
   onCleanup(() => clearTimeout(retryTimer));
 
-  const handleFinishedLoading = (
-    _channelName: string,
-    error?: ChannelError,
-  ): void => {
-    if (error !== undefined) {
-      fail();
-    }
-  };
-
   return (
     <Show when={hasFailed() ? undefined : channel()}>
       {(activeChannel) => (
         <StyledChannelView
           channel={activeChannel()}
           env={props.env}
-          sourceOutput={`layer:${props.layer}`}
-          onFinishedLoading={handleFinishedLoading}
+          onFinishedLoading={(
+            _channelName,
+            error,
+          ) => {
+            if (error !== undefined) {
+              fail();
+            }
+          }}
           onCrashed={fail}
         />
       )}
@@ -184,7 +179,7 @@ export function Layer(props: Props) {
           $level={activeLayer().level}
           $rank={props.rank}
           $interactive={activeLayer().interactive}
-          style={{ background: activeLayer().background ?? 'transparent' }}
+          style={{ background: activeLayer().background }}
         >
           <Show when={activeLayer().page}>
             {(page) => (
@@ -197,7 +192,6 @@ export function Layer(props: Props) {
           <Show when={activeLayer().channel}>
             {(channel) => (
               <LayerChannel
-                layer={props.name}
                 channel={channel()}
                 env={activeLayer().env}
               />
