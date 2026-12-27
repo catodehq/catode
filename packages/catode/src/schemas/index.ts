@@ -1,19 +1,32 @@
 import * as chrono from 'chrono-node/en';
 import parseDuration from 'parse-duration';
 import { z } from 'zod';
+import {
+  NAME_MAX_LENGTH,
+  NAME_PATTERN,
+  NAME_PATTERN_SOURCE,
+  NAME_RULE,
+} from '@/core/name';
 import { REFERENCE_KEYWORD } from '@/core/reference';
 import { createError } from '@/lib/errors';
 
-const NAME_MAX_LENGTH = 256;
-
-export const channelNameSchema = z
+/**
+ * The schema of a name that is a key: lower-case letters and digits in groups joined
+ * by single dashes. `what` begins the message a refused value gets: 'channel name'.
+ */
+export const nameSchema = (
+  what: string,
+  maxLength = NAME_MAX_LENGTH,
+) => z
   .string()
   .min(1)
-  .max(NAME_MAX_LENGTH)
+  .max(maxLength)
   .regex(
-    /^[a-zA-Z0-9](?:[a-zA-Z0-9_-]*[a-zA-Z0-9])?$/,
-    'channel name must be alphanumeric, optionally with `-` or `_` in the middle',
+    NAME_PATTERN,
+    `${what} must be ${NAME_RULE}`,
   );
+
+export const channelNameSchema = nameSchema('channel name');
 
 /**
  * Names any displayable channel: a bare name, or `<plugin>:<name>` for one a plugin
@@ -25,48 +38,27 @@ export const channelRefSchema = z
   .min(1)
   .max(NAME_MAX_LENGTH * 2 + 1)
   .regex(
-    /^(?:[a-zA-Z0-9](?:[a-zA-Z0-9_-]*[a-zA-Z0-9])?:)?[a-zA-Z0-9](?:[a-zA-Z0-9_-]*[a-zA-Z0-9])?$/,
+    new RegExp(`^(?:${NAME_PATTERN_SOURCE}:)?${NAME_PATTERN_SOURCE}$`),
     'channel must be a channel name, or `<plugin>:<name>` for a channel a plugin provides',
   )
   .meta({ [REFERENCE_KEYWORD]: 'channels' });
 
-/** Allows `:` in addition to channel-name chars — flash outputs use `flash:<base>`. */
+/** A name, or `flash:<name>` for the flash an output carries. */
 export const outputNameSchema = z
   .string()
   .min(1)
-  .max(NAME_MAX_LENGTH)
+  .max(NAME_MAX_LENGTH + 'flash:'.length)
   .regex(
-    /^[a-zA-Z0-9](?:[a-zA-Z0-9_:-]*[a-zA-Z0-9])?$/,
-    'output name must be alphanumeric, with `-`, `_`, or `:` allowed in the middle',
+    new RegExp(`^(?:flash:)?${NAME_PATTERN_SOURCE}$`),
+    `output name must be ${NAME_RULE}, or \`flash:\` followed by such a name`,
   );
 
-export const layoutNameSchema = z
-  .string()
-  .min(1)
-  .max(NAME_MAX_LENGTH)
-  .regex(
-    /^[a-zA-Z0-9](?:[a-zA-Z0-9_-]*[a-zA-Z0-9])?$/,
-    'layout name must be alphanumeric, with `-` or `_` allowed in the middle',
-  );
+export const layoutNameSchema = nameSchema('layout name');
 
-export const areaNameSchema = z
-  .string()
-  .min(1)
-  .max(NAME_MAX_LENGTH)
-  .regex(
-    /^[a-zA-Z0-9](?:[a-zA-Z0-9_-]*[a-zA-Z0-9])?$/,
-    'area name must be alphanumeric, with `-` or `_` allowed in the middle',
-  );
+export const areaNameSchema = nameSchema('area name');
 
 /** Identifies a renderer process instance, not an output. */
-export const rendererNameSchema = z
-  .string()
-  .min(1)
-  .max(NAME_MAX_LENGTH)
-  .regex(
-    /^[a-zA-Z0-9](?:[a-zA-Z0-9_-]*[a-zA-Z0-9])?$/,
-    'renderer name must be alphanumeric, with `-` or `_` allowed in the middle',
-  );
+export const rendererNameSchema = nameSchema('renderer name');
 
 export const envSchema = z.record(
   z.string(),

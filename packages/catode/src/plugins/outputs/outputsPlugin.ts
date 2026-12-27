@@ -5,14 +5,18 @@ import { z } from '@/core/zod';
 import {
   channelRefSchema,
   envSchema,
-  resolveDelayMs,
+  nameSchema,
   outputNameSchema,
+  resolveDelayMs,
   withDelay,
 } from '@/schemas';
 import { registerOutputsRestRoutes } from './restRoutes';
 import type { OutputsState } from './types';
 
 const FLASH_PREFIX = 'flash:';
+
+// The output a flash is laid over: never itself a `flash:` name.
+const flashedOutputNameSchema = nameSchema('output name');
 
 export const outputStateSchema = z.object({
   channel: channelRefSchema,
@@ -26,7 +30,7 @@ export const displaySchema = z.object({
 });
 
 export const flashSchema = withDelay({
-  output: outputNameSchema,
+  output: flashedOutputNameSchema,
   channel: channelRefSchema,
   env: envSchema.optional(),
 });
@@ -71,7 +75,7 @@ export const outputsPlugin: Plugin = {
       initialState: {},
       persistent: true,
       stateSchema: z.record(
-        z.string(),
+        outputNameSchema,
         outputStateSchema,
       ),
       reducer: createReducer<OutputsState>({
@@ -198,7 +202,7 @@ export const outputsPlugin: Plugin = {
     context.commands.register({
       name: 'outputs:cancel-flash',
       description: 'Cancel an active flash on an output',
-      schema: z.object({ output: outputNameSchema }),
+      schema: z.object({ output: flashedOutputNameSchema }),
       handler: ({ output }) => {
         const flashOutput = `${FLASH_PREFIX}${output}`;
         context.scheduler.cancel(flashTimerId(flashOutput));

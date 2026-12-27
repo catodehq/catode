@@ -5,6 +5,7 @@ import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
 import { z } from '@/core/zod';
 import {
+  nameSchema,
   resolveDelayMs,
   withOptionalDelay,
 } from '@/schemas';
@@ -20,7 +21,7 @@ const severitySchema = z.enum([
   'error',
 ]);
 
-const notificationIdSchema = z.string().min(1).max(256);
+const notificationIdSchema = nameSchema('notification id');
 
 export const notificationSchema = z.object({
   id: notificationIdSchema,

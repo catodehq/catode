@@ -14,20 +14,14 @@ import { createReducer } from '@/core/storage';
 import { describeIssues } from '@/core/utils';
 import { z } from '@/core/zod';
 import { plainMessage } from '@/lib/errors';
+import { nameSchema } from '@/schemas';
 import type {
   Cron,
   CronRunsState,
   CronsState,
 } from './types';
 
-const cronNameSchema = z
-  .string()
-  .min(1)
-  .max(256)
-  .regex(
-    /^[a-zA-Z0-9](?:[a-zA-Z0-9_-]*[a-zA-Z0-9])?$/,
-    'cron name must be alphanumeric, with `-` or `_` allowed in the middle',
-  );
+const cronNameSchema = nameSchema('cron name');
 
 const cronScheduleSchema = z
   .string()

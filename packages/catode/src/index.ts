@@ -220,6 +220,7 @@ export type {
 
 export {
   channelNameSchema,
+  nameSchema,
   channelRefSchema,
   delayInputFields,
   envSchema,

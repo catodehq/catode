@@ -1374,7 +1374,7 @@ describe(
                     'areas',
                     'bad name',
                   ],
-                  message: expect.stringContaining('area name must be alphanumeric') as string,
+                  message: expect.stringContaining('area name must be lower-case letters and digits') as string,
                 },
               ]);
             }

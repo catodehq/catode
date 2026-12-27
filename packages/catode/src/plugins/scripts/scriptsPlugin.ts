@@ -11,7 +11,10 @@ import { createReducer } from '@/core/storage';
 import { describeIssues } from '@/core/utils';
 import { z } from '@/core/zod';
 import { plainMessage } from '@/lib/errors';
-import { resolveDelayMs } from '@/schemas';
+import {
+  nameSchema,
+  resolveDelayMs,
+} from '@/schemas';
 import type {
   ScriptRunsState,
   ScriptsState,
@@ -22,14 +25,7 @@ import {
   sleepArgsSchema,
 } from './validator';
 
-const scriptNameSchema = z
-  .string()
-  .min(1)
-  .max(256)
-  .regex(
-    /^[a-zA-Z0-9](?:[a-zA-Z0-9_-]*[a-zA-Z0-9])?$/,
-    'script name must be alphanumeric, with `-` or `_` allowed in the middle',
-  );
+const scriptNameSchema = nameSchema('script name');
 
 const stepEnvelopeSchema = z
   .record(
