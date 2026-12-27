@@ -5,20 +5,32 @@ import {
 
 export type Mapping = Record<string, unknown>;
 
-export type ParseResult
+type Parsed<T>
   = | { ok: true;
-    value: Mapping | undefined; }
+    value: T | undefined; }
     | { ok: false;
       error: string; };
+
+export type ParseResult = Parsed<Mapping>;
+
+const isMapping = (value: unknown): value is Mapping => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isList = (value: unknown): value is unknown[] => Array.isArray(value);
 
 export function mappingToYaml(value: Mapping | undefined): string {
   return value !== undefined && Object.keys(value).length > 0 ? stringify(value) : '';
 }
 
-export function parseMapping(
+export function listToYaml(value: readonly unknown[] | undefined): string {
+  return value === undefined ? '' : stringify(value);
+}
+
+function parseAs<T>(
   text: string,
   label: string,
-): ParseResult {
+  fits: (value: unknown) => value is T,
+  expected: string,
+): Parsed<T> {
   const raw = text.trim();
   if (raw === '') {
     return {
@@ -35,17 +47,37 @@ export function parseMapping(
       error: `${label} is not valid YAML`,
     };
   }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+  if (!fits(parsed)) {
     return {
       ok: false,
-      error: `${label} must be a mapping of keys to values`,
+      error: `${label} must be ${expected}`,
     };
   }
   return {
     ok: true,
-    value: parsed as Mapping,
+    value: parsed,
   };
 }
+
+export const parseMapping = (
+  text: string,
+  label: string,
+): ParseResult => parseAs(
+  text,
+  label,
+  isMapping,
+  'a mapping of keys to values',
+);
+
+export const parseList = (
+  text: string,
+  label: string,
+): Parsed<unknown[]> => parseAs(
+  text,
+  label,
+  isList,
+  'a list',
+);
 
 export function parseCommandEnvelope(
   text: string,
@@ -66,44 +98,4 @@ export function parseCommandEnvelope(
     };
   }
   return result;
-}
-
-export type StepsResult
-  = | { ok: true;
-    value: Mapping[]; }
-    | { ok: false;
-      error: string; };
-
-export function stepsToYaml(steps: Mapping[]): string {
-  return steps.length > 0 ? stringify(steps) : '';
-}
-
-export function parseSteps(text: string): StepsResult {
-  const raw = text.trim();
-  if (raw === '') {
-    return {
-      ok: true,
-      value: [],
-    };
-  }
-  let parsed: unknown;
-  try {
-    parsed = parse(raw);
-  } catch {
-    return {
-      ok: false,
-      error: 'Steps are not valid YAML',
-    };
-  }
-  const isStep = (item: unknown): boolean => typeof item === 'object' && item !== null && !Array.isArray(item);
-  if (!Array.isArray(parsed) || !parsed.every(isStep)) {
-    return {
-      ok: false,
-      error: 'Steps must be a list, one command per item, e.g. "- outputs:refresh: { output: main }"',
-    };
-  }
-  return {
-    ok: true,
-    value: parsed as Mapping[],
-  };
 }

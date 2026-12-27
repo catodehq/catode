@@ -70,11 +70,6 @@ const ownItems: NavItem[] = [
     label: 'Layouts',
     icon: 'dashboard_customize',
   },
-  {
-    href: '/scripts',
-    label: 'Scripts',
-    icon: 'playlist_play',
-  },
 ];
 
 const settingsItem: NavItem = {

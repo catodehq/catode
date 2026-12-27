@@ -42,9 +42,30 @@ const stepEnvelopeSchema = z
   );
 
 export const scriptSchema = z.object({
-  name: scriptNameSchema,
-  description: z.string().max(1024).optional(),
-  steps: z.array(stepEnvelopeSchema),
+  name: scriptNameSchema.meta({
+    title: 'Name',
+    examples: ['morning-routine'],
+  }),
+  description: z.string().max(1024)
+    .meta({ title: 'Description' })
+    .optional(),
+  steps: z.array(stepEnvelopeSchema).meta({
+    title: 'Steps',
+    description: 'A list of commands, run in order. `scripts:sleep` waits; `scripts:parallel` runs its `branches` side by side',
+    examples: [
+      [
+        {
+          'outputs:flash': {
+            output: 'main',
+            channel: 'clock',
+            duration: '30s',
+          },
+        },
+        { 'scripts:sleep': { duration: '30s' } },
+        { 'outputs:refresh': { output: 'main' } },
+      ],
+    ],
+  }),
 });
 
 export const scriptCreateSchema = scriptSchema;
@@ -65,6 +86,16 @@ export const scriptsResource: ResourceDescriptor = {
     create: 'scripts:create',
     update: 'scripts:update',
     delete: 'scripts:delete',
+  },
+  actions: {
+    run: 'scripts:run',
+    stop: 'scripts:stop',
+  },
+  page: {
+    label: 'Scripts',
+    noun: 'script',
+    icon: 'playlist_play',
+    text: 'description',
   },
 };
 
@@ -540,7 +571,7 @@ export const scriptsPlugin: Plugin = {
 
     context.commands.register({
       name: 'scripts:run',
-      description: 'Start a script. Errors if the script is undefined or already running. Clears any prior error state on this script. Returns once the run has started; track completion via the `script-runs` slice or `scripts:run-completed` event.',
+      description: 'Start the script. Refused when it is already running. Answers once the run has started, not when it ends; the last run of each script is in `script-runs`.',
       schema: z.object({ name: scriptNameSchema }),
       handler: async ({ name }) => {
         await runScript(name);
@@ -549,7 +580,7 @@ export const scriptsPlugin: Plugin = {
 
     context.commands.register({
       name: 'scripts:stop',
-      description: 'Abort an in-progress script. No-op if the script is not running. Leaves a terminal `stopped` entry in `script-runs` (replaced by the next `:run`).',
+      description: 'Stop the script when it is running; its run is then recorded as `stopped`. Does nothing when it is not running.',
       schema: z.object({ name: scriptNameSchema }),
       handler: ({ name }) => {
         const controller = activeRuns.get(name);

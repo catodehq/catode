@@ -20,10 +20,6 @@ export type {
   ResourceDescription,
   ResourcePage,
   ScreenshotEntry,
-  Script,
-  ScriptInput,
-  ScriptPatch,
-  ScriptRun,
   Webhook,
 } from '@catode/catode/wire';
 

@@ -9,13 +9,17 @@ import {
 } from 'vitest';
 import { z } from 'zod';
 import { PluginManager } from '@/core/plugin';
+import { describeResource } from '@/core/resource';
 import type { DeepReadonly } from '@/core/storage';
 import {
   createTestHarness,
   removeTestDataDir,
 } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
-import { scriptsPlugin } from './scriptsPlugin';
+import {
+  scriptsPlugin,
+  scriptsResource,
+} from './scriptsPlugin';
 import type {
   ScriptRunsState,
   ScriptsState,
@@ -883,6 +887,57 @@ describe(
               force: true,
             },
           );
+        }
+      },
+    );
+
+    it(
+      'describes a page with the actions run and stop and a form of name, description and steps',
+      async () => {
+        const {
+          harness,
+          manager,
+        } = await setup();
+        try {
+          const described = describeResource(
+            scriptsResource,
+            'scripts',
+            (name) => harness.commands.getDefinition(name),
+          );
+
+          expect(described).toMatchObject({
+            kind: 'collection',
+            page: {
+              label: 'Scripts',
+              noun: 'script',
+              text: 'description',
+            },
+          });
+          const collection = described.kind === 'collection' ? described : undefined;
+          expect(collection?.actions.map((action) => action.name)).toEqual([
+            'run',
+            'stop',
+          ]);
+          const fields = collection?.create?.schema as {
+            properties: Record<string, Record<string, unknown>>;
+            required: string[];
+          };
+          expect(Object.keys(fields.properties)).toEqual([
+            'name',
+            'description',
+            'steps',
+          ]);
+          expect(fields.required).toEqual([
+            'name',
+            'steps',
+          ]);
+          expect(fields.properties.steps).toMatchObject({
+            title: 'Steps',
+            type: 'array',
+          });
+        } finally {
+          await manager.stopAll();
+          await removeTestDataDir(harness.dataDir);
         }
       },
     );

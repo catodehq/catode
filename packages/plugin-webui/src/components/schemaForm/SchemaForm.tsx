@@ -33,6 +33,7 @@ import {
   codeLanguage,
   fieldKind,
   isRequired,
+  typeOf,
   unwrapNullable,
 } from '@/lib/jsonSchema';
 import type { JsonSchema } from '@/lib/jsonSchema';
@@ -42,7 +43,9 @@ import {
 } from '@/lib/objectPath';
 import type { Path } from '@/lib/objectPath';
 import {
+  listToYaml,
   mappingToYaml,
+  parseList,
   parseMapping,
 } from '@/lib/yaml';
 import { twc } from '@/styles/twc';
@@ -261,24 +264,26 @@ function CodeStringField(props: FieldProps): JSX.Element {
   );
 }
 
-// Records, arrays, and anything the generator can't type get a YAML editor;
-// empty text means unset.
+// An array gets a YAML editor that takes a list; a record, and anything the
+// generator can't type, one that takes a mapping. Empty text means unset.
 function FreeformField(props: FieldProps): JSX.Element {
+  const isList = (): boolean => typeOf(props.schema) === 'array';
+  const toText = (value: unknown): string => (isList() ? listToYaml(value as unknown[]) : mappingToYaml(value as Mapping));
   const [
     text,
     setText,
-  ] = createSignal(props.value === undefined ? '' : mappingToYaml(props.value as Mapping));
+  ] = createSignal(props.value === undefined ? '' : toText(props.value));
   const [
     problem,
     setProblem,
   ] = createSignal<string | null>(null);
   const example = (): string | undefined => {
     const value = exampleOf(props.schema);
-    return typeof value === 'object' && value !== null ? mappingToYaml(value as Mapping) : undefined;
+    return typeof value === 'object' && value !== null ? toText(value) : undefined;
   };
   const update = (next: string): void => {
     setText(next);
-    const parsed = parseMapping(
+    const parsed = (isList() ? parseList : parseMapping)(
       next,
       labelFor(
         props.schema,

@@ -19,10 +19,6 @@ import type {
   OutputChannelBody,
   OutputEntry,
   SettingsResponse,
-  Script,
-  ScriptInput,
-  ScriptPatch,
-  ScriptRun,
   Webhook,
 } from '@/api/types';
 import type {
@@ -153,16 +149,6 @@ export const cron = {
     name,
     'fire',
   ),
-};
-
-export const scripts = {
-  ...entries<Script, ScriptInput, ScriptPatch>('scripts'),
-  runs: (): Promise<ScriptRun[]> => request(
-    'GET',
-    '/script-runs',
-  ),
-  run: (name: string) => commands.execute({ 'scripts:run': { name } }),
-  stop: (name: string) => commands.execute({ 'scripts:stop': { name } }),
 };
 
 const webhookEntries = entries<Webhook>('webhooks');

@@ -19,10 +19,6 @@ import { ResourceCreate } from '@/routes/resource/ResourceCreate';
 import { ResourceDetail } from '@/routes/resource/ResourceDetail';
 import { ResourceIndex } from '@/routes/resource/ResourceIndex';
 import { ResourceLayout } from '@/routes/resource/ResourceLayout';
-import { ScriptCreate } from '@/routes/scripts/ScriptCreate';
-import { ScriptDetail } from '@/routes/scripts/ScriptDetail';
-import { ScriptsIndex } from '@/routes/scripts/ScriptsIndex';
-import { ScriptsLayout } from '@/routes/scripts/ScriptsLayout';
 import { PluginSettingsDetail } from '@/routes/settings/PluginSettingsDetail';
 import { SettingsIndex } from '@/routes/settings/SettingsIndex';
 import { SettingsLayout } from '@/routes/settings/SettingsLayout';
@@ -78,23 +74,6 @@ export function App(): JSX.Element {
           <Route
             path="/:name"
             component={LayoutDetail}
-          />
-        </Route>
-        <Route
-          path="/scripts"
-          component={ScriptsLayout}
-        >
-          <Route
-            path="/"
-            component={ScriptsIndex}
-          />
-          <Route
-            path="/new"
-            component={ScriptCreate}
-          />
-          <Route
-            path="/:name"
-            component={ScriptDetail}
           />
         </Route>
         <Route

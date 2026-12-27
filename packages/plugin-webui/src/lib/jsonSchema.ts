@@ -77,11 +77,13 @@ export function unwrapNullable(schema: JsonSchema): JsonSchema {
   return schema;
 }
 
+export const typeOf = (schema: JsonSchema): string | undefined => (Array.isArray(schema.type) ? schema.type[0] : schema.type);
+
 export function fieldKind(schema: JsonSchema): FieldKind {
   if (schema.enum !== undefined) {
     return 'enum';
   }
-  const type = Array.isArray(schema.type) ? schema.type[0] : schema.type;
+  const type = typeOf(schema);
   switch (type) {
     case 'boolean':
     case 'integer':

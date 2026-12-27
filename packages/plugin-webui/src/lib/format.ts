@@ -61,13 +61,3 @@ export function countOf(
 ): string {
   return `${count.toString()} ${count === 1 ? noun : `${noun}s`}`;
 }
-
-export function formatDuration(ms: number): string {
-  if (ms < 1_000) {
-    return `${Math.round(ms).toString()} ms`;
-  }
-  if (ms < 60_000) {
-    return `${(ms / 1_000).toFixed(1)} s`;
-  }
-  return formatUptime(ms / 1_000);
-}
