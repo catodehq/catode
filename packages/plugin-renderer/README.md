@@ -1,8 +1,9 @@
 # @catode/plugin-renderer
 
 The catode renderer: an Electron window that connects to a gateway's
-renderer-bridge and paints the layouts, channels, notifications and lock screen
-it is told to. It decides nothing itself.
+renderer-bridge and paints what it is told to: the layouts with their channels,
+and above them the layers plugins provide, such as the lock screen. It decides
+nothing itself.
 
 ## Install
 

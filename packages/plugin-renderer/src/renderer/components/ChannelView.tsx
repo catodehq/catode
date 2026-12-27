@@ -12,11 +12,8 @@ import {
   createStore,
   produce,
 } from 'solid-js/store';
-import { resolveChannelUrl } from '@/bridgeUrl';
-import {
-  BROWSER_DEFAULT_CONFIG,
-  rendererConfig,
-} from '@/renderer/env';
+import { resolveContentUrl } from '@/bridgeUrl';
+import { bridgeUrl } from '@/renderer/env';
 import {
   createChannelError,
   wrapChromiumError,
@@ -40,8 +37,6 @@ export type Props = {
   loadTimeoutMs?: number;
   class?: string;
 };
-
-const bridgeUrl = (rendererConfig ?? BROWSER_DEFAULT_CONFIG).bridgeUrl;
 
 const DEFAULT_LOAD_TIMEOUT_MS = 30_000;
 
@@ -310,7 +305,7 @@ export function ChannelView(props: Props) {
       {(channel) => (
         <WebView
           class={props.class}
-          src={resolveChannelUrl(
+          src={resolveContentUrl(
             channel.url,
             bridgeUrl,
           )}

@@ -34,6 +34,11 @@ export type {
   LayoutPatch,
   LayoutsState,
 } from '@/plugins/layouts';
+export type {
+  Layer,
+  LayerLevel,
+  LayersState,
+} from '@/plugins/layers';
 export type { LockState } from '@/plugins/lock';
 export type {
   ManagedChannel,

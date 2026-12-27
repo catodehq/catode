@@ -13,8 +13,8 @@ export function withBridgeAuthToken(
   return parsed.toString();
 }
 
-/** A channel served by the bridge itself has a URL relative to it; any other URL is returned as it is. */
-export function resolveChannelUrl(
+/** A page the bridge serves has a URL relative to the bridge; any other URL is returned as it is. */
+export function resolveContentUrl(
   url: string,
   bridgeUrl: string,
 ): string {

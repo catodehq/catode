@@ -1,33 +1,31 @@
+import { createSignal } from 'solid-js';
 import {
   createStore,
   produce,
 } from 'solid-js/store';
 import type {
   ChannelsState,
+  LayersState,
   LayoutsState,
-  LockState,
-  NotificationsState,
   OutputsState,
   StateSyncPayload,
 } from '@catode/catode/wire';
 
 export type AppState = {
   connected: boolean;
-  lock: LockState;
   channels: ChannelsState;
   outputs: OutputsState;
   layouts: LayoutsState;
-  notifications: NotificationsState;
+  layers: LayersState;
   refreshTicks: Record<string, number>;
 };
 
 const initial: AppState = {
   connected: false,
-  lock: { locked: false },
   channels: {},
   outputs: {},
   layouts: {},
-  notifications: {},
+  layers: {},
   refreshTicks: {},
 };
 
@@ -36,7 +34,16 @@ const [
   setState,
 ] = createStore<AppState>(initial);
 
-export { state };
+/** Every slice the gateway sent last, by name: what a layer's page is given the slices it follows from. */
+const [
+  syncedState,
+  setSyncedState,
+] = createSignal<Record<string, unknown>>({});
+
+export {
+  state,
+  syncedState,
+};
 
 export function setConnected(connected: boolean): void {
   setState(
@@ -46,11 +53,8 @@ export function setConnected(connected: boolean): void {
 }
 
 export function applyStateSync(payload: StateSyncPayload): void {
+  setSyncedState(payload);
   setState(produce((draft) => {
-    updateFields(
-      draft.lock as unknown as Record<string, unknown>,
-      payload.lock as unknown as Record<string, unknown>,
-    );
     syncRecord(
       draft.channels,
       payload.channels,
@@ -64,8 +68,8 @@ export function applyStateSync(payload: StateSyncPayload): void {
       payload.layouts,
     );
     syncRecord(
-      draft.notifications,
-      payload.notifications,
+      draft.layers,
+      payload.layers,
     );
   }));
 }

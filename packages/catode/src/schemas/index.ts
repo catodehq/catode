@@ -55,6 +55,12 @@ export const outputNameSchema = z
 
 export const layoutNameSchema = nameSchema('layout name');
 
+/** Where a rectangle starts, in percent of what it is placed in. */
+export const percentPositionSchema = z.number().min(0).max(100);
+
+/** How far a rectangle reaches, in percent of what it is placed in. */
+export const percentSizeSchema = z.number().min(1).max(100);
+
 export const areaNameSchema = nameSchema('area name');
 
 /** Identifies a renderer process instance, not an output. */

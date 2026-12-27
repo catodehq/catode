@@ -10,6 +10,7 @@ import { cmd } from '@/core/command';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { plugin as channelsPlugin } from '@/plugins/channels';
+import { plugin as layersPlugin } from '@/plugins/layers';
 import { plugin as lockPlugin } from '@/plugins/lock';
 import { plugin as outputsPlugin } from '@/plugins/outputs';
 import { buildServer } from '@/plugins/rest-api/runtime';
@@ -31,6 +32,7 @@ describe(
         channelsPlugin,
         managedChannelsPlugin,
         outputsPlugin,
+        layersPlugin,
         lockPlugin,
       ];
       harness = await createTestHarness({

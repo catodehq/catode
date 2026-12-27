@@ -3,10 +3,10 @@ import {
   expect,
   it,
 } from 'vitest';
-import { resolveChannelUrl } from './bridgeUrl';
+import { resolveContentUrl } from './bridgeUrl';
 
 describe(
-  'resolveChannelUrl',
+  'resolveContentUrl',
   () => {
     it.each([
       [
@@ -31,7 +31,7 @@ describe(
         bridgeUrl,
         expected,
       ) => {
-        expect(resolveChannelUrl(
+        expect(resolveContentUrl(
           url,
           bridgeUrl,
         )).toBe(expected);

@@ -19,6 +19,30 @@ export function contentPath(plugin: string): string {
   return `content/${plugin}/`;
 }
 
+const PLACEHOLDER_ORIGIN = 'http://bridge.invalid';
+
+/**
+ * `url`, relative to the content the plugin mounts, as a path relative to the bridge.
+ * `undefined` when it is a full URL or leaves the plugin's own content.
+ */
+export function contentUrl(
+  plugin: string,
+  url: string,
+): string | undefined {
+  const root = `${PLACEHOLDER_ORIGIN}/${contentPath(plugin)}`;
+  if (!URL.canParse(
+    url,
+    root,
+  )) {
+    return undefined;
+  }
+  const { href } = new URL(
+    url,
+    root,
+  );
+  return href.startsWith(root) ? href.slice(PLACEHOLDER_ORIGIN.length + 1) : undefined;
+}
+
 export class Content {
   private readonly routesByPlugin = new Map<string, ContentRoutes>();
   private isSealed = false;

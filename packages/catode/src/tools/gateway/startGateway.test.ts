@@ -37,6 +37,7 @@ import type {
 import { defaultPlugins } from '@/defaultPlugins';
 import { createError } from '@/lib/errors';
 import { plugin as channelsPlugin } from '@/plugins/channels';
+import { plugin as layersPlugin } from '@/plugins/layers';
 import { plugin as lockPlugin } from '@/plugins/lock';
 import { plugin as rendererBridgePlugin } from '@/plugins/renderer-bridge';
 import { plugin as restApiPlugin } from '@/plugins/rest-api';
@@ -865,6 +866,7 @@ describe(
         } = await start(
           [
             channelsPlugin,
+            layersPlugin,
             lockPlugin,
             {
               name: 'counts-unlocks',

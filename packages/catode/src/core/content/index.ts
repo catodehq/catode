@@ -1,6 +1,7 @@
 export {
   Content,
   contentPath,
+  contentUrl,
 } from './Content';
 export type {
   ContentRoutes,

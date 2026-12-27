@@ -17,3 +17,5 @@ export const BROWSER_DEFAULT_CONFIG: RendererConfig = {
 export const rendererConfig: RendererConfig | null = isElectron
   ? window.catode.config
   : BROWSER_DEFAULT_CONFIG;
+
+export const bridgeUrl: string = (rendererConfig ?? BROWSER_DEFAULT_CONFIG).bridgeUrl;

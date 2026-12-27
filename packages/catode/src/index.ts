@@ -165,6 +165,12 @@ export type {
   ChannelDefinition,
   ProvideChannelsOptions,
 } from './plugins/channels';
+export { provideLayers } from './plugins/layers';
+export type {
+  Layer,
+  LayerDefinition,
+  LayerLevel,
+} from './plugins/layers';
 export {
   gatewayClient,
   resourceCliTools,

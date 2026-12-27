@@ -13,8 +13,13 @@ import {
 } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { plugin as channelsPlugin } from '@/plugins/channels';
+import { plugin as layersPlugin } from '@/plugins/layers';
+import type { LayersState } from '@/plugins/layers';
 import { plugin as managedChannelsPlugin } from '@/plugins/managed-channels';
-import { lockPlugin } from './lockPlugin';
+import {
+  lockLayers,
+  lockPlugin,
+} from './lockPlugin';
 import type { LockState } from './types';
 
 const setup = async (): Promise<{
@@ -25,6 +30,7 @@ const setup = async (): Promise<{
   const manager = new PluginManager(harness.managerContext);
   manager.register(channelsPlugin);
   manager.register(managedChannelsPlugin);
+  manager.register(layersPlugin);
   manager.register(lockPlugin);
   await manager.startAll();
   return {
@@ -49,6 +55,9 @@ const createChannel = async (
 
 const getLockState = (harness: TestHarness): LockState =>
   harness.store.slice<LockState>('lock').get();
+
+const getLayers = (harness: TestHarness) =>
+  harness.store.slice<LayersState>('layers').get();
 
 describe(
   'LockPlugin',
@@ -622,6 +631,165 @@ describe(
             await harness.commands.execute({ lock: {} });
 
             expect(getLockState(harness).channel).toBeUndefined();
+          },
+        );
+      },
+    );
+
+    describe(
+      'layers',
+      () => {
+        it(
+          'provides none while unlocked',
+          async () => {
+            const { harness } = await setup();
+            dataDir = harness.dataDir;
+
+            expect(getLayers(harness)).toEqual({});
+          },
+        );
+
+        it(
+          'provides a backdrop that covers the display and takes every click',
+          async () => {
+            const { harness } = await setup();
+            dataDir = harness.dataDir;
+
+            await harness.commands.execute({ lock: {} });
+
+            expect(getLayers(harness)).toEqual({
+              'lock:backdrop': {
+                name: 'lock:backdrop',
+                provider: 'lock',
+                page: 'content/lock/screen/',
+                level: 'cover',
+                order: 0,
+                x: 0,
+                y: 0,
+                width: 100,
+                height: 100,
+                interactive: true,
+                background: 'rgb(0, 170, 212)',
+              },
+            });
+          },
+        );
+
+        it(
+          'puts the lock channel over the backdrop, with the setting\'s env',
+          async () => {
+            const { harness } = await setup();
+            dataDir = harness.dataDir;
+            await createChannel(
+              harness,
+              'lockscreen',
+            );
+            await harness.settings.update(
+              'lock',
+              {
+                channel: 'lockscreen',
+                env: { theme: 'dark' },
+              },
+            );
+
+            await harness.commands.execute({ lock: {} });
+
+            const layers = getLayers(harness);
+            expect(Object.keys(layers).sort()).toEqual([
+              'lock:backdrop',
+              'lock:channel',
+            ]);
+            expect(layers['lock:channel']).toMatchObject({
+              channel: 'lockscreen',
+              env: { theme: 'dark' },
+              level: 'cover',
+              order: 1,
+              interactive: true,
+            });
+          },
+        );
+
+        it(
+          'removes both on unlock',
+          async () => {
+            const { harness } = await setup();
+            dataDir = harness.dataDir;
+            await createChannel(
+              harness,
+              'lockscreen',
+            );
+            await harness.settings.update(
+              'lock',
+              { channel: 'lockscreen' },
+            );
+            await harness.commands.execute({ lock: {} });
+
+            await harness.commands.execute({ unlock: {} });
+
+            expect(getLayers(harness)).toEqual({});
+          },
+        );
+
+        it(
+          'drops the channel layer when the channel is deleted by force',
+          async () => {
+            const { harness } = await setup();
+            dataDir = harness.dataDir;
+            await createChannel(
+              harness,
+              'lockscreen',
+            );
+            await harness.settings.update(
+              'lock',
+              { channel: 'lockscreen' },
+            );
+            await harness.commands.execute({ lock: {} });
+
+            await harness.commands.execute({
+              'managed-channels:delete': {
+                name: 'lockscreen',
+                force: true,
+              },
+            });
+
+            expect(Object.keys(getLayers(harness))).toEqual(['lock:backdrop']);
+          },
+        );
+
+        it(
+          'provides them again after a restart while locked',
+          async () => {
+            const first = await setup();
+            dataDir = first.harness.dataDir;
+            await first.harness.commands.execute({ lock: {} });
+            await first.manager.stopAll();
+            await first.harness.store.flush();
+
+            const harness = await createTestHarness({ dataDir });
+            const manager = new PluginManager(harness.managerContext);
+            manager.register(channelsPlugin);
+            manager.register(managedChannelsPlugin);
+            manager.register(layersPlugin);
+            manager.register(lockPlugin);
+            await manager.setupAll();
+            await harness.store.rehydrate();
+            await manager.startAll();
+
+            expect(Object.keys(getLayers(harness))).toEqual(['lock:backdrop']);
+          },
+        );
+
+        it(
+          'is a function of the lock state alone',
+          () => {
+            expect(lockLayers({ locked: false })).toEqual([]);
+            expect(lockLayers({
+              locked: true,
+              channel: 'acme:idle',
+            }).map(({ name }) => name)).toEqual([
+              'backdrop',
+              'channel',
+            ]);
           },
         );
       },

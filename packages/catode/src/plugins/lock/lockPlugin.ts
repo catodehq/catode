@@ -1,14 +1,20 @@
 import { cmd } from '@/core/command';
-import type { Plugin } from '@/core/plugin';
+import type {
+  Plugin,
+  PluginContext,
+} from '@/core/plugin';
 import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
 import { z } from '@/core/zod';
+import { provideLayers } from '@/plugins/layers';
+import type { LayerDefinition } from '@/plugins/layers';
 import {
   channelRefSchema,
   envSchema,
   resolveDelayMs,
   withOptionalDelay,
 } from '@/schemas';
+import { LOCK_PAGE } from './lockPage';
 import type { LockState } from './types';
 
 export const lockStateSchema = z.object({
@@ -37,9 +43,53 @@ export const lockResource: ResourceDescriptor = {
   description: 'Lock-screen state (locked flag + resolved channel/env)',
 };
 
+const LOCK_COLOR = 'rgb(0, 170, 212)';
+
+/** What the lock screen is on a display: nothing, a backdrop, or a backdrop with the lock channel over it. */
+export function lockLayers({
+  locked,
+  channel,
+  env,
+}: LockState): LayerDefinition[] {
+  if (!locked) {
+    return [];
+  }
+  const backdrop: LayerDefinition = {
+    name: 'backdrop',
+    level: 'cover',
+    interactive: true,
+    background: LOCK_COLOR,
+    page: 'screen/',
+  };
+  if (channel === undefined) {
+    return [backdrop];
+  }
+  return [
+    backdrop,
+    {
+      name: 'channel',
+      level: 'cover',
+      order: 1,
+      interactive: true,
+      channel,
+      env,
+    },
+  ];
+}
+
+function provideLockLayers(context: PluginContext): void {
+  provideLayers(
+    context,
+    lockLayers(context.store.slice<LockState>('lock').get()),
+  );
+}
+
 export const lockPlugin: Plugin = {
   name: 'lock',
-  dependencies: ['channels'],
+  dependencies: [
+    'channels',
+    'layers',
+  ],
   resources: [lockResource],
   rendererSlices: ['lock'],
 
@@ -85,6 +135,25 @@ export const lockPlugin: Plugin = {
           }
         },
       }),
+    });
+
+    context.content.mount((app) => {
+      app.get(
+        '/screen/',
+        (
+          _request,
+          reply,
+        ) => reply
+          .header(
+            'content-type',
+            'text/html; charset=utf-8',
+          )
+          .header(
+            'cache-control',
+            'no-cache',
+          )
+          .send(LOCK_PAGE),
+      );
     });
 
     const settings = context.settings.register<LockSettings>(lockSettingsSchema);
@@ -186,5 +255,13 @@ export const lockPlugin: Plugin = {
         context.bus.emit('lock:unlocked');
       },
     });
+  },
+
+  onStart(context) {
+    provideLockLayers(context);
+    context.onCleanup(context.store.slice<LockState>('lock').subscribe(
+      (state) => state,
+      () => provideLockLayers(context),
+    ));
   },
 };

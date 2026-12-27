@@ -1,8 +1,12 @@
+import type { LayerLevel } from '@catode/catode/wire';
+
 const LAYOUT = 1;
 const FLASH = 2;
-const NOTIFICATIONS = 3;
-const LOCK_SCREEN = 4;
-const EMERGENCY_NOTIFICATIONS = 5;
+const LEVELS: Record<LayerLevel, number> = {
+  normal: 3,
+  cover: 4,
+  alert: 5,
+};
 const STATUS = 6;
 
 function getIndex(
@@ -29,23 +33,12 @@ export const zFlash = (subIndex: number): string => `
   )};
 `;
 
-export const zNotifications = (subIndex: number = 0): string => `
+export const zLevel = (
+  level: LayerLevel,
+  subIndex: number,
+): string => `
   z-index: ${getIndex(
-    NOTIFICATIONS,
-    subIndex,
-  )};
-`;
-
-export const zLockScreen = (subIndex: number = 0): string => `
-  z-index: ${getIndex(
-    LOCK_SCREEN,
-    subIndex,
-  )};
-`;
-
-export const zEmergencyNotifications = (subIndex: number = 0): string => `
-  z-index: ${getIndex(
-    EMERGENCY_NOTIFICATIONS,
+    LEVELS[level],
     subIndex,
   )};
 `;

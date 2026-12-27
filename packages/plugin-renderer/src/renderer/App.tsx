@@ -9,12 +9,11 @@ import { styled } from 'solid-styled-components';
 import { withBridgeAuthToken } from '@/bridgeUrl';
 import { connectBridge } from './bridge';
 import { rendererConfig } from './env';
+import { Layers } from './Layers';
 import {
   Layout,
   NoLayouts,
 } from './Layout';
-import { LockScreen } from './LockScreen';
-import { Notifications } from './Notifications';
 import {
   applyStateSync,
   bumpRefresh,
@@ -110,11 +109,7 @@ export function App() {
           <span>disconnected</span>
         </DisconnectedBadge>
       </Show>
-      <Notifications emergency={false} />
-      <Show when={state.lock.locked}>
-        <LockScreen />
-      </Show>
-      <Notifications emergency={true} />
+      <Layers />
     </div>
   );
 }

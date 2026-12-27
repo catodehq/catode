@@ -8,8 +8,6 @@ export {
 export {
   zLayout,
   zFlash,
-  zNotifications,
-  zLockScreen,
-  zEmergencyNotifications,
+  zLevel,
   zStatus,
 } from './zIndex';

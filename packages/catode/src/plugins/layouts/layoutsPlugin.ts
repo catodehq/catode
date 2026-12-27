@@ -6,6 +6,8 @@ import {
   areaNameSchema,
   layoutNameSchema,
   outputNameSchema,
+  percentPositionSchema,
+  percentSizeSchema,
 } from '@/schemas';
 import type {
   Area,
@@ -13,14 +15,11 @@ import type {
   LayoutsState,
 } from './types';
 
-const positionSchema = z.number().min(0).max(100);
-const sizeSchema = z.number().min(1).max(100);
-
 export const areaSchema = z.object({
-  x: positionSchema,
-  y: positionSchema,
-  width: sizeSchema,
-  height: sizeSchema,
+  x: percentPositionSchema,
+  y: percentPositionSchema,
+  width: percentSizeSchema,
+  height: percentSizeSchema,
   output: outputNameSchema,
 });
 
