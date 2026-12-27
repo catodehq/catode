@@ -1,9 +1,8 @@
-import { Show } from 'solid-js';
 import type { JSX } from 'solid-js';
 import { channels } from '@/api/resources';
 import {
   ListItem,
-  ListItemDescription,
+  ListItemDescriptionLine,
   ListItemSub,
   ListItemTitle,
   ResourceListLayout,
@@ -36,12 +35,7 @@ export function ChannelsLayout(props: { children?: JSX.Element }): JSX.Element {
           href={`/channels/${encodeURIComponent(channel.name)}`}
         >
           <ListItemTitle>{shortChannelName(channel.name)}</ListItemTitle>
-          <Show
-            when={channel.description}
-            fallback={<ListItemDescription><i>No description</i></ListItemDescription>}
-          >
-            <ListItemDescription>{channel.description}</ListItemDescription>
-          </Show>
+          <ListItemDescriptionLine text={channel.description} />
           <ListItemSub>{channel.url}</ListItemSub>
         </ListItem>
       )}

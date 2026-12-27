@@ -125,18 +125,16 @@ describe(
   'patchFrom',
   () => {
     const fields = [
-      'name',
       'schedule',
       'description',
       'enabled',
     ];
 
     it(
-      'holds every field of the form but the key',
+      'holds every field a patch takes',
       () => {
         expect(patchFrom(
           fields,
-          'name',
           {
             name: 'nightly',
             schedule: '0 4 * * *',
@@ -156,7 +154,6 @@ describe(
       () => {
         expect(patchFrom(
           fields,
-          'name',
           {
             name: 'nightly',
             enabled: true,
@@ -166,20 +163,6 @@ describe(
           description: null,
           enabled: true,
         });
-      },
-    );
-
-    it(
-      'leaves out a value that is not a field of the form',
-      () => {
-        expect(patchFrom(
-          ['name'],
-          'name',
-          {
-            name: 'nightly',
-            extra: 1,
-          },
-        )).toEqual({});
       },
     );
   },

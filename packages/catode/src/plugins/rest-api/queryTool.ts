@@ -8,7 +8,7 @@ import {
   emit,
   jsonOption,
   parseJsonObject,
-  runRead,
+  runRequest,
 } from './cliOutput';
 
 const DESCRIPTION = 'Read a query by name, or list the queries (via the REST API)';
@@ -54,7 +54,7 @@ async function runQuery(
   json: boolean,
 ): Promise<void> {
   if (name === undefined) {
-    await runRead(
+    await runRequest(
       ctx,
       '/queries',
       json,

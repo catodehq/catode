@@ -52,6 +52,9 @@ export function formatRelative(
   return `${Math.floor(hours / 24).toString()}d ago`;
 }
 
+/** A value as one line of text: a string as it is, anything else as JSON. */
+export const valueText = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value) ?? '');
+
 export function countOf(
   count: number,
   noun: string,

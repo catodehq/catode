@@ -1,4 +1,5 @@
 import type { CommandEnvelope } from '@/api/types';
+import { valueText } from '@/lib/format';
 
 export function commandSummary(command: CommandEnvelope): string {
   const [name] = Object.keys(command);
@@ -10,7 +11,7 @@ export function commandSummary(command: CommandEnvelope): string {
     ? Object.entries(args as Record<string, unknown>).map(([
         key,
         value,
-      ]) => `${key}=${typeof value === 'string' ? value : JSON.stringify(value)}`).join(' ')
+      ]) => `${key}=${valueText(value)}`).join(' ')
     : '';
   return argText === '' ? name : `${name} ${argText}`;
 }

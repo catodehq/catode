@@ -35,17 +35,22 @@ import {
 } from '@/components/ui/KeyValue';
 import { Muted } from '@/components/ui/text';
 import { createActionRunner } from '@/lib/createActionRunner';
-import { asSchema } from '@/lib/jsonSchema';
 import { mappingToYaml } from '@/lib/yaml';
 import { useEntries } from '@/routes/resource/context';
 import { patchFrom } from '@/routes/resource/entryText';
-import { capitalized } from '@/routes/resource/pages';
-import { useResource } from '@/routes/resource/ResourceLayout';
+import {
+  editSchema,
+  patchFields,
+  useResource,
+} from '@/routes/resource/pages';
 
-const actionLabel = (name: string): string => capitalized(name.replaceAll(
-  '-',
-  ' ',
-));
+const actionLabel = (name: string): string => {
+  const words = name.replaceAll(
+    '-',
+    ' ',
+  );
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
 
 export function ResourceDetail(): JSX.Element {
   const params = useParams();
@@ -53,12 +58,15 @@ export function ResourceDetail(): JSX.Element {
   const resource = useResource();
   const { list } = useEntries();
   const actions = createActionRunner();
-  const api = () => entries(resource().name);
+  const api = entries(resource.name);
+  const fields = patchFields(resource);
 
   // The router hands params over still encoded.
   const key = () => decodeURIComponent(params.key ?? '');
-  const entry = () => list()?.find((item) => String(item[resource().key]) === key());
-  const schema = () => asSchema(resource().create?.schema ?? resource().update?.schema);
+  const entry = () => {
+    const wanted = key();
+    return list()?.find((item) => String(item[resource.key]) === wanted);
+  };
 
   const [
     refusal,
@@ -66,11 +74,10 @@ export function ResourceDetail(): JSX.Element {
   ] = createSignal<string | null>(null);
 
   const save = async (values: Entry): Promise<void> => {
-    await api().update(
+    await api.update(
       key(),
       patchFrom(
-        Object.keys(schema().properties ?? {}),
-        resource().key,
+        fields,
         values,
       ),
     );
@@ -81,18 +88,18 @@ export function ResourceDetail(): JSX.Element {
     async () => {
       setRefusal(null);
       try {
-        await api().remove(
+        await api.remove(
           key(),
           force,
         );
       } catch (err) {
-        if (!force && resource().delete?.force === true && err instanceof ApiError && err.code === 'command_refused') {
+        if (!force && resource.delete?.force === true && err instanceof ApiError && err.code === 'command_refused') {
           setRefusal(err.message);
           return;
         }
         throw err;
       }
-      navigate(`/${resource().name}`);
+      navigate(`/${resource.name}`);
     },
   );
 
@@ -103,7 +110,7 @@ export function ResourceDetail(): JSX.Element {
     >
       <Show
         when={entry()}
-        fallback={<EmptyState>{`There is no ${resource().page.noun} named '${key()}'.`}</EmptyState>}
+        fallback={<EmptyState>{`There is no ${resource.page.noun} named '${key()}'.`}</EmptyState>}
         keyed
       >
         {(current) => (
@@ -111,7 +118,7 @@ export function ResourceDetail(): JSX.Element {
             <DetailHeader>
               <DetailTitle>{key()}</DetailTitle>
               <Actions>
-                <For each={resource().actions}>
+                <For each={resource.actions}>
                   {(action) => (
                     <Button
                       renderAs="button"
@@ -122,7 +129,7 @@ export function ResourceDetail(): JSX.Element {
                       status={actions.status(action.name)}
                       onClick={() => void actions.run(
                         action.name,
-                        () => api().run(
+                        () => api.run(
                           key(),
                           action.name,
                         ),
@@ -130,7 +137,7 @@ export function ResourceDetail(): JSX.Element {
                     />
                   )}
                 </For>
-                <Show when={resource().delete}>
+                <Show when={resource.delete}>
                   <ConfirmButton
                     label="Delete"
                     msIcon="delete"
@@ -148,7 +155,7 @@ export function ResourceDetail(): JSX.Element {
                 <Show when={refusal()}>
                   {(reasons) => (
                     <DeleteRefused
-                      noun={resource().page.noun}
+                      noun={resource.page.noun}
                       reasons={reasons()}
                       onForce={() => void remove(true)()}
                       onKeep={() => setRefusal(null)}
@@ -156,10 +163,10 @@ export function ResourceDetail(): JSX.Element {
                   )}
                 </Show>
                 <Show
-                  when={resource().update}
+                  when={resource.update}
                   fallback={(
                     <CodeField
-                      label={`This ${resource().page.noun} cannot be changed`}
+                      label={`This ${resource.page.noun} cannot be changed`}
                       lang="yaml"
                       value={mappingToYaml(current)}
                       readOnly
@@ -167,25 +174,23 @@ export function ResourceDetail(): JSX.Element {
                   )}
                 >
                   <SchemaForm
-                    schema={schema()}
+                    schema={editSchema(resource)}
                     value={current}
                     submitLabel="Save"
-                    readOnly={[resource().key]}
-                    issuePrefix="patch"
                     onSubmit={save}
                   />
                 </Show>
-                <Show when={resource().actions.length > 0}>
+                <Show when={resource.actions.length > 0}>
                   <Card>
                     <Stack>
                       <SectionTitle>Actions</SectionTitle>
-                      <For each={resource().actions}>
+                      <For each={resource.actions}>
                         {(action) => (
                           <Stack>
                             <KeyValueList>
                               <Key>{actionLabel(action.name)}</Key>
                               <Value>
-                                {`POST ${api().actionUrl(
+                                {`POST ${api.actionUrl(
                                   key(),
                                   action.name,
                                 )}`}

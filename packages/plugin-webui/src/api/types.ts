@@ -9,8 +9,6 @@ export type {
   Channel,
   CollectionDescription,
   Cron,
-  CronInput,
-  CronPatch,
   HostInfoState as HostInfo,
   Layout,
   LayoutInput,
@@ -30,8 +28,6 @@ export type {
   ScriptPatch,
   ScriptRun,
   Webhook,
-  WebhookInput,
-  WebhookPatch,
 } from '@catode/catode/wire';
 
 // Everything below is a shape the REST layer builds itself; the service has no named type for it.

@@ -34,6 +34,9 @@ export const describeIssue = (
   message: string,
 ): string => (path.length > 0 ? `${path.join('.')}: ${message}` : message);
 
+/** An issue's path from the form's fields on: a PATCH that is validated by its command reports under `patch.<field>`. */
+export const fieldPath = (issue: ApiIssue): string[] => (issue.path[0] === 'patch' ? issue.path.slice(1) : issue.path);
+
 // Sends each error to the field it is about; what belongs to no field stays with the form.
 export function createFormErrors<F extends string>(options: Options<F> = {}): FormErrors<F> {
   const [
@@ -68,12 +71,10 @@ export function createFormErrors<F extends string>(options: Options<F> = {}): Fo
     field: F;
     rest: string[];
   } | undefined => {
-    // A PATCH that is validated by its command reports under `patch.<field>`.
-    const path = issue.path[0] === 'patch' ? issue.path.slice(1) : issue.path;
     const [
       head,
       ...rest
-    ] = path;
+    ] = fieldPath(issue);
     if (head === undefined) {
       return undefined;
     }

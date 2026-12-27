@@ -327,15 +327,11 @@ function registerResourceRoutes(
         auth,
         operation,
       ).allowed;
-      const definitions = new Map(context.commands.getDefinitions().map((definition) => [
-        definition.name,
-        definition,
-      ]));
       const runnable = (command: string) => (allows({
         kind: 'command',
         name: command,
       })
-        ? definitions.get(command)
+        ? context.commands.getDefinition(command)
         : undefined);
       return context.plugins.flatMap((plugin) => (plugin.resources ?? [])
         .filter((descriptor) => allows({

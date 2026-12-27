@@ -1,9 +1,8 @@
-import { Show } from 'solid-js';
 import type { JSX } from 'solid-js';
 import { scripts } from '@/api/resources';
 import {
   ListItem,
-  ListItemDescription,
+  ListItemDescriptionLine,
   ListItemSub,
   ListItemTitle,
   ResourceListLayout,
@@ -33,12 +32,7 @@ export function ScriptsLayout(props: { children?: JSX.Element }): JSX.Element {
           href={`/scripts/${encodeURIComponent(script.name)}`}
         >
           <ListItemTitle>{script.name}</ListItemTitle>
-          <Show
-            when={script.description}
-            fallback={<ListItemDescription><i>No description</i></ListItemDescription>}
-          >
-            <ListItemDescription>{script.description}</ListItemDescription>
-          </Show>
+          <ListItemDescriptionLine text={script.description} />
           <ListItemSub>
             <Badge>
               {countOf(

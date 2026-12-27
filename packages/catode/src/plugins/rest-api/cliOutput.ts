@@ -7,7 +7,10 @@ import type {
   ToolContext,
 } from '@/cli';
 import { isPlainObject } from '@/core/utils';
-import type { GatewayResult } from './client';
+import type {
+  GatewayRequest,
+  GatewayResult,
+} from './client';
 import { gatewayClient } from './client';
 
 export function jsonOption(y: Argv): Argv {
@@ -25,14 +28,18 @@ export function asJson(argv: unknown): boolean {
   return (argv as { json?: unknown }).json === true;
 }
 
-export async function runRead(
+export async function runRequest(
   ctx: ToolContext,
   path: string,
   json: boolean,
+  request?: GatewayRequest,
 ): Promise<void> {
   const gateway = await gatewayClient(ctx.argv);
   await emit(
-    await gateway.request(path),
+    await gateway.request(
+      path,
+      request,
+    ),
     json,
   );
 }

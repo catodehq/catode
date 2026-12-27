@@ -20,6 +20,7 @@ import {
   providerOf,
   shortChannelName,
 } from '@/lib/channels';
+import { valueText } from '@/lib/format';
 import { twc } from '@/styles/twc';
 
 const ChannelRow = twc(
@@ -200,8 +201,6 @@ const childEntries = (value: unknown): Entry[] => {
   return typeof value === 'object' && value !== null ? Object.entries(value) : [];
 };
 
-const formatValue = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value));
-
 type EntriesProps = {
   entries: Entry[];
   depth: number;
@@ -223,7 +222,7 @@ function EnvEntries(props: EntriesProps): JSX.Element {
               style={columns(props.depth)}
             >
               <EnvKey>{key}</EnvKey>
-              <EnvValue>{children.length > 0 ? '' : formatValue(value)}</EnvValue>
+              <EnvValue>{children.length > 0 ? '' : valueText(value)}</EnvValue>
               <Show when={props.isOverridden}>
                 {(isOverridden) => (
                   <EnvSource>

@@ -11,7 +11,7 @@ import {
 } from '@/components/detailView';
 import { SchemaForm } from '@/components/schemaForm/SchemaForm';
 import { asSchema } from '@/lib/jsonSchema';
-import { useResource } from '@/routes/resource/ResourceLayout';
+import { useResource } from '@/routes/resource/pages';
 
 export function ResourceCreate(): JSX.Element {
   const navigate = useNavigate();
@@ -21,28 +21,28 @@ export function ResourceCreate(): JSX.Element {
     const {
       name,
       key,
-    } = resource();
+    } = resource;
     const created = await entries(name).create(values);
     navigate(`/${name}/${encodeURIComponent(String(created[key]))}`);
   };
 
   return (
     <Show
-      when={resource().create}
-      fallback={<EmptyState>{`A ${resource().page.noun} cannot be created here.`}</EmptyState>}
+      when={resource.create}
+      fallback={<EmptyState>{`A ${resource.page.noun} cannot be created here.`}</EmptyState>}
       keyed
     >
       {(operation) => (
         <>
           <DetailHeader>
-            <DetailTitle>{`New ${resource().page.noun}`}</DetailTitle>
+            <DetailTitle>{`New ${resource.page.noun}`}</DetailTitle>
           </DetailHeader>
           <DetailBody>
             <SchemaForm
               schema={asSchema(operation.schema)}
               value={{}}
-              submitLabel={`Create ${resource().page.noun}`}
-              fieldOf={(error) => (error.code.endsWith('_already_exists') ? resource().key : undefined)}
+              submitLabel={`Create ${resource.page.noun}`}
+              fieldOf={(error) => (error.code.endsWith('_already_exists') ? resource.key : undefined)}
               onSubmit={create}
             />
           </DetailBody>

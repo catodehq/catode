@@ -345,6 +345,35 @@ describe(
     );
 
     it(
+      'refuses a plugin whose resource declares an action under the name of a generated verb',
+      () => {
+        const rooms = (actions: Record<string, string>): Plugin => ({
+          name: 'rooms',
+          resources: [
+            {
+              name: 'rooms',
+              slice: 'rooms',
+              key: 'name',
+              actions,
+            },
+          ],
+        });
+        expect(findClash(
+          rooms({ list: 'rooms:list' }),
+          [],
+        )).toBe('resource \'rooms\' declares action \'list\': an action name is lower-case letters, digits and \'-\', and none of list, get, create, update, delete');
+        expect(findClash(
+          rooms({ 'Ring Bell': 'rooms:ring' }),
+          [],
+        )).toContain('declares action \'Ring Bell\'');
+        expect(findClash(
+          rooms({ 'ring-bell': 'rooms:ring' }),
+          [],
+        )).toBeUndefined();
+      },
+    );
+
+    it(
       'leaves out a plugin that clashes with one loaded before it, and says why',
       async () => {
         for (const packageName of [

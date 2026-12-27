@@ -3,9 +3,10 @@ import type { Store } from '@/core/storage';
 import {
   describeIssues,
   describeValue,
+  inputJsonSchema,
   isPlainObject,
 } from '@/core/utils';
-import { z } from '@/core/zod';
+import type { ZodType } from '@/core/zod';
 import { createError } from '@/lib/errors';
 import type { QueryMap } from '@catode/catode/wire';
 import type {
@@ -33,7 +34,7 @@ export class QueryRegistry {
     this.store = options.store;
   }
 
-  register<State extends Record<string, unknown>, S extends z.ZodType>(definition: QueryDefinition<State, S>): void {
+  register<State extends Record<string, unknown>, S extends ZodType>(definition: QueryDefinition<State, S>): void {
     this.add(definition);
   }
 
@@ -50,7 +51,7 @@ export class QueryRegistry {
     };
   }
 
-  private add<State extends Record<string, unknown>, S extends z.ZodType>(
+  private add<State extends Record<string, unknown>, S extends ZodType>(
     definition: QueryDefinition<State, S>,
     owner?: string,
   ): void {
@@ -154,13 +155,7 @@ export class QueryRegistry {
       name: definition.name,
       ...(definition.description === undefined ? {} : { description: definition.description }),
       slices: definition.slices,
-      schema: z.toJSONSchema(
-        definition.schema,
-        {
-          io: 'input',
-          unrepresentable: 'any',
-        },
-      ),
+      schema: inputJsonSchema(definition.schema),
     }));
   }
 

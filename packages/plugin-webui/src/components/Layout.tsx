@@ -34,6 +34,7 @@ import { Button } from '@/components/ui/Button';
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol';
 import { createLiveResource } from '@/lib/createLiveResource';
 import {
+  iconOf,
   pagedResources,
   PagesContext,
 } from '@/routes/resource/pages';
@@ -81,8 +82,6 @@ const settingsItem: NavItem = {
   label: 'Settings',
   icon: 'settings',
 };
-
-const GENERATED_PAGE_ICON = 'list_alt';
 
 const TAB_ORDER = [
   '/',
@@ -138,7 +137,7 @@ export function Layout(props: { children?: JSX.Element }): JSX.Element {
     ...pages().map((resource) => ({
       href: `/${resource.name}`,
       label: resource.page.label,
-      icon: resource.page.icon ?? GENERATED_PAGE_ICON,
+      icon: iconOf(resource.page),
     })),
     settingsItem,
   ]);

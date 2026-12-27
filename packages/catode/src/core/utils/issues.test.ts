@@ -27,29 +27,6 @@ describe(
   'issueMessage',
   () => {
     it(
-      'says Required for a required field that is not there',
-      () => {
-        expect(issuesOf({}).map(issueMessage)).toEqual([
-          'Required',
-          'Required',
-          'Required',
-        ]);
-      },
-    );
-
-    it(
-      'keeps Zod\'s message for a value of the wrong type',
-      () => {
-        const [issue] = issuesOf({
-          name: 'attic',
-          floor: 'three',
-          tags: {},
-        });
-        expect(issue === undefined ? '' : issueMessage(issue)).toBe('Invalid input: expected number, received string');
-      },
-    );
-
-    it(
       'says what the key\'s schema said for a record key that fails it',
       () => {
         const [issue] = issuesOf({

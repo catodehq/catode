@@ -1,23 +1,16 @@
 import { cmd } from '@/core/command';
 import type { HttpServer } from '@/core/http';
 import type { PluginContext } from '@/core/plugin';
+import {
+  ACTION_NAME_RULE,
+  invalidActionName,
+} from '@/core/resource';
 import type {
   CollectionResource,
   ResourceDescriptor,
 } from '@/core/resource';
 import { z } from '@/core/zod';
 import { createError } from '@/lib/errors';
-
-const ACTION_NAME = /^[a-z][a-z0-9-]*$/;
-
-/** The CLI verbs every collection gets; an action cannot take one of these names. */
-const GENERATED_VERBS = [
-  'list',
-  'get',
-  'create',
-  'update',
-  'delete',
-];
 
 const forceQuerySchema = z.object({
   force: z.enum([
@@ -197,20 +190,13 @@ export function mountResource(
         config: { command },
         schema: { params: paramsSchema },
       },
-      async (
-        request,
-        reply,
-      ) => {
-        const result = await context.commands.execute(cmd(
+      async (request) => ({
+        ok: true,
+        result: await context.commands.execute(cmd(
           command,
           { [key]: idOf(request.params) },
-        ));
-        reply.code(200);
-        return {
-          ok: true,
-          result,
-        };
-      },
+        )),
+      }),
     );
   }
 }
@@ -239,20 +225,18 @@ function assertCommandsRegistered(
   descriptor: CollectionResource,
   owner: string,
 ): void {
-  const registered = new Set(context.commands.getDefinitions().map((definition) => definition.name));
-  for (const action of Object.keys(descriptor.actions ?? {})) {
-    if (!ACTION_NAME.test(action) || GENERATED_VERBS.includes(action)) {
-      throw createError({
-        name: 'ResourceActionInvalidError',
-        component: 'resource',
-        message: `Resource '${descriptor.name}' of plugin '${owner}' declares action '${action}': an action name is lower-case letters, digits and '-', and none of ${GENERATED_VERBS.join(', ')}`,
-        metadata: {
-          plugin: owner,
-          resource: descriptor.name,
-          action,
-        },
-      });
-    }
+  const invalid = invalidActionName(descriptor);
+  if (invalid !== undefined) {
+    throw createError({
+      name: 'ResourceActionInvalidError',
+      component: 'resource',
+      message: `Resource '${descriptor.name}' of plugin '${owner}' declares action '${invalid}': ${ACTION_NAME_RULE}`,
+      metadata: {
+        plugin: owner,
+        resource: descriptor.name,
+        action: invalid,
+      },
+    });
   }
   for (const [
     action,
@@ -261,7 +245,7 @@ function assertCommandsRegistered(
       ...descriptor.commands,
       ...descriptor.actions,
     })) {
-    if (name !== undefined && !registered.has(name)) {
+    if (name !== undefined && context.commands.getDefinition(name) === undefined) {
       throw createError({
         name: 'ResourceCommandMissingError',
         component: 'resource',

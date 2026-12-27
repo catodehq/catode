@@ -8,7 +8,9 @@ import {
 } from '@/core/plugin';
 import type { Plugin } from '@/core/plugin';
 import {
+  ACTION_NAME_RULE,
   apiNames,
+  invalidActionName,
   RESERVED_API_NAMES,
 } from '@/core/resource';
 import { createError } from '@/lib/errors';
@@ -193,7 +195,16 @@ export function findClash(
     ...others.flatMap(apiNames),
   ]);
   const apiClash = apiNames(plugin).find((name) => takenApiNames.has(name));
-  return apiClash === undefined ? undefined : `REST path '/${apiClash}' is already taken`;
+  if (apiClash !== undefined) {
+    return `REST path '/${apiClash}' is already taken`;
+  }
+  for (const resource of plugin.resources ?? []) {
+    const action = invalidActionName(resource);
+    if (action !== undefined) {
+      return `resource '${resource.name}' declares action '${action}': ${ACTION_NAME_RULE}`;
+    }
+  }
+  return undefined;
 }
 
 /**

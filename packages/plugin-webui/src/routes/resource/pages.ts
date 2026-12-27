@@ -7,6 +7,11 @@ import type {
   ResourceDescription,
   ResourcePage,
 } from '@/api/types';
+import {
+  asSchema,
+  pickProperties,
+} from '@/lib/jsonSchema';
+import type { JsonSchema } from '@/lib/jsonSchema';
 
 /** A collection that asked for a generated page. */
 export type PagedResource = CollectionDescription & { page: ResourcePage };
@@ -29,6 +34,29 @@ export function usePages(): PagesContextValue {
   return value;
 }
 
+export const CurrentPageContext = createContext<PagedResource>();
+
+/** The resource of the current route, below `ResourceLayout`. */
+export function useResource(): PagedResource {
+  const value = useContext(CurrentPageContext);
+  if (value === undefined) {
+    throw new Error('The resource of a generated page is only available inside its layout');
+  }
+  return value;
+}
+
 export const pluralOf = (page: ResourcePage): string => `${page.noun}s`;
 
-export const capitalized = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+export const iconOf = (page: ResourcePage): string => page.icon ?? 'list_alt';
+
+/** The fields of an entry: what its create form asks for, or without one what a patch takes. */
+export const entrySchema = (resource: CollectionDescription): JsonSchema => asSchema(resource.create?.schema ?? resource.update?.schema);
+
+/** The fields a patch takes. An entry's key is not one of them. */
+export const patchFields = (resource: CollectionDescription): string[] => Object.keys(asSchema(resource.update?.schema).properties ?? {});
+
+/** The entry's fields that can be changed, described as the create form describes them. */
+export const editSchema = (resource: CollectionDescription): JsonSchema => pickProperties(
+  entrySchema(resource),
+  patchFields(resource),
+);

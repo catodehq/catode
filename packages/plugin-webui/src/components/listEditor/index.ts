@@ -3,6 +3,7 @@ export { ListGroupTitle } from './ListGroupTitle';
 export { ListHeader } from './ListHeader';
 export { ListItem } from './ListItem';
 export { ListItemDescription } from './ListItemDescription';
+export { ListItemDescriptionLine } from './ListItemDescriptionLine';
 export { ListItemSub } from './ListItemSub';
 export { ListItemTitle } from './ListItemTitle';
 export { ListScroll } from './ListScroll';

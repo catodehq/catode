@@ -26,6 +26,10 @@ import {
 import { Picker } from '@/components/ui/Picker';
 import { Select } from '@/components/ui/Select';
 import { channelOptions } from '@/lib/channels';
+import {
+  describeIssue,
+  fieldPath,
+} from '@/lib/createFormErrors';
 import { createLiveResource } from '@/lib/createLiveResource';
 import {
   asSchema,
@@ -96,7 +100,6 @@ type FieldProps = {
   path: Path;
   schema: JsonSchema;
   required: boolean;
-  disabled: boolean;
   value: unknown;
   onChange: (value: unknown) => void;
 };
@@ -136,7 +139,6 @@ function NumberField(props: FieldProps): JSX.Element {
       min={props.schema.minimum}
       max={props.schema.maximum}
       required={props.required}
-      disabled={props.disabled}
       placeholder={placeholderFor(
         props.schema,
         props.required,
@@ -159,7 +161,6 @@ function StringField(props: FieldProps): JSX.Element {
       pattern={props.schema.pattern}
       type={props.schema.format === 'uri' ? 'url' : 'text'}
       required={props.required}
-      disabled={props.disabled}
       placeholder={placeholderFor(
         props.schema,
         props.required,
@@ -258,7 +259,6 @@ function CodeStringField(props: FieldProps): JSX.Element {
       )}
       lang={codeLanguage(props.schema) ?? 'yaml'}
       value={typeof props.value === 'string' ? props.value : UNSET}
-      readOnly={props.disabled}
       onChange={(text) => props.onChange(text === '' ? undefined : text)}
     />
   );
@@ -302,7 +302,6 @@ function FreeformField(props: FieldProps): JSX.Element {
         )} (YAML)`}
         lang="yaml"
         value={text()}
-        readOnly={props.disabled}
         placeholder={example()}
         onChange={update}
       />
@@ -345,7 +344,6 @@ function ObjectFields(props: {
   schema: JsonSchema;
   root: Mapping;
   errors: Record<string, string>;
-  readOnly: readonly string[];
   onChange: (path: Path, value: unknown) => void;
 }): JSX.Element {
   return (
@@ -363,7 +361,6 @@ function ObjectFields(props: {
           props.schema,
           key,
         );
-        const disabled = props.readOnly.includes(path.join('.'));
         const value = () => getPath(
           props.root,
           path,
@@ -379,7 +376,6 @@ function ObjectFields(props: {
                 path={path}
                 schema={schema}
                 required={required}
-                disabled={disabled}
                 value={value()}
                 onChange={onChange}
               />
@@ -396,7 +392,6 @@ function ObjectFields(props: {
                     schema={schema}
                     root={props.root}
                     errors={props.errors}
-                    readOnly={props.readOnly}
                     onChange={props.onChange}
                   />
                 </Group>
@@ -406,7 +401,6 @@ function ObjectFields(props: {
                   path={path}
                   schema={schema}
                   required={required}
-                  disabled={disabled}
                   value={value()}
                   onChange={onChange}
                 />
@@ -416,7 +410,6 @@ function ObjectFields(props: {
                   path={path}
                   schema={schema}
                   required={required}
-                  disabled={disabled}
                   value={value()}
                   onChange={onChange}
                 />
@@ -426,7 +419,6 @@ function ObjectFields(props: {
                   path={path}
                   schema={schema}
                   required={required}
-                  disabled={disabled}
                   value={value()}
                   onChange={onChange}
                 />
@@ -436,7 +428,6 @@ function ObjectFields(props: {
                   path={path}
                   schema={schema}
                   required={required}
-                  disabled={disabled}
                   value={value()}
                   onChange={onChange}
                 />
@@ -446,7 +437,6 @@ function ObjectFields(props: {
                   path={path}
                   schema={schema}
                   required={required}
-                  disabled={disabled}
                   value={value()}
                   onChange={onChange}
                 />
@@ -456,7 +446,6 @@ function ObjectFields(props: {
                   path={path}
                   schema={schema}
                   required={required}
-                  disabled={disabled}
                   value={value()}
                   onChange={onChange}
                 />
@@ -479,10 +468,6 @@ type Props = {
   schema: JsonSchema;
   value: Mapping;
   submitLabel: string;
-  /** Fields, as dotted paths, that are shown and cannot be changed. */
-  readOnly?: readonly string[];
-  /** A first segment of an API issue's path that is not a field of this form (`patch`). */
-  issuePrefix?: string;
   /** The field an API error without issues belongs to. */
   fieldOf?: (error: ApiError) => string | undefined;
   onSubmit: (next: Mapping) => Promise<void>;
@@ -536,15 +521,21 @@ export function SchemaForm(props: Props): JSX.Element {
     const placed: Record<string, string> = {};
     const unplaced: string[] = [];
     for (const issue of issues) {
-      const path = issue.path[0] === props.issuePrefix ? issue.path.slice(1) : issue.path;
+      const path = fieldPath(issue);
       const located = locateField(
         props.schema,
         path,
       );
       if (located === undefined) {
-        unplaced.push(path.length > 0 ? `${path.join('.')}: ${issue.message}` : issue.message);
+        unplaced.push(describeIssue(
+          path,
+          issue.message,
+        ));
       } else {
-        const message = located.rest.length > 0 ? `${located.rest.join('.')}: ${issue.message}` : issue.message;
+        const message = describeIssue(
+          located.rest,
+          issue.message,
+        );
         const existing = placed[located.field];
         placed[located.field] = existing === undefined ? message : `${existing}; ${message}`;
       }
@@ -578,7 +569,6 @@ export function SchemaForm(props: Props): JSX.Element {
           schema={props.schema}
           root={draft()}
           errors={fieldErrors()}
-          readOnly={props.readOnly ?? []}
           onChange={change}
         />
       </Stack>

@@ -1,4 +1,10 @@
 export {
+  ACTION_NAME_RULE,
+  GENERATED_VERBS,
+  invalidActionName,
+} from './actions';
+export type { GeneratedVerb } from './actions';
+export {
   RESERVED_API_NAMES,
   apiNames,
 } from './apiNames';

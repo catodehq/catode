@@ -1,9 +1,8 @@
 import type { Entry } from '@/api/resources';
-
-const textOf = (value: unknown): string => (typeof value === 'object' && value !== null ? JSON.stringify(value) : String(value));
+import { valueText } from '@/lib/format';
 
 /** What a search over an entry looks at: its values, and no field names of its own. */
-export const searchText = (entry: Entry): string => Object.values(entry).map(textOf)
+export const searchText = (entry: Entry): string => Object.values(entry).map(valueText)
   .join('\n')
   .toLowerCase();
 
@@ -22,7 +21,7 @@ export function rowBadge(
   const value = summary === undefined ? undefined : entry[summary];
   if (value !== undefined && value !== null) {
     return {
-      text: textOf(value),
+      text: valueText(value),
       tone,
     };
   }
@@ -35,13 +34,10 @@ export function rowBadge(
 }
 
 /** A form's values as the patch that makes the entry equal to them: an emptied field is `null`, which removes it. */
-export function patchFrom(
+export const patchFrom = (
   fields: readonly string[],
-  key: string,
   values: Entry,
-): Entry {
-  return Object.fromEntries(fields.filter((field) => field !== key).map((field) => [
-    field,
-    values[field] ?? null,
-  ]));
-}
+): Entry => Object.fromEntries(fields.map((field) => [
+  field,
+  values[field] ?? null,
+]));

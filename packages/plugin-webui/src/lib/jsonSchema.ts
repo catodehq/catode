@@ -48,6 +48,18 @@ export const codeLanguage = (schema: JsonSchema): CodeLanguage | undefined =>
 
 export const asSchema = (value: unknown): JsonSchema => (typeof value === 'object' && value !== null ? value as JsonSchema : {});
 
+/** The object schema with only these properties. */
+export function pickProperties(
+  schema: JsonSchema,
+  names: readonly string[],
+): JsonSchema {
+  return {
+    ...schema,
+    properties: Object.fromEntries(Object.entries(schema.properties ?? {}).filter(([name]) => names.includes(name))),
+    ...(schema.required === undefined ? {} : { required: schema.required.filter((name) => names.includes(name)) }),
+  };
+}
+
 // Zod emits `.nullable()` as `anyOf: [{…}, { type: 'null' }]`; the form treats
 // null like unset, so the non-null branch is what gets rendered.
 export function unwrapNullable(schema: JsonSchema): JsonSchema {

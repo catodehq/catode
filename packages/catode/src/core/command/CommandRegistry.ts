@@ -204,6 +204,10 @@ export class CommandRegistry {
       });
   }
 
+  getDefinition(name: string): CommandDefinition | undefined {
+    return this.definitions.get(name);
+  }
+
   getDefinitions(): CommandDefinition[] {
     return [...this.definitions.values()];
   }

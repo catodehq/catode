@@ -1,6 +1,5 @@
 import type { CommandDefinition } from '@/core/command';
-import { z } from '@/core/zod';
-import type { ZodType } from '@/core/zod';
+import { inputJsonSchema } from '@/core/utils';
 import type {
   CollectionDescription,
   JsonSchema,
@@ -8,30 +7,8 @@ import type {
   ResourceDescriptor,
 } from './types';
 
-const described = new WeakMap<ZodType, JsonSchema>();
-
-// A schema is described once: the listing is asked for at every connect of every client.
-function inputSchema(schema: ZodType): JsonSchema {
-  const known = described.get(schema);
-  if (known !== undefined) {
-    return known;
-  }
-  const json = z.toJSONSchema(
-    schema,
-    {
-      io: 'input',
-      unrepresentable: 'any',
-    },
-  );
-  described.set(
-    schema,
-    json,
-  );
-  return json;
-}
-
 function patchOf(update: CommandDefinition): JsonSchema {
-  const { properties } = inputSchema(update.schema) as { properties?: Record<string, JsonSchema> };
+  const { properties } = inputJsonSchema(update.schema) as { properties?: Record<string, JsonSchema> };
   return properties?.['patch'] ?? {};
 }
 
@@ -73,10 +50,10 @@ export function describeResource(
     ...base,
     kind: 'collection',
     key: descriptor.key,
-    ...(create === undefined ? {} : { create: { schema: inputSchema(descriptor.bodySchema?.create ?? create.schema) } }),
+    ...(create === undefined ? {} : { create: { schema: inputJsonSchema(descriptor.bodySchema?.create ?? create.schema) } }),
     ...(update === undefined
       ? {}
-      : { update: { schema: descriptor.bodySchema?.update === undefined ? patchOf(update) : inputSchema(descriptor.bodySchema.update) } }),
+      : { update: { schema: descriptor.bodySchema?.update === undefined ? patchOf(update) : inputJsonSchema(descriptor.bodySchema.update) } }),
     ...(lookup(descriptor.commands?.delete) === undefined ? {} : { delete: { force: descriptor.forceDelete === true } }),
     actions,
     ...(descriptor.page === undefined ? {} : { page: descriptor.page }),
