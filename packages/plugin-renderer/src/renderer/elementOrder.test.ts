@@ -3,15 +3,15 @@ import {
   expect,
   it,
 } from 'vitest';
-import { keepPlaces } from './places';
+import { nextElementOrder } from './elementOrder';
 
 describe(
-  'keepPlaces',
+  'nextElementOrder',
   () => {
     it(
       'puts new names after the ones that stay, whatever their spelling',
       () => {
-        expect(keepPlaces(
+        expect(nextElementOrder(
           ['main'],
           [
             'a-top',
@@ -29,7 +29,7 @@ describe(
     it(
       'drops a name that is gone and keeps the order of the rest',
       () => {
-        expect(keepPlaces(
+        expect(nextElementOrder(
           [
             'main',
             'a-top',
@@ -49,7 +49,7 @@ describe(
     it(
       'puts a name that was gone and came back at the end',
       () => {
-        const without = keepPlaces(
+        const without = nextElementOrder(
           [
             'main',
             'side',
@@ -57,7 +57,7 @@ describe(
           ['side'],
         );
 
-        expect(keepPlaces(
+        expect(nextElementOrder(
           without,
           [
             'main',

@@ -8,13 +8,13 @@ import {
 import { styled } from 'solid-styled-components';
 import { withBridgeAuthToken } from '@/bridgeUrl';
 import { connectBridge } from './bridge';
+import { createElementOrder } from './elementOrder';
 import { rendererConfig } from './env';
 import { Layers } from './Layers';
 import {
   Layout,
   NoLayouts,
 } from './Layout';
-import { createPlaces } from './places';
 import { rankByOrder } from './rankByOrder';
 import {
   applyStateSync,
@@ -69,7 +69,7 @@ export function App() {
     onCleanup(disconnect);
   });
 
-  const visibleLayoutNames = createPlaces(() =>
+  const visibleLayoutNames = createElementOrder(() =>
     Object.keys(state.layouts).filter((name) => state.layouts[name]?.visible === true));
 
   const ranks = createMemo(() => rankByOrder(visibleLayoutNames().flatMap((name) => state.layouts[name] ?? [])));

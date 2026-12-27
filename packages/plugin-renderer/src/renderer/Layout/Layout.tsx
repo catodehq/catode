@@ -3,7 +3,7 @@ import {
   For,
 } from 'solid-js';
 import { styled } from 'solid-styled-components';
-import { createPlaces } from '@/renderer/places';
+import { createElementOrder } from '@/renderer/elementOrder';
 import { state } from '@/renderer/store';
 import { zLayout } from '@/renderer/styles';
 import { Area } from './Area';
@@ -22,7 +22,7 @@ type Props = {
 
 export function Layout(props: Props) {
   const names = (): string[] => Object.keys(state.layouts[props.name]?.areas ?? {});
-  const areaNames = createPlaces(names);
+  const areaNames = createElementOrder(names);
   const ranks = createMemo(() => Object.fromEntries(names().sort().map((
     area,
     index,
