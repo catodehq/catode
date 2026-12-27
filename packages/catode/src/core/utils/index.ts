@@ -37,11 +37,16 @@ type SchemaIssue = {
 
 type SchemaIssues = { issues: readonly (SchemaIssue & { path: readonly PropertyKey[] })[] };
 
-// Zod reports a record key that fails its schema as "Invalid key in record"; what the key's schema said is inside.
+const MISSING = /^Invalid input: expected .+, received undefined$/;
+
+// Two of Zod's messages say little to the person who made the request: a record key that fails its schema is
+// "Invalid key in record" (what the key's schema said is inside), and a required field that is not there is
+// "Invalid input: expected string, received undefined".
 export function issueMessage(issue: SchemaIssue): string {
-  return issue.code === 'invalid_key' && issue.issues !== undefined && issue.issues.length > 0
-    ? issue.issues.map((inner) => inner.message).join('; ')
-    : issue.message;
+  if (issue.code === 'invalid_key' && issue.issues !== undefined && issue.issues.length > 0) {
+    return issue.issues.map((inner) => inner.message).join('; ');
+  }
+  return issue.code === 'invalid_type' && MISSING.test(issue.message) ? 'Required' : issue.message;
 }
 
 // One line per failed schema, e.g. "url: Invalid URL; areas.a.width: Too big".

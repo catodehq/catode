@@ -96,7 +96,14 @@ export type {
   FailedStart,
   StartPhase,
 } from './core/plugin';
-export type { ResourceDescriptor } from './core/resource';
+export { describeResource } from './core/resource';
+export type {
+  CollectionDescription,
+  ResourceDescription,
+  ResourceDescriptor,
+  ResourcePage,
+  SingletonDescription,
+} from './core/resource';
 export {
   applyPatch,
   patchSchema,

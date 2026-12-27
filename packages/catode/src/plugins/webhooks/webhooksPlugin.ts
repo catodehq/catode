@@ -12,7 +12,6 @@ import { createReducer } from '@/core/storage';
 import { describeIssues } from '@/core/utils';
 import { z } from '@/core/zod';
 import { plainMessage } from '@/lib/errors';
-import { registerWebhooksRestRoutes } from './restRoutes';
 import type {
   WebhookRunsState,
   WebhooksState,
@@ -33,10 +32,23 @@ const webhookCommandSchema = z.record(
 );
 
 export const webhookSchema = z.object({
-  name: webhookNameSchema,
-  command: webhookCommandSchema,
-  enabled: z.boolean().default(true),
-  description: z.string().max(256).optional(),
+  name: webhookNameSchema.meta({
+    title: 'Name',
+    examples: ['doorbell'],
+  }),
+  description: z.string().max(256)
+    .meta({ title: 'Description' })
+    .optional(),
+  enabled: z.boolean().meta({
+    title: 'Enabled',
+    description: 'A disabled webhook refuses its trigger',
+  })
+    .default(true),
+  command: webhookCommandSchema.meta({
+    title: 'Command',
+    description: 'One command with its arguments, run at every trigger',
+    examples: [{ 'outputs:refresh': { output: 'main' } }],
+  }),
 });
 
 export const webhookPatchSchema = patchSchema(
@@ -59,12 +71,17 @@ export const webhooksResource: ResourceDescriptor = {
     create: webhookSchema,
     update: webhookPatchSchema,
   },
+  actions: { trigger: 'webhooks:trigger' },
+  page: {
+    label: 'Webhooks',
+    noun: 'webhook',
+    icon: 'webhook',
+  },
 };
 
 export const webhooksPlugin: Plugin = {
   name: 'webhooks',
   resources: [webhooksResource],
-  httpRoutes: registerWebhooksRestRoutes,
 
   onRegister(context) {
     const slice = context.store.register<WebhooksState>({
@@ -313,8 +330,34 @@ export const webhooksPlugin: Plugin = {
     });
 
     context.commands.register({
+      name: 'webhooks:trigger',
+      description: 'Run the webhook\'s command, unless the webhook is disabled',
+      schema: z.object({ name: webhookNameSchema }),
+      handler: async ({ name }) => {
+        const webhook = slice.get()[name];
+        if (webhook === undefined) {
+          throw notFoundError(name);
+        }
+        if (!webhook.enabled) {
+          throw context.createError({
+            name: 'WebhookForbiddenError',
+            message: `Webhook '${name}' is disabled`,
+            metadata: {
+              name,
+              reason: 'disabled',
+            },
+          });
+        }
+        await context.commands.execute(cmd(
+          'webhooks:fire',
+          { name },
+        ));
+      },
+    });
+
+    context.commands.register({
       name: 'webhooks:fire',
-      description: 'Fire a webhook now: dispatch its stored command',
+      description: 'Run the webhook\'s command, also when the webhook is disabled',
       schema: z.object({ name: webhookNameSchema }),
       handler: async ({ name }) => {
         const webhook = slice.get()[name];

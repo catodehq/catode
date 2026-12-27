@@ -12,7 +12,11 @@ export type PatchOf<T, K extends keyof T> = {
 type AnyField = ZodType & { unwrap?: () => ZodType };
 
 function withoutDefault(field: AnyField): ZodType {
-  return (field instanceof z.ZodDefault || field instanceof z.ZodPrefault) ? field.unwrap() : field;
+  if (!(field instanceof z.ZodDefault || field instanceof z.ZodPrefault)) {
+    return field;
+  }
+  const annotations = field.meta();
+  return annotations === undefined ? field.unwrap() : field.unwrap().meta(annotations);
 }
 
 /**

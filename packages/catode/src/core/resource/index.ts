@@ -3,8 +3,13 @@ export {
   apiNames,
 } from './apiNames';
 export type { ReservedApiName } from './apiNames';
+export { describeResource } from './describe';
 export type {
+  CollectionDescription,
   CollectionResource,
+  ResourceDescription,
   ResourceDescriptor,
+  ResourcePage,
+  SingletonDescription,
   SingletonResource,
 } from './types';

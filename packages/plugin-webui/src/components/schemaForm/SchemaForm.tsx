@@ -25,11 +25,11 @@ import {
 } from '@/components/ui/flow';
 import { Picker } from '@/components/ui/Picker';
 import { Select } from '@/components/ui/Select';
-import { Muted } from '@/components/ui/text';
 import { channelOptions } from '@/lib/channels';
 import { createLiveResource } from '@/lib/createLiveResource';
 import {
   asSchema,
+  codeLanguage,
   fieldKind,
   isRequired,
   unwrapNullable,
@@ -96,8 +96,24 @@ type FieldProps = {
   path: Path;
   schema: JsonSchema;
   required: boolean;
+  disabled: boolean;
   value: unknown;
   onChange: (value: unknown) => void;
+};
+
+const UNSET_HINT = 'unset';
+
+const exampleOf = (schema: JsonSchema): unknown => schema.examples?.[0];
+
+const placeholderFor = (
+  schema: JsonSchema,
+  required: boolean,
+): string | undefined => {
+  const example = exampleOf(schema);
+  if (typeof example === 'string' || typeof example === 'number') {
+    return String(example);
+  }
+  return required ? undefined : UNSET_HINT;
 };
 
 const labelFor = (
@@ -120,7 +136,11 @@ function NumberField(props: FieldProps): JSX.Element {
       min={props.schema.minimum}
       max={props.schema.maximum}
       required={props.required}
-      placeholder={props.required ? undefined : 'unset'}
+      disabled={props.disabled}
+      placeholder={placeholderFor(
+        props.schema,
+        props.required,
+      )}
       value={typeof props.value === 'number' ? props.value : UNSET}
       onInput={(e) => props.onChange(e.currentTarget.value === '' ? undefined : e.currentTarget.valueAsNumber)}
     />
@@ -137,8 +157,13 @@ function StringField(props: FieldProps): JSX.Element {
       minlength={props.schema.minLength}
       maxlength={props.schema.maxLength}
       pattern={props.schema.pattern}
+      type={props.schema.format === 'uri' ? 'url' : 'text'}
       required={props.required}
-      placeholder={props.required ? undefined : 'unset'}
+      disabled={props.disabled}
+      placeholder={placeholderFor(
+        props.schema,
+        props.required,
+      )}
       value={typeof props.value === 'string' ? props.value : UNSET}
       onInput={(e) => props.onChange(e.currentTarget.value === '' ? undefined : e.currentTarget.value)}
     />
@@ -193,10 +218,12 @@ function ChannelField(props: FieldProps): JSX.Element {
   );
 }
 
+// A boolean that is required or has a default is always one of two values: a checkbox that shows the one in effect.
 function BooleanField(props: FieldProps): JSX.Element {
+  const fallback = () => props.schema.default;
   return (
     <Show
-      when={props.required}
+      when={props.required || typeof fallback() === 'boolean'}
       fallback={(
         <Select
           label={labelFor(
@@ -214,14 +241,26 @@ function BooleanField(props: FieldProps): JSX.Element {
       )}
     >
       <Checkbox
-        label={labelFor(
-          props.schema,
-          props.path,
-        )}
-        checked={props.value === true}
+        label={props.schema.title ?? props.path[props.path.length - 1] ?? ''}
+        checked={(props.value ?? fallback()) === true}
         onChange={props.onChange}
       />
     </Show>
+  );
+}
+
+function CodeStringField(props: FieldProps): JSX.Element {
+  return (
+    <CodeField
+      label={labelFor(
+        props.schema,
+        props.path,
+      )}
+      lang={codeLanguage(props.schema) ?? 'yaml'}
+      value={typeof props.value === 'string' ? props.value : UNSET}
+      readOnly={props.disabled}
+      onChange={(text) => props.onChange(text === '' ? undefined : text)}
+    />
   );
 }
 
@@ -236,6 +275,10 @@ function FreeformField(props: FieldProps): JSX.Element {
     problem,
     setProblem,
   ] = createSignal<string | null>(null);
+  const example = (): string | undefined => {
+    const value = exampleOf(props.schema);
+    return typeof value === 'object' && value !== null ? mappingToYaml(value as Mapping) : undefined;
+  };
   const update = (next: string): void => {
     setText(next);
     const parsed = parseMapping(
@@ -259,6 +302,8 @@ function FreeformField(props: FieldProps): JSX.Element {
         )} (YAML)`}
         lang="yaml"
         value={text()}
+        readOnly={props.disabled}
+        placeholder={example()}
         onChange={update}
       />
       <Show when={problem()}>
@@ -300,6 +345,7 @@ function ObjectFields(props: {
   schema: JsonSchema;
   root: Mapping;
   errors: Record<string, string>;
+  readOnly: readonly string[];
   onChange: (path: Path, value: unknown) => void;
 }): JSX.Element {
   return (
@@ -317,6 +363,7 @@ function ObjectFields(props: {
           props.schema,
           key,
         );
+        const disabled = props.readOnly.includes(path.join('.'));
         const value = () => getPath(
           props.root,
           path,
@@ -332,6 +379,7 @@ function ObjectFields(props: {
                 path={path}
                 schema={schema}
                 required={required}
+                disabled={disabled}
                 value={value()}
                 onChange={onChange}
               />
@@ -348,6 +396,7 @@ function ObjectFields(props: {
                     schema={schema}
                     root={props.root}
                     errors={props.errors}
+                    readOnly={props.readOnly}
                     onChange={props.onChange}
                   />
                 </Group>
@@ -357,6 +406,7 @@ function ObjectFields(props: {
                   path={path}
                   schema={schema}
                   required={required}
+                  disabled={disabled}
                   value={value()}
                   onChange={onChange}
                 />
@@ -366,6 +416,7 @@ function ObjectFields(props: {
                   path={path}
                   schema={schema}
                   required={required}
+                  disabled={disabled}
                   value={value()}
                   onChange={onChange}
                 />
@@ -375,6 +426,7 @@ function ObjectFields(props: {
                   path={path}
                   schema={schema}
                   required={required}
+                  disabled={disabled}
                   value={value()}
                   onChange={onChange}
                 />
@@ -384,6 +436,17 @@ function ObjectFields(props: {
                   path={path}
                   schema={schema}
                   required={required}
+                  disabled={disabled}
+                  value={value()}
+                  onChange={onChange}
+                />
+              </Match>
+              <Match when={fieldKind(schema) === 'code'}>
+                <CodeStringField
+                  path={path}
+                  schema={schema}
+                  required={required}
+                  disabled={disabled}
                   value={value()}
                   onChange={onChange}
                 />
@@ -393,6 +456,7 @@ function ObjectFields(props: {
                   path={path}
                   schema={schema}
                   required={required}
+                  disabled={disabled}
                   value={value()}
                   onChange={onChange}
                 />
@@ -415,6 +479,12 @@ type Props = {
   schema: JsonSchema;
   value: Mapping;
   submitLabel: string;
+  /** Fields, as dotted paths, that are shown and cannot be changed. */
+  readOnly?: readonly string[];
+  /** A first segment of an API issue's path that is not a field of this form (`patch`). */
+  issuePrefix?: string;
+  /** The field an API error without issues belongs to. */
+  fieldOf?: (error: ApiError) => string | undefined;
   onSubmit: (next: Mapping) => Promise<void>;
 };
 
@@ -455,18 +525,24 @@ export function SchemaForm(props: Props): JSX.Element {
   const fail = (err: unknown): void => {
     const issues = err instanceof ApiError ? err.issues : [];
     if (issues.length === 0) {
-      setError(describeError(err));
+      const field = err instanceof ApiError ? props.fieldOf?.(err) : undefined;
+      if (field === undefined) {
+        setError(describeError(err));
+      } else {
+        setFieldErrors({ [field]: describeError(err) });
+      }
       return;
     }
     const placed: Record<string, string> = {};
     const unplaced: string[] = [];
     for (const issue of issues) {
+      const path = issue.path[0] === props.issuePrefix ? issue.path.slice(1) : issue.path;
       const located = locateField(
         props.schema,
-        issue.path,
+        path,
       );
       if (located === undefined) {
-        unplaced.push(issue.path.length > 0 ? `${issue.path.join('.')}: ${issue.message}` : issue.message);
+        unplaced.push(path.length > 0 ? `${path.join('.')}: ${issue.message}` : issue.message);
       } else {
         const message = located.rest.length > 0 ? `${located.rest.join('.')}: ${issue.message}` : issue.message;
         const existing = placed[located.field];
@@ -496,15 +572,13 @@ export function SchemaForm(props: Props): JSX.Element {
 
   return (
     <Form onSubmit={submit}>
-      <Show when={Object.keys(props.schema.properties ?? {}).length === 0}>
-        <Muted>This plugin declares no settings fields.</Muted>
-      </Show>
       <Stack>
         <ObjectFields
           path={[]}
           schema={props.schema}
           root={draft()}
           errors={fieldErrors()}
+          readOnly={props.readOnly ?? []}
           onChange={change}
         />
       </Stack>

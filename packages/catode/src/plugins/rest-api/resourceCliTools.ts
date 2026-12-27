@@ -148,6 +148,26 @@ function collectionTool(resource: CollectionResource): Tool {
           ),
         );
       }
+      for (const action of Object.keys(resource.actions ?? {})) {
+        y = y.command(
+          `${action} <${key}>`,
+          `Run ${action} on one by ${key}`,
+          (sub) => keyPositional(
+            sub,
+            key,
+          ),
+          async (argv) => {
+            const gateway = await gatewayClient(ctx.argv);
+            await emit(
+              await gateway.request(
+                `/${name}/${encodeURIComponent(String(argv[key]))}/${action}`,
+                { method: 'POST' },
+              ),
+              asJson(argv),
+            );
+          },
+        );
+      }
       return y
         .demandCommand(
           1,

@@ -5,6 +5,12 @@ export type {
   Role,
 } from '@/core/auth';
 export type { QueryDescription } from '@/core/query';
+export type {
+  CollectionDescription,
+  ResourceDescription,
+  ResourcePage,
+  SingletonDescription,
+} from '@/core/resource';
 export type { AccessClient } from '@/plugins/auth';
 export type {
   Certificate,

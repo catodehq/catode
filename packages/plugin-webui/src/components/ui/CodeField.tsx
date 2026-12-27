@@ -4,6 +4,7 @@ import { json } from '@codemirror/lang-json';
 import { yaml } from '@codemirror/lang-yaml';
 import { EditorState } from '@codemirror/state';
 import { oneDark } from '@codemirror/theme-one-dark';
+import { placeholder } from '@codemirror/view';
 import {
   basicSetup,
   EditorView,
@@ -75,6 +76,7 @@ export function CodeField(props: FieldFrameProps & {
   lang: CodeLang;
   value: string;
   readOnly?: boolean;
+  placeholder?: string | undefined;
   onChange?: (value: string) => void;
 }): JSX.Element {
   const {
@@ -93,6 +95,7 @@ export function CodeField(props: FieldFrameProps & {
   createExtension(oneDark);
   createExtension(appearance);
   createExtension(LANGUAGE[props.lang]());
+  createExtension(() => (props.placeholder === undefined ? [] : placeholder(props.placeholder)));
   createExtension(() => (props.readOnly
     ? [
         EditorState.readOnly.of(true),

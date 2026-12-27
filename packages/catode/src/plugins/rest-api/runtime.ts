@@ -28,6 +28,7 @@ import type { PluginContext } from '@/core/plugin';
 import { parseQuery } from '@/core/query';
 import {
   apiNames,
+  describeResource,
   RESERVED_API_NAMES,
 } from '@/core/resource';
 import type { ReservedApiName } from '@/core/resource';
@@ -135,6 +136,13 @@ export async function buildServer(
     },
     queries: (scope) => {
       registerQueryRoutes(
+        scope,
+        context,
+        authenticate,
+      );
+    },
+    resources: (scope) => {
+      registerResourceRoutes(
         scope,
         context,
         authenticate,
@@ -302,6 +310,43 @@ function registerQueryRoutes(
           args,
         ) ?? null,
       };
+    },
+  );
+}
+
+function registerResourceRoutes(
+  scope: HttpServer,
+  context: PluginContext,
+  authenticate: (request: unknown) => Promise<AuthResult>,
+): void {
+  scope.get(
+    '/',
+    async (request) => {
+      const auth = await authenticate(request);
+      const allows = (operation: Operation): boolean => context.authz.authorize(
+        auth,
+        operation,
+      ).allowed;
+      const definitions = new Map(context.commands.getDefinitions().map((definition) => [
+        definition.name,
+        definition,
+      ]));
+      const runnable = (command: string) => (allows({
+        kind: 'command',
+        name: command,
+      })
+        ? definitions.get(command)
+        : undefined);
+      return context.plugins.flatMap((plugin) => (plugin.resources ?? [])
+        .filter((descriptor) => allows({
+          kind: 'read',
+          ...(descriptor.readRole === undefined ? {} : { name: descriptor.name }),
+        }))
+        .map((descriptor) => describeResource(
+          descriptor,
+          plugin.name,
+          runnable,
+        )));
     },
   );
 }

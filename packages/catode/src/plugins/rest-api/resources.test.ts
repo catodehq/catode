@@ -1,0 +1,475 @@
+import {
+  afterEach,
+  describe,
+  expect,
+  it,
+} from 'vitest';
+import { patchSchema } from '@/core/patch';
+import type { Plugin } from '@/core/plugin';
+import type {
+  CollectionDescription,
+  CollectionResource,
+  ResourceDescription,
+} from '@/core/resource';
+import { createTestHarness } from '@/core/testing';
+import type { TestHarness } from '@/core/testing';
+import { z } from '@/core/zod';
+import { plugin as authPlugin } from '@/plugins/auth';
+import { pairAccessClient } from '@/test-fixtures/pairAccessClient';
+import { buildServer } from './runtime';
+
+const REMOTE = '203.0.113.5';
+
+type Api = Awaited<ReturnType<typeof buildServer>>;
+type Room = z.infer<typeof roomSchema>;
+
+const roomSchema = z.object({
+  name: z.string().min(1)
+    .meta({ title: 'Name' }),
+  note: z.string().meta({ contentMediaType: 'text/css' })
+    .optional(),
+  open: z.boolean().default(true),
+});
+const roomPatchSchema = patchSchema(
+  roomSchema,
+  'name',
+);
+
+const roomsResource: CollectionResource = {
+  name: 'rooms',
+  slice: 'rooms',
+  key: 'name',
+  description: 'Rooms of the building',
+  commands: {
+    create: 'rooms:create',
+    update: 'rooms:update',
+    delete: 'rooms:delete',
+  },
+  actions: {
+    ring: 'rooms:ring',
+    lock: 'rooms:lock',
+  },
+  page: {
+    label: 'Rooms',
+    noun: 'room',
+    icon: 'meeting_room',
+    summary: 'note',
+  },
+};
+
+function roomsPlugin(resource: CollectionResource = roomsResource): Plugin {
+  return {
+    name: 'rooms',
+    resources: [
+      resource,
+      {
+        kind: 'singleton',
+        name: 'building',
+        slice: 'rooms',
+      },
+    ],
+    onRegister(context) {
+      const rooms: Record<string, Room> = {};
+      context.store.register({
+        name: 'rooms',
+        initialState: rooms,
+        persistent: false,
+        reducer: () => ({ ...rooms }),
+      });
+      const changed = (): void => {
+        context.bus.emit(
+          'rooms:changed',
+          {},
+        );
+      };
+      context.commands.register({
+        name: 'rooms:create',
+        schema: roomSchema,
+        handler: (room) => {
+          rooms[room.name] = room;
+          changed();
+        },
+      });
+      context.commands.register({
+        name: 'rooms:update',
+        schema: z.object({
+          name: z.string(),
+          patch: roomPatchSchema,
+        }),
+        handler: () => undefined,
+      });
+      context.commands.register({
+        name: 'rooms:delete',
+        schema: z.object({ name: z.string() }),
+        handler: ({ name }) => {
+          delete rooms[name];
+          changed();
+        },
+      });
+      context.commands.register({
+        name: 'rooms:ring',
+        description: 'Ring the bell of the room',
+        schema: z.object({ name: z.string() }),
+        handler: ({ name }) => ({ rang: name }),
+      });
+      context.commands.register({
+        name: 'rooms:lock',
+        requiredRole: 'admin',
+        schema: z.object({ name: z.string() }),
+        handler: () => undefined,
+      });
+    },
+  };
+}
+
+const config = {
+  host: '127.0.0.1',
+  port: 0,
+  cors: false,
+  trustProxy: [],
+};
+
+describe(
+  'rest-api resources',
+  () => {
+    let harness: TestHarness | undefined;
+    let api: Api | undefined;
+
+    afterEach(async () => {
+      await api?.close();
+      await harness?.cleanup();
+      api = undefined;
+      harness = undefined;
+    });
+
+    async function start(options: {
+      auth?: boolean;
+      resource?: CollectionResource;
+    } = {}): Promise<Api> {
+      const rooms = roomsPlugin(options.resource);
+      harness = await createTestHarness({
+        prefix: 'catode-restapi-resources-',
+        plugins: [
+          rooms,
+          authPlugin,
+        ],
+        ...(options.auth === true ? { configRaw: { auth: { enabled: true } } } : {}),
+      });
+      await rooms.onRegister?.(harness.pluginContextFor('rooms'));
+      await authPlugin.onRegister?.(harness.pluginContextFor('auth'));
+      api = await buildServer(
+        harness.pluginContextFor('rest-api'),
+        config,
+      );
+      return api;
+    }
+
+    async function listing(
+      server: Api,
+      token?: string,
+    ): Promise<ResourceDescription[]> {
+      const response = await server.inject({
+        method: 'GET',
+        url: '/api/v1/resources',
+        remoteAddress: REMOTE,
+        ...(token === undefined ? {} : { headers: { authorization: `Bearer ${token}` } }),
+      });
+      expect(response.statusCode).toBe(200);
+      return response.json();
+    }
+
+    const roomsOf = (resources: ResourceDescription[]): CollectionDescription => {
+      const rooms = resources.find((resource) => resource.name === 'rooms');
+      expect(rooms?.kind).toBe('collection');
+      return rooms as CollectionDescription;
+    };
+
+    describe(
+      'GET /resources',
+      () => {
+        it(
+          'lists a collection with its plugin, key, operations, actions and page',
+          async () => {
+            const rooms = roomsOf(await listing(await start()));
+            expect(rooms).toMatchObject({
+              name: 'rooms',
+              plugin: 'rooms',
+              slice: 'rooms',
+              kind: 'collection',
+              key: 'name',
+              description: 'Rooms of the building',
+              delete: { force: false },
+              actions: [
+                {
+                  name: 'ring',
+                  description: 'Ring the bell of the room',
+                },
+                { name: 'lock' },
+              ],
+              page: {
+                label: 'Rooms',
+                noun: 'room',
+                icon: 'meeting_room',
+                summary: 'note',
+              },
+            });
+          },
+        );
+
+        it(
+          'gives the JSON Schema of what a caller sends to create an entry, annotations included',
+          async () => {
+            const rooms = roomsOf(await listing(await start()));
+            expect(rooms.create?.schema).toMatchObject({
+              type: 'object',
+              required: ['name'],
+              properties: {
+                name: {
+                  type: 'string',
+                  title: 'Name',
+                },
+                note: {
+                  type: 'string',
+                  contentMediaType: 'text/css',
+                },
+                open: {
+                  type: 'boolean',
+                  default: true,
+                },
+              },
+            });
+          },
+        );
+
+        it(
+          'gives the JSON Schema of the patch, not of the update command\'s arguments',
+          async () => {
+            const rooms = roomsOf(await listing(await start()));
+            const schema = rooms.update?.schema as { properties: Record<string, unknown> };
+            expect(Object.keys(schema.properties)).toEqual([
+              'note',
+              'open',
+            ]);
+          },
+        );
+
+        it(
+          'lists a singleton with its kind and nothing a collection has',
+          async () => {
+            const resources = await listing(await start());
+            expect(resources.find((resource) => resource.name === 'building')).toEqual({
+              name: 'building',
+              plugin: 'rooms',
+              slice: 'rooms',
+              kind: 'singleton',
+            });
+          },
+        );
+
+        it(
+          'leaves out an operation the resource does not have',
+          async () => {
+            const rooms = roomsOf(await listing(await start({
+              resource: {
+                name: 'rooms',
+                slice: 'rooms',
+                key: 'name',
+                commands: { delete: 'rooms:delete' },
+              },
+            })));
+            expect(rooms).not.toHaveProperty('create');
+            expect(rooms).not.toHaveProperty('update');
+            expect(rooms).not.toHaveProperty('page');
+            expect(rooms.delete).toEqual({ force: false });
+            expect(rooms.actions).toEqual([]);
+          },
+        );
+
+        it(
+          'leaves out every operation a viewer may not run',
+          async () => {
+            const server = await start({ auth: true });
+            const token = await pairAccessClient(
+              harness as TestHarness,
+              'viewer',
+            );
+            const rooms = roomsOf(await listing(
+              server,
+              token,
+            ));
+            expect(rooms).not.toHaveProperty('create');
+            expect(rooms).not.toHaveProperty('update');
+            expect(rooms).not.toHaveProperty('delete');
+            expect(rooms.actions).toEqual([]);
+            expect(rooms.page?.label).toBe('Rooms');
+          },
+        );
+
+        it(
+          'gives an operator the operations and leaves out the action that needs an admin',
+          async () => {
+            const server = await start({ auth: true });
+            const token = await pairAccessClient(
+              harness as TestHarness,
+              'operator',
+            );
+            const rooms = roomsOf(await listing(
+              server,
+              token,
+            ));
+            expect(rooms.create).toBeDefined();
+            expect(rooms.update).toBeDefined();
+            expect(rooms.delete).toBeDefined();
+            expect(rooms.actions.map((action) => action.name)).toEqual(['ring']);
+          },
+        );
+
+        it(
+          'leaves out a resource the caller may not read',
+          async () => {
+            const server = await start({
+              auth: true,
+              resource: {
+                ...roomsResource,
+                readRole: 'admin',
+              },
+            });
+            const operator = await pairAccessClient(
+              harness as TestHarness,
+              'operator',
+            );
+            const names = (await listing(
+              server,
+              operator,
+            )).map((resource) => resource.name);
+            expect(names).toEqual(['building']);
+          },
+        );
+
+        it(
+          'answers 401 without credentials when authentication is on',
+          async () => {
+            const server = await start({ auth: true });
+            const response = await server.inject({
+              method: 'GET',
+              url: '/api/v1/resources',
+              remoteAddress: REMOTE,
+            });
+            expect(response.statusCode).toBe(401);
+          },
+        );
+      },
+    );
+
+    describe(
+      'an action',
+      () => {
+        it(
+          'is a POST under the entry that runs the command with the key and answers with its result',
+          async () => {
+            const server = await start();
+            const response = await server.inject({
+              method: 'POST',
+              url: '/api/v1/rooms/attic/ring',
+            });
+            expect(response.statusCode).toBe(200);
+            expect(response.json()).toEqual({
+              ok: true,
+              result: { rang: 'attic' },
+            });
+          },
+        );
+
+        it(
+          'answers { ok: true } and nothing else for a command without a result',
+          async () => {
+            const server = await start();
+            const response = await server.inject({
+              method: 'POST',
+              url: '/api/v1/rooms/attic/lock',
+            });
+            expect(response.json()).toEqual({ ok: true });
+          },
+        );
+
+        it(
+          'needs the role of its command',
+          async () => {
+            const server = await start({ auth: true });
+            const token = await pairAccessClient(
+              harness as TestHarness,
+              'operator',
+            );
+            const call = (action: string) => server.inject({
+              method: 'POST',
+              url: `/api/v1/rooms/attic/${action}`,
+              headers: { authorization: `Bearer ${token}` },
+              remoteAddress: REMOTE,
+            });
+            expect((await call('ring')).statusCode).toBe(200);
+            expect((await call('lock')).statusCode).toBe(403);
+          },
+        );
+
+        it(
+          'that is not declared is a 404',
+          async () => {
+            const server = await start();
+            const response = await server.inject({
+              method: 'POST',
+              url: '/api/v1/rooms/attic/paint',
+            });
+            expect(response.statusCode).toBe(404);
+          },
+        );
+
+        it.each([
+          'list',
+          'get',
+          'create',
+          'update',
+          'delete',
+          'Ring',
+          'ring bell',
+          '',
+        ])(
+          'named %j stops the start and names the plugin',
+          async (action) => {
+            await expect(start({
+              resource: {
+                ...roomsResource,
+                actions: { [action]: 'rooms:ring' },
+              },
+            })).rejects.toMatchObject({
+              name: 'ResourceActionInvalidError',
+              metadata: {
+                plugin: 'rooms',
+                resource: 'rooms',
+                action,
+              },
+            });
+          },
+        );
+
+        it(
+          'whose command is not registered stops the start and names the plugin',
+          async () => {
+            await expect(start({
+              resource: {
+                ...roomsResource,
+                actions: { paint: 'rooms:paint' },
+              },
+            })).rejects.toMatchObject({
+              name: 'ResourceCommandMissingError',
+              metadata: {
+                plugin: 'rooms',
+                action: 'paint',
+                command: 'rooms:paint',
+              },
+            });
+          },
+        );
+      },
+    );
+  },
+);

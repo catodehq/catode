@@ -1,13 +1,17 @@
 import { useLocation } from '@solidjs/router';
 import {
   createEffect,
+  createMemo,
   createSignal,
   For,
   onCleanup,
   Show,
 } from 'solid-js';
 import type { JSX } from 'solid-js';
-import { system } from '@/api/resources';
+import {
+  resources,
+  system,
+} from '@/api/resources';
 import { GatewayNotice } from '@/components/GatewayNotice';
 import { GatewayWidget } from '@/components/GatewayWidget';
 import type { GatewayReading } from '@/components/GatewayWidget';
@@ -30,6 +34,10 @@ import { Button } from '@/components/ui/Button';
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol';
 import { createLiveResource } from '@/lib/createLiveResource';
 import {
+  pagedResources,
+  PagesContext,
+} from '@/routes/resource/pages';
+import {
   prefs,
   setPrefs,
 } from '@/stores/prefs';
@@ -40,7 +48,7 @@ type NavItem = {
   icon: string;
 };
 
-const navItems: NavItem[] = [
+const ownItems: NavItem[] = [
   {
     href: '/',
     label: 'Dashboard',
@@ -66,22 +74,15 @@ const navItems: NavItem[] = [
     label: 'Scripts',
     icon: 'playlist_play',
   },
-  {
-    href: '/cron',
-    label: 'Cron',
-    icon: 'schedule',
-  },
-  {
-    href: '/webhooks',
-    label: 'Webhooks',
-    icon: 'webhook',
-  },
-  {
-    href: '/settings',
-    label: 'Settings',
-    icon: 'settings',
-  },
 ];
+
+const settingsItem: NavItem = {
+  href: '/settings',
+  label: 'Settings',
+  icon: 'settings',
+};
+
+const GENERATED_PAGE_ICON = 'list_alt';
 
 const TAB_ORDER = [
   '/',
@@ -90,8 +91,7 @@ const TAB_ORDER = [
   '/channels',
 ];
 
-const tabItems = TAB_ORDER.flatMap((href) => navItems.filter((item) => item.href === href));
-const moreItems = navItems.filter((item) => !TAB_ORDER.includes(item.href));
+const tabItems = TAB_ORDER.flatMap((href) => ownItems.filter((item) => item.href === href));
 
 const isCurrent = (
   item: NavItem,
@@ -99,11 +99,6 @@ const isCurrent = (
 ): boolean => (item.href === '/'
   ? path === '/'
   : path === item.href || path.startsWith(`${item.href}/`));
-
-const titleForPath = (path: string): string => navItems.find((item) => isCurrent(
-  item,
-  path,
-))?.label ?? '';
 
 const APP_NAME = 'catode';
 
@@ -131,6 +126,27 @@ export function Layout(props: { children?: JSX.Element }): JSX.Element {
     }),
     [],
   );
+
+  // No slices: the listing depends on who is asking, and the stream reconnects when that changes.
+  const described = createLiveResource(
+    resources.describe,
+    [],
+  );
+  const pages = createMemo(() => pagedResources(described()));
+  const navItems = createMemo((): NavItem[] => [
+    ...ownItems,
+    ...pages().map((resource) => ({
+      href: `/${resource.name}`,
+      label: resource.page.label,
+      icon: resource.page.icon ?? GENERATED_PAGE_ICON,
+    })),
+    settingsItem,
+  ]);
+  const moreItems = () => navItems().filter((item) => !TAB_ORDER.includes(item.href));
+  const titleForPath = (path: string): string => navItems().find((item) => isCurrent(
+    item,
+    path,
+  ))?.label ?? '';
 
   createEffect(() => {
     document.title = windowTitle(
@@ -164,7 +180,7 @@ export function Layout(props: { children?: JSX.Element }): JSX.Element {
           </Show>
         </NavHeader>
         <Sidebar isCollapsed={prefs.sidebarCollapsed}>
-          <For each={navItems}>
+          <For each={navItems()}>
             {(item) => (
               <Button
                 renderAs="link"
@@ -188,12 +204,18 @@ export function Layout(props: { children?: JSX.Element }): JSX.Element {
           </ContentHeaderActions>
         </ContentHeader>
         <GatewayNotice />
-        <MainArea>{props.children}</MainArea>
+        <PagesContext.Provider value={{
+          pages,
+          loading: () => described.loading,
+        }}
+        >
+          <MainArea>{props.children}</MainArea>
+        </PagesContext.Provider>
       </ContentRegion>
 
       <Show when={moreOpen()}>
         <TabSheet>
-          <For each={moreItems}>
+          <For each={moreItems()}>
             {(item) => (
               <Button
                 renderAs="link"
@@ -226,7 +248,7 @@ export function Layout(props: { children?: JSX.Element }): JSX.Element {
         <TabButton
           type="button"
           aria-expanded={moreOpen()}
-          isActive={moreOpen() || moreItems.some((item) => isCurrent(
+          isActive={moreOpen() || moreItems().some((item) => isCurrent(
             item,
             location.pathname,
           ))}

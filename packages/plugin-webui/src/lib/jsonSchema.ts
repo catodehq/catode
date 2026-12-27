@@ -14,6 +14,10 @@ export type JsonSchema = {
   minLength?: number;
   maxLength?: number;
   pattern?: string;
+  format?: string;
+  examples?: unknown[];
+  // The string holds text of this kind (`text/css`).
+  contentMediaType?: string;
   // The value is a key of this slice.
   'x-reference'?: string;
 };
@@ -23,10 +27,24 @@ export type FieldKind
     | 'integer'
     | 'number'
     | 'string'
+    | 'code'
     | 'enum'
     | 'channel'
     | 'object'
     | 'freeform';
+
+const CODE_LANGUAGES = {
+  'text/css': 'css',
+  'text/javascript': 'js',
+  'application/json': 'json',
+  'application/yaml': 'yaml',
+} as const;
+
+export type CodeLanguage = (typeof CODE_LANGUAGES)[keyof typeof CODE_LANGUAGES];
+
+/** The editor language for a string field that says what kind of text it holds. */
+export const codeLanguage = (schema: JsonSchema): CodeLanguage | undefined =>
+  (CODE_LANGUAGES as Record<string, CodeLanguage>)[schema.contentMediaType ?? ''];
 
 export const asSchema = (value: unknown): JsonSchema => (typeof value === 'object' && value !== null ? value as JsonSchema : {});
 
@@ -58,7 +76,10 @@ export function fieldKind(schema: JsonSchema): FieldKind {
     case 'number':
       return type;
     case 'string':
-      return schema['x-reference'] === 'channels' ? 'channel' : 'string';
+      if (schema['x-reference'] === 'channels') {
+        return 'channel';
+      }
+      return codeLanguage(schema) === undefined ? 'string' : 'code';
     case 'object':
       return schema.properties !== undefined ? 'object' : 'freeform';
     default:

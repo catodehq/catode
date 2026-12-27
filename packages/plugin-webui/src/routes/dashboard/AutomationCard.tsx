@@ -15,8 +15,8 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { MaterialSymbol } from '@/components/ui/MaterialSymbol';
+import { commandSummary } from '@/lib/commandSummary';
 import { createActionRunner } from '@/lib/createActionRunner';
-import { commandSummary } from '@/routes/automation/commandSummary';
 import {
   Panel,
   PanelBody,

@@ -9,10 +9,6 @@ import { ChannelCreate } from '@/routes/channels/ChannelCreate';
 import { ChannelDetail } from '@/routes/channels/ChannelDetail';
 import { ChannelsIndex } from '@/routes/channels/ChannelsIndex';
 import { ChannelsLayout } from '@/routes/channels/ChannelsLayout';
-import { CronCreate } from '@/routes/cron/CronCreate';
-import { CronDetail } from '@/routes/cron/CronDetail';
-import { CronIndex } from '@/routes/cron/CronIndex';
-import { CronLayout } from '@/routes/cron/CronLayout';
 import { Dashboard } from '@/routes/dashboard/Dashboard';
 import { LayoutCreate } from '@/routes/layouts/LayoutCreate';
 import { LayoutDetail } from '@/routes/layouts/LayoutDetail';
@@ -23,6 +19,10 @@ import { OutputCreate } from '@/routes/outputs/OutputCreate';
 import { OutputDetail } from '@/routes/outputs/OutputDetail';
 import { OutputsIndex } from '@/routes/outputs/OutputsIndex';
 import { OutputsLayout } from '@/routes/outputs/OutputsLayout';
+import { ResourceCreate } from '@/routes/resource/ResourceCreate';
+import { ResourceDetail } from '@/routes/resource/ResourceDetail';
+import { ResourceIndex } from '@/routes/resource/ResourceIndex';
+import { ResourceLayout } from '@/routes/resource/ResourceLayout';
 import { ScriptCreate } from '@/routes/scripts/ScriptCreate';
 import { ScriptDetail } from '@/routes/scripts/ScriptDetail';
 import { ScriptsIndex } from '@/routes/scripts/ScriptsIndex';
@@ -30,10 +30,6 @@ import { ScriptsLayout } from '@/routes/scripts/ScriptsLayout';
 import { PluginSettingsDetail } from '@/routes/settings/PluginSettingsDetail';
 import { SettingsIndex } from '@/routes/settings/SettingsIndex';
 import { SettingsLayout } from '@/routes/settings/SettingsLayout';
-import { WebhookCreate } from '@/routes/webhooks/WebhookCreate';
-import { WebhookDetail } from '@/routes/webhooks/WebhookDetail';
-import { WebhooksIndex } from '@/routes/webhooks/WebhooksIndex';
-import { WebhooksLayout } from '@/routes/webhooks/WebhooksLayout';
 
 const Root = (props: { children?: JSX.Element }): JSX.Element => (
   <AuthProvider>{props.children}</AuthProvider>
@@ -123,40 +119,6 @@ export function App(): JSX.Element {
           />
         </Route>
         <Route
-          path="/cron"
-          component={CronLayout}
-        >
-          <Route
-            path="/"
-            component={CronIndex}
-          />
-          <Route
-            path="/new"
-            component={CronCreate}
-          />
-          <Route
-            path="/:name"
-            component={CronDetail}
-          />
-        </Route>
-        <Route
-          path="/webhooks"
-          component={WebhooksLayout}
-        >
-          <Route
-            path="/"
-            component={WebhooksIndex}
-          />
-          <Route
-            path="/new"
-            component={WebhookCreate}
-          />
-          <Route
-            path="/:name"
-            component={WebhookDetail}
-          />
-        </Route>
-        <Route
           path="/settings"
           component={SettingsLayout}
         >
@@ -167,6 +129,23 @@ export function App(): JSX.Element {
           <Route
             path="/:plugin"
             component={PluginSettingsDetail}
+          />
+        </Route>
+        <Route
+          path="/:resource"
+          component={ResourceLayout}
+        >
+          <Route
+            path="/"
+            component={ResourceIndex}
+          />
+          <Route
+            path="/new"
+            component={ResourceCreate}
+          />
+          <Route
+            path="/:key"
+            component={ResourceDetail}
           />
         </Route>
       </Route>

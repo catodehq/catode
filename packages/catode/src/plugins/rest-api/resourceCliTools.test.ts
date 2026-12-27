@@ -161,5 +161,38 @@ describe(
         ]);
       },
     );
+
+    it(
+      'adds one verb per declared action, after the generated ones',
+      () => {
+        const gadgets = byName(resourceCliTools([
+          {
+            name: 'gadgets',
+            resources: [
+              {
+                name: 'gadgets',
+                slice: 'gadgets',
+                key: 'name',
+                actions: {
+                  wind: 'gadgets:wind',
+                  'spin-up': 'gadgets:spin-up',
+                },
+              },
+            ],
+          },
+        ])).get('gadgets');
+        const rec = recordingYargs();
+        gadgets?.builder?.(
+          rec.argv,
+          {} as never,
+        );
+        expect(rec.commands).toEqual([
+          'list',
+          'get <name>',
+          'wind <name>',
+          'spin-up <name>',
+        ]);
+      },
+    );
   },
 );

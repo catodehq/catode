@@ -324,7 +324,59 @@ describe(
     );
 
     it(
-      'fires a disabled webhook too (gating is the trigger route\'s job)',
+      'webhooks:trigger runs the command of an enabled webhook',
+      async () => {
+        await harness!.commands.execute(cmd(
+          'webhooks:create',
+          {
+            name: 'bump',
+            command: { 'counter:increment': { by: 2 } },
+          },
+        ));
+        await harness!.commands.execute(cmd(
+          'webhooks:trigger',
+          { name: 'bump' },
+        ));
+        expect(harness!.store.slice<CounterState>('counter').get().count).toBe(2);
+        expect(runs(harness!).bump?.status).toBe('success');
+      },
+    );
+
+    it(
+      'webhooks:trigger refuses a disabled webhook and runs nothing',
+      async () => {
+        await harness!.commands.execute(cmd(
+          'webhooks:create',
+          {
+            name: 'bump',
+            command: { 'counter:increment': { by: 2 } },
+            enabled: false,
+          },
+        ));
+        await expect(harness!.commands.execute(cmd(
+          'webhooks:trigger',
+          { name: 'bump' },
+        ))).rejects.toMatchObject({
+          name: 'WebhookForbiddenError',
+          component: 'plugin:webhooks',
+        });
+        expect(harness!.store.slice<CounterState>('counter').get().count).toBe(0);
+        expect(runs(harness!).bump).toBeUndefined();
+      },
+    );
+
+    it(
+      'webhooks:trigger refuses a webhook that does not exist',
+      async () => {
+        await expect(harness!.commands.execute(cmd(
+          'webhooks:trigger',
+          { name: 'ghost' },
+        ))).rejects.toMatchObject({ name: 'WebhookNotFoundError' });
+      },
+    );
+
+    it(
+      'fires a disabled webhook too (refusing one is webhooks:trigger\'s job)',
       async () => {
         await harness!.commands.execute(cmd(
           'webhooks:create',

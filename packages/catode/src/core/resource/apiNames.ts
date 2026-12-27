@@ -5,6 +5,7 @@ export const RESERVED_API_NAMES = [
   'changes',
   'commands',
   'queries',
+  'resources',
   'settings',
 ] as const;
 

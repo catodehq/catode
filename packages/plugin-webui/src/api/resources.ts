@@ -6,8 +6,6 @@ import {
 import type {
   Channel,
   Cron,
-  CronInput,
-  CronPatch,
   DeviceInfo,
   HostInfo,
   Layout,
@@ -20,6 +18,7 @@ import type {
   Notification,
   NotificationInput,
   PluginSettings,
+  ResourceDescription,
   OutputChannelBody,
   OutputEntry,
   SettingsResponse,
@@ -28,8 +27,6 @@ import type {
   ScriptPatch,
   ScriptRun,
   Webhook,
-  WebhookInput,
-  WebhookPatch,
 } from '@/api/types';
 import type {
   CommandArgs,
@@ -135,29 +132,76 @@ export const layouts = {
   ),
 };
 
+export type Entry = Record<string, unknown>;
+
+export const resources = {
+  describe: (): Promise<ResourceDescription[]> => request(
+    'GET',
+    '/resources',
+  ),
+};
+
+/** The REST routes every collection resource has, for one that is only known by name. */
+export const entries = (resource: string) => {
+  const actionPath = (
+    key: string,
+    action: string,
+  ): string => `/${resource}/${encode(key)}/${action}`;
+  return {
+    list: (): Promise<Entry[]> => request(
+      'GET',
+      `/${resource}`,
+    ),
+    create: (entry: Entry): Promise<Entry> => request(
+      'POST',
+      `/${resource}`,
+      entry,
+    ),
+    update: (
+      key: string,
+      patch: Entry,
+    ): Promise<Entry> => request(
+      'PATCH',
+      `/${resource}/${encode(key)}`,
+      patch,
+    ),
+    remove: (
+      key: string,
+      force = false,
+    ): Promise<void> => request(
+      'DELETE',
+      `/${resource}/${encode(key)}${force ? '?force=true' : ''}`,
+    ),
+    run: (
+      key: string,
+      action: string,
+    ): Promise<{ ok: true;
+      result?: unknown; }> => request(
+      'POST',
+      actionPath(
+        key,
+        action,
+      ),
+    ),
+    actionUrl: (
+      key: string,
+      action: string,
+    ): string => `${apiBaseUrl()}${actionPath(
+      key,
+      action,
+    )}`,
+  };
+};
+
 export const cron = {
   list: (): Promise<Cron[]> => request(
     'GET',
     '/cron',
   ),
-  create: (entry: CronInput): Promise<Cron> => request(
-    'POST',
-    '/cron',
-    entry,
+  fire: (name: string) => entries('cron').run(
+    name,
+    'fire',
   ),
-  update: (
-    name: string,
-    patch: CronPatch,
-  ): Promise<Cron> => request(
-    'PATCH',
-    `/cron/${encode(name)}`,
-    patch,
-  ),
-  remove: (name: string): Promise<void> => request(
-    'DELETE',
-    `/cron/${encode(name)}`,
-  ),
-  fire: (name: string) => commands.execute({ 'cron:fire': { name } }),
 };
 
 export const scripts = {
@@ -195,28 +239,10 @@ export const webhooks = {
     'GET',
     '/webhooks',
   ),
-  create: (webhook: WebhookInput): Promise<Webhook> => request(
-    'POST',
-    '/webhooks',
-    webhook,
+  trigger: (name: string) => entries('webhooks').run(
+    name,
+    'trigger',
   ),
-  update: (
-    name: string,
-    patch: WebhookPatch,
-  ): Promise<Webhook> => request(
-    'PATCH',
-    `/webhooks/${encode(name)}`,
-    patch,
-  ),
-  remove: (name: string): Promise<void> => request(
-    'DELETE',
-    `/webhooks/${encode(name)}`,
-  ),
-  trigger: (name: string): Promise<{ ok: true }> => request(
-    'POST',
-    `/webhooks/${encode(name)}/trigger`,
-  ),
-  triggerUrl: (name: string): string => `${apiBaseUrl()}/webhooks/${encode(name)}/trigger`,
 };
 
 export const settings = {

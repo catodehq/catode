@@ -13,32 +13,20 @@ import {
 } from '@/api/client';
 import { managedChannels } from '@/api/resources';
 import {
+  DeleteRefused,
   DetailBody,
   DetailHeader,
   DetailTitle,
   EmptyState,
 } from '@/components/detailView';
-import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
-import {
-  Actions,
-  Stack,
-} from '@/components/ui/flow';
+import { Stack } from '@/components/ui/flow';
 import { isManaged } from '@/lib/channels';
 import { ChannelForm } from '@/routes/channels/ChannelForm';
 import type { ChannelFormValues } from '@/routes/channels/ChannelForm';
 import { useChannels } from '@/routes/channels/context';
 import { ProvidedChannel } from '@/routes/channels/ProvidedChannel';
-import { twc } from '@/styles/twc';
-
-const RefusalTitle = twc(
-  'strong',
-  `
-    font-semibold
-    text-warn
-  `,
-);
 
 export function ChannelDetail(): JSX.Element {
   const params = useParams();
@@ -127,35 +115,17 @@ export function ChannelDetail(): JSX.Element {
                   <Card tone="danger">{removeError()}</Card>
                 </Show>
                 <Show when={refusal()}>
-                  <Card tone="warn">
-                    <Stack>
-                      <RefusalTitle>This channel is in use</RefusalTitle>
-                      <p>
-                        {refusal()}
-                        . Deleting it anyway removes it from there.
-                      </p>
-                      <Actions>
-                        <Button
-                          renderAs="button"
-                          layout="danger-solid"
-                          size="md"
-                          msIcon="delete"
-                          label="Delete anyway"
-                          onClick={() => void remove(
-                            current.name,
-                            true,
-                          )}
-                        />
-                        <Button
-                          renderAs="button"
-                          layout="secondary"
-                          size="md"
-                          label="Keep it"
-                          onClick={() => setRefusal(null)}
-                        />
-                      </Actions>
-                    </Stack>
-                  </Card>
+                  {(reasons) => (
+                    <DeleteRefused
+                      noun="channel"
+                      reasons={reasons()}
+                      onForce={() => void remove(
+                        current.name,
+                        true,
+                      )}
+                      onKeep={() => setRefusal(null)}
+                    />
+                  )}
                 </Show>
                 <Show
                   when={isManaged(current)}

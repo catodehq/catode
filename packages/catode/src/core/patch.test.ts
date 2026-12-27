@@ -108,6 +108,40 @@ describe(
 );
 
 describe(
+  'patchSchema annotations',
+  () => {
+    const annotated = patchSchema(
+      z.object({
+        name: z.string(),
+        inside: z.boolean().meta({ title: 'Inside' })
+          .default(true),
+        outside: z.boolean().default(true)
+          .meta({ title: 'Outside' }),
+      }),
+      'name',
+    );
+
+    it(
+      'keeps a field\'s annotations wherever they were put relative to its default',
+      () => {
+        const { properties } = z.toJSONSchema(
+          annotated,
+          { io: 'input' },
+        ) as { properties: Record<string, { anyOf: Record<string, unknown>[] }> };
+        expect(properties['inside']?.anyOf[0]).toEqual({
+          type: 'boolean',
+          title: 'Inside',
+        });
+        expect(properties['outside']?.anyOf[0]).toEqual({
+          type: 'boolean',
+          title: 'Outside',
+        });
+      },
+    );
+  },
+);
+
+describe(
   'applyPatch',
   () => {
     const room = {

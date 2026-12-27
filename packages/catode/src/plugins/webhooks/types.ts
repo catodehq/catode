@@ -57,6 +57,7 @@ declare module '@catode/catode/wire' {
     'webhooks:delete': { args: { name: string } };
     'webhooks:enable': { args: { name: string } };
     'webhooks:disable': { args: { name: string } };
+    'webhooks:trigger': { args: { name: string } };
     'webhooks:fire': { args: { name: string } };
   }
 }

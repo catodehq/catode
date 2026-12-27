@@ -50,11 +50,25 @@ const cronCommandSchema = z.record(
 );
 
 export const cronSchema = z.object({
-  name: cronNameSchema,
-  schedule: cronScheduleSchema,
-  command: cronCommandSchema,
-  enabled: z.boolean().default(true),
-  description: z.string().max(256).optional(),
+  name: cronNameSchema.meta({
+    title: 'Name',
+    examples: ['nightly-refresh'],
+  }),
+  schedule: cronScheduleSchema.meta({
+    title: 'Schedule',
+    description: 'A cron expression: minute, hour, day of month, month, day of week',
+    examples: ['0 3 * * *'],
+  }),
+  description: z.string().max(256)
+    .meta({ title: 'Description' })
+    .optional(),
+  enabled: z.boolean().meta({ title: 'Enabled' })
+    .default(true),
+  command: cronCommandSchema.meta({
+    title: 'Command',
+    description: 'One command with its arguments, run at every time the schedule names',
+    examples: [{ 'outputs:refresh': { output: 'main' } }],
+  }),
 });
 
 export const cronPatchSchema = patchSchema(
@@ -76,6 +90,13 @@ export const cronResource: ResourceDescriptor = {
   bodySchema: {
     create: cronSchema,
     update: cronPatchSchema,
+  },
+  actions: { fire: 'cron:fire' },
+  page: {
+    label: 'Cron',
+    noun: 'cron',
+    icon: 'schedule',
+    summary: 'schedule',
   },
 };
 

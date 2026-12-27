@@ -9,6 +9,7 @@ import {
   EmptyState,
 } from '@/components/detailView';
 import { SchemaForm } from '@/components/schemaForm/SchemaForm';
+import { Muted } from '@/components/ui/text';
 import { asSchema } from '@/lib/jsonSchema';
 import { useSettings } from '@/routes/settings/context';
 
@@ -49,6 +50,9 @@ export function PluginSettingsDetail(): JSX.Element {
               <DetailTitle>{current.name}</DetailTitle>
             </DetailHeader>
             <DetailBody>
+              <Show when={Object.keys(asSchema(current.schema).properties ?? {}).length === 0}>
+                <Muted>This plugin declares no settings fields.</Muted>
+              </Show>
               <SchemaForm
                 schema={asSchema(current.schema)}
                 value={current.values}
