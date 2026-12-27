@@ -21,7 +21,7 @@ export type CollectionResource = ResourceBase & {
   };
   /** The delete command takes `force: true` to run past its guards. Transports offer it (`?force=true`, `--force`). */
   forceDelete?: boolean;
-  /** Commands that act on one entry, keyed by the name transports offer them under (`fire`). Each is called with the entry's key and nothing else. */
+  /** Commands that act on one entry, keyed by the name transports offer them under (`fire`). Each is called with the entry's key and nothing else, so every other argument of the command has to be one that can be left out; a resource with a command that needs more is not mounted. */
   actions?: Record<string, string>;
   /** Asks a client that draws pages (the web UI) for a list and a form of this resource, built from the schemas of its commands. */
   page?: ResourcePage;

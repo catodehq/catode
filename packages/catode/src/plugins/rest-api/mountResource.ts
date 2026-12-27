@@ -4,6 +4,7 @@ import type { PluginContext } from '@/core/plugin';
 import {
   ACTION_NAME_RULE,
   invalidActionName,
+  takesKeyAlone,
 } from '@/core/resource';
 import type {
   CollectionResource,
@@ -250,6 +251,28 @@ function assertCommandsRegistered(
         name: 'ResourceCommandMissingError',
         component: 'resource',
         message: `Resource '${descriptor.name}' of plugin '${owner}' declares ${action} command '${name}', which is not registered`,
+        metadata: {
+          plugin: owner,
+          resource: descriptor.name,
+          action,
+          command: name,
+        },
+      });
+    }
+  }
+  for (const [
+    action,
+    name,
+  ] of Object.entries(descriptor.actions ?? {})) {
+    const definition = context.commands.getDefinition(name);
+    if (definition !== undefined && !takesKeyAlone(
+      definition.schema,
+      descriptor.key,
+    )) {
+      throw createError({
+        name: 'ResourceCommandInvalidError',
+        component: 'resource',
+        message: `Resource '${descriptor.name}' of plugin '${owner}' declares action '${action}' with command '${name}', which cannot be called with the entry's ${descriptor.key} alone: the command of an action takes '${descriptor.key}' and no other argument it requires`,
         metadata: {
           plugin: owner,
           resource: descriptor.name,

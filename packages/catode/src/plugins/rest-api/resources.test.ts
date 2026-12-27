@@ -114,6 +114,28 @@ function roomsPlugin(resource: CollectionResource = roomsResource): Plugin {
         handler: ({ name }) => ({ rang: name }),
       });
       context.commands.register({
+        name: 'rooms:book',
+        schema: z.object({
+          name: z.string(),
+          until: z.string(),
+        }),
+        handler: () => undefined,
+      });
+      context.commands.register({
+        name: 'rooms:sweep',
+        schema: z.object({ room: z.string() }),
+        handler: () => undefined,
+      });
+      context.commands.register({
+        name: 'rooms:air',
+        schema: z.object({
+          name: z.string(),
+          minutes: z.number().default(10),
+          note: z.string().optional(),
+        }),
+        handler: ({ minutes }) => ({ minutes }),
+      });
+      context.commands.register({
         name: 'rooms:lock',
         requiredRole: 'admin',
         schema: z.object({ name: z.string() }),
@@ -449,6 +471,62 @@ describe(
                 resource: 'rooms',
                 action,
               },
+            });
+          },
+        );
+
+        it(
+          'whose command needs more than the key stops the start and names the plugin',
+          async () => {
+            await expect(start({
+              resource: {
+                ...roomsResource,
+                actions: { book: 'rooms:book' },
+              },
+            })).rejects.toMatchObject({
+              name: 'ResourceCommandInvalidError',
+              message: expect.stringContaining('cannot be called with the entry\'s name alone') as string,
+              metadata: {
+                plugin: 'rooms',
+                resource: 'rooms',
+                action: 'book',
+                command: 'rooms:book',
+              },
+            });
+          },
+        );
+
+        it(
+          'whose command names the key differently stops the start',
+          async () => {
+            await expect(start({
+              resource: {
+                ...roomsResource,
+                actions: { sweep: 'rooms:sweep' },
+              },
+            })).rejects.toMatchObject({
+              name: 'ResourceCommandInvalidError',
+              metadata: { action: 'sweep' },
+            });
+          },
+        );
+
+        it(
+          'may have a command with further arguments when each can be left out',
+          async () => {
+            const server = await start({
+              resource: {
+                ...roomsResource,
+                actions: { air: 'rooms:air' },
+              },
+            });
+            const response = await server.inject({
+              method: 'POST',
+              url: '/api/v1/rooms/attic/air',
+            });
+            expect(response.json()).toEqual({
+              ok: true,
+              result: { minutes: 10 },
             });
           },
         );
