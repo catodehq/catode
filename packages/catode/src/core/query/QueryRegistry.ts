@@ -1,4 +1,5 @@
 import type { Role } from '@/core/auth';
+import { parseStrictly } from '@/core/parseStrictly';
 import type { Store } from '@/core/storage';
 import {
   describeIssues,
@@ -117,7 +118,10 @@ export class QueryRegistry {
         metadata: { query: name },
       });
     }
-    const parsed = definition.schema.safeParse(args);
+    const parsed = parseStrictly(
+      definition.schema,
+      args,
+    );
     if (!parsed.success) {
       throw createError({
         name: 'InvalidQueryArgsError',

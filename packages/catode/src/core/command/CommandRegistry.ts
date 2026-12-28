@@ -1,5 +1,6 @@
 import { hasRole } from '@/core/auth';
 import type { Role } from '@/core/auth';
+import { parseStrictly } from '@/core/parseStrictly';
 import {
   describeIssues,
   describeValue,
@@ -111,7 +112,10 @@ export class CommandRegistry {
         },
       });
     }
-    const result = definition.schema.safeParse(args);
+    const result = parseStrictly(
+      definition.schema,
+      args,
+    );
     if (!result.success) {
       throw createError({
         name: 'InvalidCommandArgsError',
@@ -189,7 +193,10 @@ export class CommandRegistry {
           });
           return;
         }
-        const result = definition.schema.safeParse(args);
+        const result = parseStrictly(
+          definition.schema,
+          args,
+        );
         if (!result.success) {
           for (const issue of result.error.issues) {
             ctx.addIssue({

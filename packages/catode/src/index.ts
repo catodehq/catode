@@ -109,6 +109,7 @@ export {
   patchSchema,
 } from './core/patch';
 export type { PatchOf } from './core/patch';
+export { parseStrictly } from './core/parseStrictly';
 
 export {
   ROLES,

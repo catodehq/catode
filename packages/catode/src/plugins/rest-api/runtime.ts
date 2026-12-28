@@ -9,11 +9,10 @@ import type {
   FastifyError,
   FastifyInstance,
   FastifyReply,
+  FastifySchemaCompiler,
+  FastifySchemaValidationError,
 } from 'fastify';
-import {
-  serializerCompiler,
-  validatorCompiler,
-} from 'fastify-type-provider-zod';
+import { serializerCompiler } from 'fastify-type-provider-zod';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { describeAccess } from '@/core/auth';
 import type { AuthResult } from '@/core/auth';
@@ -24,6 +23,7 @@ import type {
   HttpRequest,
   HttpServer,
 } from '@/core/http';
+import { parseStrictly } from '@/core/parseStrictly';
 import type { PluginContext } from '@/core/plugin';
 import { parseQuery } from '@/core/query';
 import {
@@ -63,7 +63,7 @@ export async function buildServer(
   context.onCleanup(async () => {
     await fastify.close();
   });
-  fastify.setValidatorCompiler(validatorCompiler);
+  fastify.setValidatorCompiler(requestValidator);
   fastify.setSerializerCompiler(serializerCompiler);
 
   if (config.cors !== false) {
@@ -519,6 +519,35 @@ function firstKey(body: unknown): string | undefined {
     ? Object.keys(body)[0]
     : undefined;
 }
+
+function validationErrors(error: z.ZodError): FastifySchemaValidationError[] {
+  return error.issues.map(({
+    path,
+    code,
+    message,
+    ...params
+  }) => ({
+    keyword: code ?? 'custom',
+    instancePath: `/${path.join('/')}`,
+    schemaPath: `#/${path.join('/')}/${code}`,
+    message,
+    params,
+  }));
+}
+
+// A body is checked like a command's args: a key the route's schema would drop is refused.
+const requestValidator: FastifySchemaCompiler<z.ZodType> = ({
+  schema,
+  httpPart,
+}) => (data: unknown) => {
+  const result = httpPart === 'body'
+    ? parseStrictly(
+        schema,
+        data,
+      )
+    : schema.safeParse(data);
+  return result.success ? { value: result.data } : { error: validationErrors(result.error) };
+};
 
 type ErrorIssue = {
   in: string;

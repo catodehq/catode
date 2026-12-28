@@ -210,6 +210,22 @@ describe(
     );
 
     it(
+      'refuses an argument the query does not declare',
+      () => {
+        registerFree();
+        const error = caught(() => read(
+          'rooms:free',
+          { flor: 2 },
+        ));
+        expect(error).toMatchObject({
+          name: 'InvalidQueryArgsError',
+          message: '[query] Invalid args for query \'rooms:free\': Unknown key: \'flor\'',
+          cause: expect.any(z.ZodError),
+        });
+      },
+    );
+
+    it(
       'refuses a select that returns a promise',
       () => {
         harness.queries.register({

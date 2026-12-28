@@ -585,6 +585,96 @@ describe(
         );
 
         it(
+          'refuses a field the create command does not take, instead of dropping it',
+          async () => {
+            const server = await start();
+            const response = await server.inject({
+              method: 'POST',
+              url: '/api/v1/rooms',
+              payload: {
+                name: 'attic',
+                nots: 'under the roof',
+              },
+            });
+            expect(response.statusCode).toBe(400);
+            expect(response.json()).toMatchObject({
+              error: {
+                code: 'invalid_request',
+                message: 'Unknown key: \'nots\'',
+                issues: [
+                  {
+                    in: 'body',
+                    path: [],
+                    message: 'Unknown key: \'nots\'',
+                  },
+                ],
+              },
+            });
+            const list = await server.inject({
+              method: 'GET',
+              url: '/api/v1/rooms',
+            });
+            expect(list.json()).toEqual([]);
+          },
+        );
+
+        it(
+          'refuses a field a patch does not take',
+          async () => {
+            const server = await start();
+            const response = await server.inject({
+              method: 'PATCH',
+              url: '/api/v1/rooms/attic',
+              payload: { opn: false },
+            });
+            expect(response.statusCode).toBe(400);
+            expect(response.json()).toMatchObject({
+              error: {
+                code: 'invalid_request',
+                issues: [
+                  {
+                    in: 'body',
+                    path: [],
+                    message: 'Unknown key: \'opn\'',
+                  },
+                ],
+              },
+            });
+          },
+        );
+
+        it(
+          'refuses an undeclared argument of a command sent to POST /commands, with the place it is in',
+          async () => {
+            const server = await start();
+            const response = await server.inject({
+              method: 'POST',
+              url: '/api/v1/commands',
+              payload: {
+                'rooms:update': {
+                  name: 'attic',
+                  patch: { opn: false },
+                },
+              },
+            });
+            expect(response.statusCode).toBe(400);
+            expect(response.json()).toMatchObject({
+              error: {
+                code: 'invalid_command_args',
+                message: 'Invalid args for command \'rooms:update\': patch: Unknown key: \'opn\'',
+                issues: [
+                  {
+                    in: 'body',
+                    path: ['patch'],
+                    message: 'Unknown key: \'opn\'',
+                  },
+                ],
+              },
+            });
+          },
+        );
+
+        it(
           'is checked in the route against the patch of the update command, so an issue names the field as the caller sent it',
           async () => {
             const server = await start();

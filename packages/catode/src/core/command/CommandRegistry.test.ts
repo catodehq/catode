@@ -14,6 +14,7 @@ import {
   cmd,
   CommandRegistry,
 } from './CommandRegistry';
+import type { Command } from './types';
 
 declare module '@catode/catode/wire' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
@@ -255,6 +256,61 @@ describe(
     );
 
     it(
+      'execute refuses an argument the command does not declare, and does not run the handler',
+      async () => {
+        const registry = new CommandRegistry();
+        const handler = vi.fn();
+        registry.register({
+          name: 'restart',
+          schema: z.object({ service: z.string().optional() }),
+          handler,
+        });
+        const error: unknown = await registry.execute({ restart: { servic: 'webui' } }).catch((caught: unknown) => caught);
+        expect(error).toMatchObject({
+          name: 'InvalidCommandArgsError',
+          message: '[command] Invalid args for command \'restart\': Unknown key: \'servic\'',
+          cause: {
+            issues: [
+              {
+                code: 'unrecognized_keys',
+                path: [],
+              },
+            ],
+          },
+        });
+        expect(handler).not.toHaveBeenCalled();
+      },
+    );
+
+    it(
+      'execute refuses an undeclared argument before any guard is asked',
+      async () => {
+        const registry = new CommandRegistry();
+        const guard = vi.fn();
+        registry.register({
+          name: 'managed-channels:delete',
+          schema: z.object({
+            name: z.string(),
+            force: z.boolean().optional(),
+          }),
+          handler: () => undefined,
+        });
+        registry.guard(
+          'managed-channels:delete',
+          guard,
+        );
+        const misspelled: Command = {
+          'managed-channels:delete': {
+            name: 'news',
+            forse: true,
+          },
+        };
+        await expect(registry.execute(misspelled)).rejects.toThrow(/Unknown key: 'forse'/);
+        expect(guard).not.toHaveBeenCalled();
+      },
+    );
+
+    it(
       'execute throws when value is not a plain object',
       async () => {
         const registry = new CommandRegistry();
@@ -366,6 +422,26 @@ describe(
                 message: issue.message,
               }));
         };
+
+        it(
+          'refuses an argument the command does not declare, under the command\'s name',
+          () => {
+            expect(issuesFor(
+              registryWithGreet(),
+              {
+                greet: {
+                  who: 'you',
+                  loudly: true,
+                },
+              },
+            )).toEqual([
+              {
+                path: ['greet'],
+                message: 'Unknown key: \'loudly\'',
+              },
+            ]);
+          },
+        );
 
         it(
           'accepts a command execute would run, without running it',
