@@ -1,5 +1,6 @@
 import type { Plugin } from '@/core/plugin';
 import { API_PREFIX } from './apiPrefix';
+import { commandTool } from './commandTool';
 import { restApiConfigSchema } from './configSchema';
 import { queryTool } from './queryTool';
 import type { RestApiConfig } from './types';
@@ -8,7 +9,10 @@ export const restApiPlugin: Plugin<RestApiConfig> = {
   name: 'rest-api',
   configSchema: restApiConfigSchema,
   dependencies: ['addresses'],
-  tools: [queryTool],
+  tools: [
+    commandTool,
+    queryTool,
+  ],
 
   async onStart(context) {
     const config = context.config;

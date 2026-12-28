@@ -44,6 +44,40 @@ export async function runRequest(
   );
 }
 
+/** Sends one command or query to its RPC endpoint and prints the `result` of the response. */
+export async function runOperation(
+  ctx: ToolContext,
+  path: '/commands' | '/queries',
+  name: string,
+  rawArgs: string,
+  json: boolean,
+): Promise<void> {
+  const args = parseJsonObject(
+    rawArgs,
+    'args',
+  );
+  if (args === undefined) {
+    return;
+  }
+  const gateway = await gatewayClient(ctx.argv);
+  const response = await gateway.request(
+    path,
+    {
+      method: 'POST',
+      body: { [name]: args },
+    },
+  );
+  await emit(
+    response.ok
+      ? {
+          ok: true,
+          data: (response.data as { result?: unknown }).result,
+        }
+      : response,
+    json,
+  );
+}
+
 export async function emit(
   result: GatewayResult,
   json: boolean,

@@ -2,12 +2,10 @@ import type {
   Tool,
   ToolContext,
 } from '@/cli';
-import { gatewayClient } from './client';
 import {
   asJson,
-  emit,
   jsonOption,
-  parseJsonObject,
+  runOperation,
   runRequest,
 } from './cliOutput';
 
@@ -61,28 +59,11 @@ async function runQuery(
     );
     return;
   }
-  const args = parseJsonObject(
-    rawArgs,
-    'args',
-  );
-  if (args === undefined) {
-    return;
-  }
-  const gateway = await gatewayClient(ctx.argv);
-  const response = await gateway.request(
+  await runOperation(
+    ctx,
     '/queries',
-    {
-      method: 'POST',
-      body: { [name]: args },
-    },
-  );
-  await emit(
-    response.ok
-      ? {
-          ok: true,
-          data: (response.data as { result: unknown }).result,
-        }
-      : response,
+    name,
+    rawArgs,
     json,
   );
 }
