@@ -109,7 +109,7 @@ export const authPlugin: Plugin<AuthConfig> = {
     // command accepts a caller-supplied id/tokenHash/role via POST /commands.
     context.commands.register({
       name: 'auth:request',
-      description: 'Register a client pairing request (lands pending until approved)',
+      description: 'Create an access request, which an admin can approve or reject',
       requiredRole: 'admin',
       schema: accessRequestSchema,
       handler: (input) => {
@@ -138,7 +138,7 @@ export const authPlugin: Plugin<AuthConfig> = {
 
     context.commands.register({
       name: 'auth:approve',
-      description: 'Approve a pending client, optionally overriding the requested role',
+      description: 'Approve an access request. Set `role` to grant a different role than the requested one.',
       requiredRole: 'admin',
       schema: approveSchema,
       handler: ({
@@ -159,7 +159,7 @@ export const authPlugin: Plugin<AuthConfig> = {
 
     context.commands.register({
       name: 'auth:reject',
-      description: 'Reject (delete) a pending client pairing request',
+      description: 'Reject and delete an access request',
       requiredRole: 'admin',
       schema: z.object({ id: clientIdSchema }),
       handler: ({ id }) => {
@@ -173,7 +173,7 @@ export const authPlugin: Plugin<AuthConfig> = {
 
     context.commands.register({
       name: 'auth:revoke',
-      description: 'Revoke an approved client (its token stops authenticating)',
+      description: 'Revoke the access of a client. Its token becomes invalid.',
       requiredRole: 'admin',
       schema: z.object({ id: clientIdSchema }),
       handler: ({ id }) => {

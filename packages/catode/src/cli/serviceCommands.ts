@@ -87,7 +87,7 @@ export function addServiceCommands(
   return yargs
     .command(
       'install',
-      `Install ${unit} as a systemd user service, enable it at boot and start it. Run it again to rewrite the unit.`,
+      `Install ${unit} as a systemd user service that starts at boot, and start it. Run this again to update the service file.`,
       (sub) => sub,
       reporting(async (host) => {
         const outcome = await installService(
@@ -111,7 +111,7 @@ export function addServiceCommands(
     )
     .command(
       'uninstall',
-      `Stop ${unit}, disable it and delete the unit`,
+      `Stop and remove ${unit}`,
       (sub) => sub,
       reporting(async (host) => {
         write(await uninstallService(
@@ -137,7 +137,7 @@ export function addServiceCommands(
     )
     .command(
       'stop',
-      `Stop ${unit} until the next boot or start`,
+      `Stop ${unit}. It starts again at the next boot.`,
       (sub) => sub,
       reporting(async (host) => {
         await controlService(
@@ -177,14 +177,14 @@ export function addServiceCommands(
     )
     .command(
       'logs',
-      `Show the output of ${unit} from the journal`,
+      `Show the log of ${unit}`,
       (sub) => sub
         .option(
           'lines',
           {
             type: 'number',
             default: 100,
-            describe: 'How many past lines to show',
+            describe: 'Number of previous lines to show',
           },
         )
         .option(
@@ -192,7 +192,7 @@ export function addServiceCommands(
           {
             type: 'boolean',
             default: true,
-            describe: 'Keep printing new lines (--no-follow to print and exit)',
+            describe: 'Show new lines as they are logged. Use --no-follow to exit after printing.',
           },
         ),
       reporting((

@@ -152,7 +152,7 @@ export class Scheduler implements SchedulerApi {
   registerCommands(commands: CommandRegistry): void {
     commands.register({
       name: 'scheduler:cancel',
-      description: 'Cancel a scheduled one-off timer by id',
+      description: 'Cancel a timer',
       schema: z.object({ id: z.string().min(1) }),
       handler: ({ id }) => {
         this.cancel(id);

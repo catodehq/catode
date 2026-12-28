@@ -32,7 +32,7 @@ export const managedChannelsResource: ResourceDescriptor = {
   name: 'managed-channels',
   slice: 'managed-channels',
   key: 'name',
-  description: 'Channels (web pages) managed in catode, as opposed to those a plugin provides',
+  description: 'Channels created by users. Doesn\'t include channels from other plugins.',
   keySchema: channelNameSchema,
   commands: {
     create: 'managed-channels:create',
@@ -94,7 +94,7 @@ export const managedChannelsPlugin: Plugin = {
 
     context.commands.register({
       name: 'managed-channels:create',
-      description: 'Create a new channel',
+      description: 'Create a channel',
       schema: managedChannelSchema,
       handler: (channel) => {
         if (slice.get()[channel.name] !== undefined) {
@@ -114,7 +114,7 @@ export const managedChannelsPlugin: Plugin = {
 
     context.commands.register({
       name: 'managed-channels:update',
-      description: 'Update a channel by name (patch; name itself is immutable)',
+      description: 'Update a channel. Only the specified fields change. The name can\'t be changed.',
       schema: z.object({
         name: channelNameSchema,
         patch: managedChannelPatchSchema,
@@ -145,7 +145,7 @@ export const managedChannelsPlugin: Plugin = {
 
     context.commands.register({
       name: 'managed-channels:delete',
-      description: 'Delete a channel. Refused while something shows it, unless `force` is set: then it is removed there too',
+      description: 'Delete a channel. A channel that is in use is only deleted if `force` is set. It is then also removed from where it is used.',
       schema: z.object({
         name: channelNameSchema,
         force: z.boolean().optional(),

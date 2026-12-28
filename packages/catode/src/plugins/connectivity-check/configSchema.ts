@@ -14,7 +14,7 @@ const targetSchema = z
 export const connectivityCheckConfigSchema = z.object({
   every: intervalSchema.optional().meta({
     title: 'Check interval',
-    description: 'How often the gateway pings the targets to see whether its host reaches the internet, as a duration (`30s`, `1m`). Counted from the start of the gateway. Unset: nothing is checked and no notice is shown.',
+    description: 'Interval between checks, for example `30s` or `1m`. If not set, the connection is not checked.',
   }),
   targets: z
     .array(targetSchema)
@@ -25,6 +25,6 @@ export const connectivityCheckConfigSchema = z.object({
     ])
     .meta({
       title: 'Targets',
-      description: 'The hosts a check pings, each a host name or an IP address. The host is online when one of them answers.',
+      description: 'Hostnames or IP addresses to ping. The computer is online if at least one of them responds.',
     }),
 });

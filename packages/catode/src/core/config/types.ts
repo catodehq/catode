@@ -7,12 +7,12 @@ export const coreConfigSchema = z.object({
   'plugins-dir': z
     .string()
     .optional()
-    .describe('Where installed plugins live (`catode plugins install`). Defaults to `<data-dir>/plugins`. Plugins are code that runs with the service\'s privileges, so a hardened install points this at a directory the service user cannot write.'),
+    .describe('Directory of the installed plugins. The default is `<data-dir>/plugins`. Plugins run with the permissions of the gateway. For additional security, use a directory that the user of the gateway can\'t write to.'),
   name: z
     .string()
     .min(1)
     .optional()
-    .describe('Instance/device name identifying this catode (MQTT topics, host-info); independent of the OS hostname, defaults to it when omitted.'),
+    .describe('Name of this gateway, for example in MQTT topics. The default is the hostname of the computer.'),
   logger: z
     .object({
       level: z.enum([

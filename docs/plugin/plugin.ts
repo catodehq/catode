@@ -13,11 +13,11 @@ import { serveSite } from './serve';
 const configSchema = z.object({
   host: z.string().default('127.0.0.1').meta({
     title: 'Bind host',
-    description: 'Interface the docs server listens on.',
+    description: 'IP address that the documentation server listens on',
   }),
   port: z.number().int().min(1).max(65_535).default(5042).meta({
     title: 'Port',
-    description: 'TCP port the docs server listens on.',
+    description: 'Port of the documentation server',
   }),
 });
 
@@ -32,7 +32,7 @@ const urlHost = (host: string): string => (host.includes(':') ? `[${host}]` : ho
 
 const docsTool: Tool = {
   name: 'docs',
-  description: 'Serve this documentation from this machine, for the version that is installed',
+  description: 'Serve the documentation for the installed version',
   service: { description: 'catode docs' },
   async run(
     _argv,

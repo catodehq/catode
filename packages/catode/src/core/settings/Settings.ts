@@ -206,7 +206,7 @@ export class Settings {
   registerCommands(commands: CommandRegistry): void {
     commands.register({
       name: 'settings:set',
-      description: 'Update settings for a plugin (validated against schema)',
+      description: 'Change the settings of a plugin',
       requiredRole: 'admin',
       schema: z.object({
         plugin: z.string(),

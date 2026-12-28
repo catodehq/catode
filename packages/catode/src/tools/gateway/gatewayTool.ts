@@ -7,35 +7,35 @@ const EXIT_DEADLINE_MS = 5000;
 
 export const gatewayTool: Tool = {
   name: 'gateway',
-  description: 'Run the catode service (the long-running display gateway)',
+  description: 'Run the gateway',
   service: { description: 'catode gateway' },
   builder: (yargs) => yargs
     .option(
       'config',
       {
         type: 'string',
-        describe: 'Path to a JSON config file',
+        describe: 'Path to the configuration file',
       },
     )
     .option(
       'data-dir',
       {
         type: 'string',
-        describe: 'Directory for persisted state, screenshots, and runtime schemas',
+        describe: 'Directory for state, screenshots and generated schemas',
       },
     )
     .option(
       'plugins-dir',
       {
         type: 'string',
-        describe: 'Directory holding installed plugins (default: <data-dir>/plugins)',
+        describe: 'Directory of the installed plugins (default: <data-dir>/plugins)',
       },
     )
     .option(
       'name',
       {
         type: 'string',
-        describe: 'Instance/device name (MQTT topics, host-info); defaults to the OS hostname',
+        describe: 'Name of this gateway, for example in MQTT topics (default: the hostname)',
       },
     )
     .option(
@@ -47,14 +47,14 @@ export const gatewayTool: Tool = {
           'warn',
           'error',
         ] as const,
-        describe: 'pino log level',
+        describe: 'Log level',
       },
     )
     .option(
       'logger.pretty',
       {
         type: 'boolean',
-        describe: 'Pretty-print logs via pino-pretty',
+        describe: 'Format the log for reading in a terminal',
       },
     ),
   async run(

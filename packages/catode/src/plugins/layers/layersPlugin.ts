@@ -15,7 +15,7 @@ export const layersResource: ResourceDescriptor = {
   name: 'layers',
   slice: 'layers',
   key: 'name',
-  description: 'What plugins draw above the layouts on every display',
+  description: 'Content that plugins show on top of the layouts',
   keySchema: layerRefSchema,
 };
 

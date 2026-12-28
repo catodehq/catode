@@ -7,11 +7,11 @@
       "type": "string"
     },
     "plugins-dir": {
-      "description": "Where installed plugins live (`catode plugins install`). Defaults to `<data-dir>/plugins`. Plugins are code that runs with the service's privileges, so a hardened install points this at a directory the service user cannot write.",
+      "description": "Directory of the installed plugins. The default is `<data-dir>/plugins`. Plugins run with the permissions of the gateway. For additional security, use a directory that the user of the gateway can't write to.",
       "type": "string"
     },
     "name": {
-      "description": "Instance/device name identifying this catode (MQTT topics, host-info); independent of the OS hostname, defaults to it when omitted.",
+      "description": "Name of this gateway, for example in MQTT topics. The default is the hostname of the computer.",
       "type": "string",
       "minLength": 1
     },
@@ -45,12 +45,12 @@
         "enabled": {
           "default": false,
           "title": "Enable authentication",
-          "description": "Require an approved client token (or a loopback connection) for the REST API. Off by default — exposure is otherwise the proxy/host-binding's job.",
+          "description": "Require an access token for the REST API and for renderer connections. Connections from `trustedNetworks` don't need a token. If disabled, everyone who can reach the gateway has full access.",
           "type": "boolean"
         },
         "trustedNetworks": {
           "title": "Trusted source networks",
-          "description": "Per-role CIDR allowlists: a direct connection (no X-Forwarded-* header) whose peer address falls in a role's ranges is granted that role without a token — the bootstrap path. Default: loopback → admin (so the first client is approved on the box). Extend admin (or add operator/viewer ranges) for trusted subnets, e.g. a Docker network. Empty admin = require a token even locally. A request carrying forwarding headers never qualifies (the peer is a proxy, not the client). Most-privileged matching network wins.",
+          "description": "IP ranges in CIDR notation that get a role without a token, for example a Docker network. By default, connections from the same computer have the role `admin`. Set `admin` to an empty list to require a token for them too. If an address matches several roles, it gets the one with the most permissions. Requests that were forwarded by a proxy only match if the proxy is listed in `trustProxy`.",
           "default": {},
           "type": "object",
           "properties": {
@@ -90,7 +90,7 @@
         "connectTimeoutMs": {
           "default": 5000,
           "title": "Connect timeout",
-          "description": "TLS connect timeout (ms) for `certs:import` URL fetches",
+          "description": "Connection timeout of `certs:import` in milliseconds",
           "type": "integer",
           "minimum": 100,
           "maximum": 60000
@@ -103,7 +103,7 @@
       "properties": {
         "every": {
           "title": "Check interval",
-          "description": "How often the gateway pings the targets to see whether its host reaches the internet, as a duration (`30s`, `1m`). Counted from the start of the gateway. Unset: nothing is checked and no notice is shown.",
+          "description": "Interval between checks, for example `30s` or `1m`. If not set, the connection is not checked.",
           "type": "string",
           "minLength": 1
         },
@@ -113,7 +113,7 @@
             "8.8.8.8"
           ],
           "title": "Targets",
-          "description": "The hosts a check pings, each a host name or an IP address. The host is online when one of them answers.",
+          "description": "Hostnames or IP addresses to ping. The computer is online if at least one of them responds.",
           "minItems": 1,
           "type": "array",
           "items": {
@@ -128,19 +128,19 @@
       "properties": {
         "enabled": {
           "title": "Enabled",
-          "description": "Set to false to disable the dev-http server",
+          "description": "Enable the server for developer tools",
           "type": "boolean"
         },
         "host": {
           "default": "127.0.0.1",
           "title": "Listen address",
-          "description": "TCP host the dev-http server binds to",
+          "description": "IP address that the server listens on",
           "type": "string"
         },
         "port": {
           "default": 5099,
           "title": "Port",
-          "description": "TCP port the dev-http server listens on",
+          "description": "Port of the server",
           "type": "integer",
           "minimum": 1,
           "maximum": 65535
@@ -153,13 +153,13 @@
       "properties": {
         "reboot": {
           "title": "Reboot",
-          "description": "The shell command the `host-control:reboot` command runs, for example `sudo /sbin/reboot`. Unset: the command does not exist.",
+          "description": "Shell command that restarts the computer, for example `sudo /sbin/reboot`. If not set, the command `host-control:reboot` is not available.",
           "type": "string",
           "minLength": 1
         },
         "shutdown": {
           "title": "Shut down",
-          "description": "The shell command the `host-control:shutdown` command runs, for example `sudo /sbin/shutdown -P now`. Unset: the command does not exist.",
+          "description": "Shell command that shuts down the computer, for example `sudo /sbin/shutdown -P now`. If not set, the command `host-control:shutdown` is not available.",
           "type": "string",
           "minLength": 1
         }
@@ -172,12 +172,12 @@
         "network": {
           "default": {},
           "title": "Network",
-          "description": "Network interface introspection.",
+          "description": "Network interface options",
           "type": "object",
           "properties": {
             "interface": {
               "title": "Primary network interface",
-              "description": "Name of the interface to flag as `primary` in the host-info network snapshot. When unset, the plugin reads the default-route interface from the path in `paths.route` (Linux only); falls back to a wired-over-wireless name-prefix heuristic otherwise.",
+              "description": "Name of the primary network interface. By default, this is the interface of the default route in `paths.route`. If there is none, it is detected by name, and wired interfaces are preferred.",
               "type": "string",
               "minLength": 1
             }
@@ -187,24 +187,24 @@
         "paths": {
           "default": {},
           "title": "Source paths",
-          "description": "Filesystem paths host-info reads at boot. Leave unset to use the Linux/Pi defaults (best-effort, degrade on absence); set one to point at an alternative location (then it must be readable, or boot fails).",
+          "description": "Files that contain information about the computer. The default files are optional. If you set a different path, the file must be readable, otherwise the gateway doesn't start.",
           "type": "object",
           "properties": {
             "cpuinfo": {
               "title": "CPU info file path",
-              "description": "Source of CPU descriptor fields (`model name`, `Hardware`, `Model`). Unset → the Linux `/proc/cpuinfo` (absent on non-Linux → base CPU info only). Set this to read an alternative location; a set-but-unreadable path fails the boot.",
+              "description": "File with CPU information. The default is `/proc/cpuinfo`.",
               "type": "string",
               "minLength": 1
             },
             "cid": {
               "title": "SD card CID file path",
-              "description": "Source of the SD card CID register. Unset → the Raspberry Pi `/sys/block/mmcblk0/device/cid` (absent → `sd: null`). Set this for boards with a different MMC block name (`mmcblk1`, etc.); a set-but-unreadable path fails the boot.",
+              "description": "File with the ID of the SD card (CID). The default is `/sys/block/mmcblk0/device/cid`. Change it if the SD card has a different device name, for example `mmcblk1`.",
               "type": "string",
               "minLength": 1
             },
             "route": {
               "title": "Route table file path",
-              "description": "Source of the routing table used for primary-interface detection. Unset → the Linux `/proc/net/route` (absent → name-prefix heuristic). Set this to read an alternative location; a set-but-unreadable path fails the boot.",
+              "description": "File with the routing table, which is used to find the primary network interface. The default is `/proc/net/route`.",
               "type": "string",
               "minLength": 1
             }
@@ -220,13 +220,13 @@
         "enabled": {
           "default": false,
           "title": "Enabled",
-          "description": "Set to true to enable the mock renderer",
+          "description": "Enable the simulated renderer",
           "type": "boolean"
         },
         "url": {
           "default": "ws://127.0.0.1:5100/",
           "title": "Bridge URL",
-          "description": "WebSocket URL of the renderer bridge to connect to",
+          "description": "WebSocket URL of the gateway",
           "type": "string",
           "format": "uri"
         }
@@ -239,40 +239,40 @@
         "enabled": {
           "default": false,
           "title": "Enabled",
-          "description": "Set to true to connect to the broker and start the MQTT bridge",
+          "description": "Connect to the MQTT broker",
           "type": "boolean"
         },
         "broker": {
           "default": "mqtt://127.0.0.1:1883",
           "title": "Broker URL",
-          "description": "MQTT broker URL (mqtt://, mqtts://, ws://, wss://)",
+          "description": "URL of the MQTT broker. Supports `mqtt://`, `mqtts://`, `ws://` and `wss://`.",
           "type": "string"
         },
         "username": {
           "title": "Username",
-          "description": "Broker username (optional)",
+          "description": "Username for the broker",
           "type": "string"
         },
         "password": {
           "title": "Password",
-          "description": "Broker password (optional)",
+          "description": "Password for the broker",
           "type": "string"
         },
         "clientId": {
           "title": "Client ID",
-          "description": "MQTT client id; defaults to `catode-<deviceName>` when unset",
+          "description": "MQTT client ID. The default is `catode-<name>`, with the `name` of the gateway.",
           "type": "string"
         },
         "baseTopic": {
           "default": "catode",
           "title": "Base topic",
-          "description": "Topic-tree root; the full root is `<baseTopic>/<deviceName>`",
+          "description": "Prefix of all topics. Topics start with `<baseTopic>/<name>`, with the `name` of the gateway.",
           "type": "string"
         },
         "state": {
           "default": [],
           "title": "Published state slices",
-          "description": "Allowlist of store slice names to publish (retained) under `<root>/state/<slice>` on change. Empty = publish nothing. This is the selective-publish knob — internal slices stay private unless listed.",
+          "description": "State slices to publish, for example `outputs`. Each slice is published to `<baseTopic>/<name>/state/<slice>` when it changes. By default, no state is published.",
           "type": "array",
           "items": {
             "type": "string"
@@ -280,14 +280,14 @@
         },
         "qos": {
           "title": "QoS levels",
-          "description": "MQTT QoS, configurable separately for the command and state channels",
+          "description": "MQTT quality of service (QoS) levels",
           "default": {},
           "type": "object",
           "properties": {
             "command": {
               "default": 1,
               "title": "Command QoS",
-              "description": "QoS for the inbound command subscription and command/result publishes",
+              "description": "QoS level for receiving commands and publishing their results",
               "anyOf": [
                 {
                   "type": "number",
@@ -306,7 +306,7 @@
             "state": {
               "default": 1,
               "title": "State QoS",
-              "description": "QoS for state and status (online/offline) publishes",
+              "description": "QoS level for publishing the state and the online status",
               "anyOf": [
                 {
                   "type": "number",
@@ -328,39 +328,39 @@
         "retain": {
           "default": true,
           "title": "Retain state",
-          "description": "Publish state topics with the retain flag so late subscribers get current state",
+          "description": "Publish the state as retained messages, so that new subscribers receive the current state immediately",
           "type": "boolean"
         },
         "tls": {
           "title": "TLS",
-          "description": "TLS options applied when the broker URL is mqtts:// or wss://; ignored otherwise",
+          "description": "TLS options for `mqtts://` and `wss://` URLs",
           "default": {},
           "type": "object",
           "properties": {
             "ca": {
               "title": "CA certificate path",
-              "description": "Path to a CA certificate PEM — needed for an mqtts:// broker using a private/self-signed CA",
+              "description": "Path to a CA certificate in PEM format. Required if the certificate of the broker is not signed by a public CA.",
               "type": "string"
             },
             "cert": {
               "title": "Client certificate path",
-              "description": "Path to the client certificate PEM (mutual TLS)",
+              "description": "Path to the client certificate in PEM format, for mutual TLS",
               "type": "string"
             },
             "key": {
               "title": "Client key path",
-              "description": "Path to the client private key PEM (mutual TLS)",
+              "description": "Path to the private key of the client certificate in PEM format, for mutual TLS",
               "type": "string"
             },
             "servername": {
               "title": "SNI server name",
-              "description": "Override the TLS SNI server name (when the broker hostname differs from the cert)",
+              "description": "Server name for TLS (SNI). Set this if the hostname of the broker doesn't match its certificate.",
               "type": "string"
             },
             "rejectUnauthorized": {
               "default": true,
               "title": "Reject untrusted certs",
-              "description": "Reject brokers presenting an untrusted certificate. Set false only to accept a self-signed broker without a CA (insecure).",
+              "description": "Reject brokers with an untrusted certificate. Disabling this is insecure. To use a self-signed certificate, set `ca` instead.",
               "type": "boolean"
             }
           },
@@ -368,19 +368,19 @@
         },
         "command": {
           "title": "Inbound commands",
-          "description": "Controls execution of commands received over MQTT",
+          "description": "Options for commands that are received over MQTT",
           "default": {},
           "type": "object",
           "properties": {
             "enabled": {
               "default": true,
               "title": "Accept commands",
-              "description": "Execute commands received on `<root>/command`",
+              "description": "Run commands that are received on the topic `<baseTopic>/<name>/command`",
               "type": "boolean"
             },
             "allow": {
               "title": "Command allowlist",
-              "description": "If set, only these command names may execute (defense-in-depth on top of broker ACLs). Unset = any registered command; `[]` = none.",
+              "description": "Names of the allowed commands. By default, all commands are allowed. An empty list allows none.",
               "type": "array",
               "items": {
                 "type": "string"
@@ -389,7 +389,7 @@
             "role": {
               "default": "operator",
               "title": "Command role",
-              "description": "Trust level inbound commands run at when gateway auth is enabled. The broker authenticates the publisher; catode authorizes each command against this role (admin needed for settings:set / auth:*). Ignored when auth is disabled.",
+              "description": "Role of commands that are received over MQTT. Some commands require `admin`, for example `settings:set`. This only applies if authentication is enabled. The gateway doesn't authenticate MQTT clients, so restrict access in the broker.",
               "type": "string",
               "enum": [
                 "viewer",
@@ -408,19 +408,19 @@
       "properties": {
         "enabled": {
           "title": "Enabled",
-          "description": "Set to false to disable the renderer-bridge server",
+          "description": "Enable the WebSocket server for renderers",
           "type": "boolean"
         },
         "host": {
           "default": "127.0.0.1",
           "title": "Listen address",
-          "description": "TCP host the WebSocket server binds to",
+          "description": "IP address that the WebSocket server listens on. Use `0.0.0.0` to allow connections from other computers.",
           "type": "string"
         },
         "port": {
           "default": 5100,
           "title": "Port",
-          "description": "TCP port the WebSocket server listens on",
+          "description": "Port of the WebSocket server",
           "type": "integer",
           "minimum": 1,
           "maximum": 65535
@@ -428,7 +428,7 @@
         "trustProxy": {
           "default": [],
           "title": "Trusted proxy networks",
-          "description": "CIDRs of any reverse proxy in front of the bridge. When set, `X-Forwarded-For` from those peers is honored to resolve a renderer's real client IP for auth.trustedNetworks; a direct spoofed XFF is ignored. Empty (default) = no proxy. List the proxy hops only, not client ranges.",
+          "description": "IP ranges of your reverse proxies in CIDR notation. The gateway reads the address of the renderer from the `X-Forwarded-For` header of these proxies and uses it for `auth.trustedNetworks`. The header is ignored for all other connections. Don't add the addresses of renderers.",
           "type": "array",
           "items": {
             "type": "string"
@@ -442,19 +442,19 @@
       "properties": {
         "enabled": {
           "title": "Enabled",
-          "description": "Set to false to disable the REST API server",
+          "description": "Enable the REST API",
           "type": "boolean"
         },
         "host": {
           "default": "127.0.0.1",
           "title": "Listen address",
-          "description": "TCP host the REST API server binds to. Defaults to 127.0.0.1; bind to 0.0.0.0 to allow remote control.",
+          "description": "IP address that the REST API listens on. Use `0.0.0.0` to allow connections from other computers.",
           "type": "string"
         },
         "port": {
           "default": 5040,
           "title": "Port",
-          "description": "TCP port the REST API server listens on",
+          "description": "Port of the REST API",
           "type": "integer",
           "minimum": 1,
           "maximum": 65535
@@ -462,13 +462,13 @@
         "cors": {
           "default": true,
           "title": "CORS",
-          "description": "Allow cross-origin requests from any origin. Default true for browser-based admin UIs.",
+          "description": "Allow cross-origin requests from all origins. The web UI requires this.",
           "type": "boolean"
         },
         "trustProxy": {
           "default": [],
           "title": "Trusted proxy networks",
-          "description": "CIDRs of the reverse proxy/proxies in front of the gateway. When set, `X-Forwarded-For` from those peers is honored to resolve the real client IP (used by auth.trustedNetworks); a direct client's spoofed XFF is ignored. Empty (default) = no proxy: any forwarded request is refused network trust. List the proxy hops only, NOT client ranges.",
+          "description": "IP ranges of your reverse proxies in CIDR notation. The gateway reads the address of the client from the `X-Forwarded-For` header of these proxies and uses it for `auth.trustedNetworks`. The header is ignored for all other connections. Don't add the addresses of clients.",
           "type": "array",
           "items": {
             "type": "string"
@@ -482,14 +482,14 @@
       "properties": {
         "capture": {
           "title": "Automatic capture",
-          "description": "Unset: a screenshot is taken only when the `screenshots:capture` command runs.",
+          "description": "Automatic screenshots. If not set, screenshots are only taken by the command `screenshots:capture`.",
           "type": "object",
           "properties": {
             "every": {
               "type": "string",
               "minLength": 1,
               "title": "Capture interval",
-              "description": "How often every connected renderer is asked for a screenshot, as a duration (`10m`, `1h`). Counted from the start of the gateway."
+              "description": "Interval between screenshots, for example `10m` or `1h`. The first interval starts when the gateway starts."
             }
           },
           "required": [
@@ -499,25 +499,25 @@
         },
         "cleanup": {
           "title": "Automatic cleanup",
-          "description": "Unset: screenshots are removed only when the `screenshots:cleanup` command runs. A screenshot that either rule keeps is kept.",
+          "description": "Automatic deletion of old screenshots. If not set, screenshots are only deleted by the command `screenshots:cleanup`. A screenshot is kept if it matches `keep-last` or `keep-for`.",
           "type": "object",
           "properties": {
             "every": {
               "type": "string",
               "minLength": 1,
               "title": "Cleanup interval",
-              "description": "How often old screenshots are removed, as a duration (`6h`, `1d`). The cleanup also runs once when the gateway starts."
+              "description": "Interval between cleanups, for example `6h` or `1d`. A cleanup also runs when the gateway starts."
             },
             "keep-last": {
               "title": "Keep the newest",
-              "description": "A screenshot is kept while it is among this many newest of its renderer.",
+              "description": "Number of screenshots to keep for each renderer",
               "type": "integer",
               "exclusiveMinimum": 0,
               "maximum": 9007199254740991
             },
             "keep-for": {
               "title": "Keep for",
-              "description": "A screenshot is kept while it is younger than this duration (`7d`).",
+              "description": "Keep screenshots that are newer than this duration, for example `7d`",
               "type": "string",
               "minLength": 1
             }

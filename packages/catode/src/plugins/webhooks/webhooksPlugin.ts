@@ -35,12 +35,12 @@ export const webhookSchema = z.object({
     .optional(),
   enabled: z.boolean().meta({
     title: 'Enabled',
-    description: 'A disabled webhook refuses its trigger',
+    description: 'Whether HTTP requests can trigger the webhook',
   })
     .default(true),
   command: webhookCommandSchema.meta({
     title: 'Command',
-    description: 'One command with its arguments, run at every trigger',
+    description: 'The command to run, with its arguments',
     examples: [{ 'outputs:refresh': { output: 'main' } }],
   }),
 });
@@ -54,7 +54,7 @@ export const webhooksResource: ResourceDescriptor = {
   name: 'webhooks',
   slice: 'webhooks',
   key: 'name',
-  description: 'HTTP-triggered command webhooks',
+  description: 'Webhooks',
   keySchema: webhookNameSchema,
   commands: {
     create: 'webhooks:create',
@@ -201,7 +201,7 @@ export const webhooksPlugin: Plugin = {
 
     context.commands.register({
       name: 'webhooks:create',
-      description: 'Create an HTTP-triggered webhook',
+      description: 'Create a webhook',
       schema: webhookSchema,
       handler: (webhook) => {
         if (slice.get()[webhook.name] !== undefined) {
@@ -228,7 +228,7 @@ export const webhooksPlugin: Plugin = {
 
     context.commands.register({
       name: 'webhooks:update',
-      description: 'Update a webhook by name (patch; name itself is immutable)',
+      description: 'Update a webhook. Only the specified fields change. The name can\'t be changed.',
       schema: z.object({
         name: webhookNameSchema,
         patch: webhookPatchSchema,
@@ -279,7 +279,7 @@ export const webhooksPlugin: Plugin = {
 
     context.commands.register({
       name: 'webhooks:enable',
-      description: 'Enable a webhook (no-op if already enabled)',
+      description: 'Enable a webhook',
       schema: z.object({ name: webhookNameSchema }),
       handler: async ({ name }) => {
         const existing = slice.get()[name];
@@ -301,7 +301,7 @@ export const webhooksPlugin: Plugin = {
 
     context.commands.register({
       name: 'webhooks:disable',
-      description: 'Disable a webhook (no-op if already disabled)',
+      description: 'Disable a webhook',
       schema: z.object({ name: webhookNameSchema }),
       handler: async ({ name }) => {
         const existing = slice.get()[name];
@@ -323,7 +323,7 @@ export const webhooksPlugin: Plugin = {
 
     context.commands.register({
       name: 'webhooks:trigger',
-      description: 'Run the webhook\'s command, unless the webhook is disabled',
+      description: 'Run the command of a webhook. Fails if the webhook is disabled.',
       schema: z.object({ name: webhookNameSchema }),
       handler: async ({ name }) => {
         const webhook = slice.get()[name];
@@ -349,7 +349,7 @@ export const webhooksPlugin: Plugin = {
 
     context.commands.register({
       name: 'webhooks:fire',
-      description: 'Run the webhook\'s command, also when the webhook is disabled',
+      description: 'Run the command of a webhook, even if the webhook is disabled',
       schema: z.object({ name: webhookNameSchema }),
       handler: async ({ name }) => {
         const webhook = slice.get()[name];

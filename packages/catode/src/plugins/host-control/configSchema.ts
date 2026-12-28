@@ -5,10 +5,10 @@ const shellCommandSchema = z.string().min(1).optional();
 export const hostControlConfigSchema = z.object({
   reboot: shellCommandSchema.meta({
     title: 'Reboot',
-    description: 'The shell command the `host-control:reboot` command runs, for example `sudo /sbin/reboot`. Unset: the command does not exist.',
+    description: 'Shell command that restarts the computer, for example `sudo /sbin/reboot`. If not set, the command `host-control:reboot` is not available.',
   }),
   shutdown: shellCommandSchema.meta({
     title: 'Shut down',
-    description: 'The shell command the `host-control:shutdown` command runs, for example `sudo /sbin/shutdown -P now`. Unset: the command does not exist.',
+    description: 'Shell command that shuts down the computer, for example `sudo /sbin/shutdown -P now`. If not set, the command `host-control:shutdown` is not available.',
   }),
 });

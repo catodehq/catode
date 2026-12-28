@@ -5,7 +5,7 @@ export const authConfigSchema = z.object({
     .meta({
       title: 'Enable authentication',
       description:
-        'Require an approved client token (or a loopback connection) for the REST API. Off by default — exposure is otherwise the proxy/host-binding\'s job.',
+        'Require an access token for the REST API and for renderer connections. Connections from `trustedNetworks` don\'t need a token. If disabled, everyone who can reach the gateway has full access.',
     }),
   trustedNetworks: z
     .object({
@@ -20,12 +20,6 @@ export const authConfigSchema = z.object({
     .meta({
       title: 'Trusted source networks',
       description:
-        'Per-role CIDR allowlists: a direct connection (no X-Forwarded-* header) whose '
-        + 'peer address falls in a role\'s ranges is granted that role without a token — '
-        + 'the bootstrap path. Default: loopback → admin (so the first client is approved '
-        + 'on the box). Extend admin (or add operator/viewer ranges) for trusted subnets, '
-        + 'e.g. a Docker network. Empty admin = require a token even locally. A request '
-        + 'carrying forwarding headers never qualifies (the peer is a proxy, not the client). '
-        + 'Most-privileged matching network wins.',
+        'IP ranges in CIDR notation that get a role without a token, for example a Docker network. By default, connections from the same computer have the role `admin`. Set `admin` to an empty list to require a token for them too. If an address matches several roles, it gets the one with the most permissions. Requests that were forwarded by a proxy only match if the proxy is listed in `trustProxy`.',
     }),
 });

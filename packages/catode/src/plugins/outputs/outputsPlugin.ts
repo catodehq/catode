@@ -127,7 +127,7 @@ export const outputsPlugin: Plugin = {
 
     context.commands.register({
       name: 'outputs:display',
-      description: 'Assign a channel to an output, or clear it (channel=null)',
+      description: 'Assign a channel to an output. Set `channel` to `null` to clear the output.',
       schema: displaySchema,
       handler: ({
         output,
@@ -161,7 +161,7 @@ export const outputsPlugin: Plugin = {
 
     context.commands.register({
       name: 'outputs:flash',
-      description: 'Display a channel on the flash:<output> sibling until a `duration` (e.g. "1h", "90s") elapses or `until` (e.g. "16:00", "midnight") is reached',
+      description: 'Show a channel on an output for a `duration` (for example `90s` or `1h`) or `until` a time (for example `16:00` or `midnight`)',
       schema: flashSchema,
       handler: ({
         output,
@@ -201,7 +201,7 @@ export const outputsPlugin: Plugin = {
 
     context.commands.register({
       name: 'outputs:cancel-flash',
-      description: 'Cancel an active flash on an output',
+      description: 'End the active flash on an output',
       schema: z.object({ output: flashedOutputNameSchema }),
       handler: ({ output }) => {
         const flashOutput = `${FLASH_PREFIX}${output}`;
@@ -220,7 +220,7 @@ export const outputsPlugin: Plugin = {
 
     context.commands.register({
       name: 'outputs:refresh',
-      description: 'Reload the renderer\'s webview for an output (same channel and env)',
+      description: 'Reload the page on an output',
       schema: z.object({ output: outputNameSchema }),
       handler: ({ output }) => {
         if (slice.get()[output] === undefined) {

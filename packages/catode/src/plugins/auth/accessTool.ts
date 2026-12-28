@@ -156,7 +156,7 @@ const runAction = async (
 
 export const accessTool: Tool = {
   name: 'access',
-  description: 'Request, list, and approve access to the REST API (talks to a running gateway over the REST API)',
+  description: 'Manage access to the gateway. Requires a running gateway.',
   builder: (
     yargs: Argv,
     ctx: ToolContext,
@@ -165,26 +165,26 @@ export const accessTool: Tool = {
       'url',
       {
         type: 'string',
-        describe: 'gateway origin to target (e.g. http://host:5040); defaults to the local config',
+        describe: 'URL of the gateway, for example http://192.168.1.20:5040 (default: from the local configuration)',
       },
     )
     .option(
       'token',
       {
         type: 'string',
-        describe: 'admin bearer token, or set CATODE_TOKEN; unneeded for local/loopback admin',
+        describe: 'Admin access token. Can also be set in CATODE_TOKEN. Not required on the gateway computer.',
       },
     )
     .command(
       'request',
-      'Generate a token and submit a pairing request (the only verb that needs no admin). Add --approve to also approve it in one step (needs admin/loopback) — handy for testing.',
+      'Create a token and request access. Doesn\'t require admin access, unless --approve is set.',
       (sub) => sub
         .option(
           'name',
           {
             type: 'string',
             demandOption: true,
-            describe: 'a human label for this client',
+            describe: 'Name of the client',
           },
         )
         .option(
@@ -196,7 +196,7 @@ export const accessTool: Tool = {
               'operator',
               'admin',
             ],
-            describe: 'role to request (admin decides the granted role; default viewer)',
+            describe: 'Role to request (default: viewer). An admin can grant a different role.',
           },
         )
         .option(
@@ -204,7 +204,7 @@ export const accessTool: Tool = {
           {
             type: 'boolean',
             default: false,
-            describe: 'also approve immediately (needs admin/loopback) — yields a usable token in one step, for testing',
+            describe: 'Approve the request immediately. Requires admin access.',
           },
         ),
       (argv) => runRequest(
@@ -214,13 +214,13 @@ export const accessTool: Tool = {
     )
     .command(
       'list',
-      'List access (pending + approved + revoked)',
+      'List all clients and access requests',
       (sub) => sub.option(
         'json',
         {
           type: 'boolean',
           default: false,
-          describe: 'machine-readable output',
+          describe: 'Output JSON',
         },
       ),
       (argv) => runList(
@@ -230,14 +230,14 @@ export const accessTool: Tool = {
     )
     .command(
       'approve <id>',
-      'Approve a pending client, optionally overriding the requested role',
+      'Approve an access request. Set `role` to grant a different role than the requested one.',
       (sub) => sub
         .positional(
           'id',
           {
             type: 'string',
             demandOption: true,
-            describe: 'client id from `access list`',
+            describe: 'Client ID from `access list`',
           },
         )
         .option(
@@ -249,7 +249,7 @@ export const accessTool: Tool = {
               'operator',
               'admin',
             ],
-            describe: 'grant this role instead of the requested one',
+            describe: 'Grant this role instead of the requested one',
           },
         ),
       (argv) => runAction(
@@ -260,13 +260,13 @@ export const accessTool: Tool = {
     )
     .command(
       'reject <id>',
-      'Reject (delete) a pending client pairing request',
+      'Reject and delete an access request',
       (sub) => sub.positional(
         'id',
         {
           type: 'string',
           demandOption: true,
-          describe: 'client id from `access list`',
+          describe: 'Client ID from `access list`',
         },
       ),
       (argv) => runAction(
@@ -277,13 +277,13 @@ export const accessTool: Tool = {
     )
     .command(
       'revoke <id>',
-      'Revoke an approved client (its token stops working)',
+      'Revoke the access of a client. Its token becomes invalid.',
       (sub) => sub.positional(
         'id',
         {
           type: 'string',
           demandOption: true,
-          describe: 'client id from `access list`',
+          describe: 'Client ID from `access list`',
         },
       ),
       (argv) => runAction(

@@ -47,7 +47,7 @@ export const scriptSchema = z.object({
     .optional(),
   steps: z.array(stepEnvelopeSchema).meta({
     title: 'Steps',
-    description: 'A list of commands, run in order. `scripts:sleep` waits; `scripts:parallel` runs its `branches` side by side',
+    description: 'List of commands that run in order. Use `scripts:sleep` to wait and `scripts:parallel` to run several `branches` at the same time.',
     examples: [
       [
         {
@@ -76,7 +76,7 @@ export const scriptsResource: ResourceDescriptor = {
   name: 'scripts',
   slice: 'scripts',
   key: 'name',
-  description: 'Named command sequences',
+  description: 'Scripts',
   keySchema: scriptNameSchema,
   commands: {
     create: 'scripts:create',
@@ -99,7 +99,7 @@ export const scriptRunsResource: ResourceDescriptor = {
   name: 'script-runs',
   slice: SCRIPT_RUNS_SLICE,
   key: 'name',
-  description: 'The last run of each script, since the gateway started',
+  description: 'The last run of each script since the gateway started',
   keySchema: scriptNameSchema,
 };
 
@@ -301,7 +301,7 @@ export const scriptsPlugin: Plugin = {
 
     context.commands.register({
       name: 'scripts:create',
-      description: 'Create a named script. Validates every step against the registered command set + reserved step keywords (`scripts:sleep`, `scripts:parallel`).',
+      description: 'Create a script. All steps are validated.',
       schema: scriptSchema,
       handler: (script) => {
         if (definitionsSlice.get()[script.name] !== undefined) {
@@ -324,7 +324,7 @@ export const scriptsPlugin: Plugin = {
 
     context.commands.register({
       name: 'scripts:update',
-      description: 'Patch a script by name (name itself is immutable). Errors if the script is currently running.',
+      description: 'Update a script. Only the specified fields change. The name can\'t be changed. Fails if the script is running.',
       schema: z.object({
         name: scriptNameSchema,
         patch: scriptPatchSchema,
@@ -365,7 +365,7 @@ export const scriptsPlugin: Plugin = {
 
     context.commands.register({
       name: 'scripts:delete',
-      description: 'Delete a script. Errors if the script is currently running.',
+      description: 'Delete a script. Fails if the script is running.',
       schema: z.object({ name: scriptNameSchema }),
       handler: ({ name }) => {
         if (definitionsSlice.get()[name] === undefined) {
@@ -567,7 +567,7 @@ export const scriptsPlugin: Plugin = {
 
     context.commands.register({
       name: 'scripts:run',
-      description: 'Start the script. Refused when it is already running. Answers once the run has started, not when it ends; the last run of each script is in `script-runs`.',
+      description: 'Start a script. Fails if the script is already running. The command doesn\'t wait for the script to finish. The resource `script-runs` contains the result.',
       schema: z.object({ name: scriptNameSchema }),
       handler: async ({ name }) => {
         await runScript(name);
@@ -576,7 +576,7 @@ export const scriptsPlugin: Plugin = {
 
     context.commands.register({
       name: 'scripts:stop',
-      description: 'Stop the script when it is running; its run is then recorded as `stopped`. Does nothing when it is not running.',
+      description: 'Stop a running script. Its run gets the status `stopped`. Has no effect if the script is not running.',
       schema: z.object({ name: scriptNameSchema }),
       handler: ({ name }) => {
         const controller = activeRuns.get(name);

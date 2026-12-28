@@ -103,7 +103,7 @@ export const layoutsResource: ResourceDescriptor = {
   name: 'layouts',
   slice: 'layouts',
   key: 'name',
-  description: 'Stackable full-viewport layouts of positioned areas, each showing an output',
+  description: 'Layouts and their areas',
   keySchema: layoutNameSchema,
   commands: {
     create: 'layouts:create',
@@ -162,7 +162,7 @@ export const layoutsPlugin: Plugin = {
 
     context.commands.register({
       name: 'layouts:create',
-      description: 'Create a new layout',
+      description: 'Create a layout',
       schema: layoutCreateSchema,
       handler: (args) => {
         if (slice.get()[args.name] !== undefined) {
@@ -187,7 +187,7 @@ export const layoutsPlugin: Plugin = {
 
     context.commands.register({
       name: 'layouts:update',
-      description: 'Update a layout (patch; name is immutable; `areas` replaces the whole record)',
+      description: 'Update a layout. Only the specified fields change. `areas` replaces all existing areas. The name can\'t be changed.',
       schema: z.object({
         name: layoutNameSchema,
         patch: layoutPatchSchema,
@@ -226,7 +226,7 @@ export const layoutsPlugin: Plugin = {
 
     context.commands.register({
       name: 'layouts:show',
-      description: 'Show a layout (set visible=true)',
+      description: 'Show a layout',
       schema: z.object({ name: layoutNameSchema }),
       handler: ({ name }) => {
         const existing = requireLayout(name);
@@ -245,7 +245,7 @@ export const layoutsPlugin: Plugin = {
 
     context.commands.register({
       name: 'layouts:hide',
-      description: 'Hide a layout (set visible=false)',
+      description: 'Hide a layout',
       schema: z.object({ name: layoutNameSchema }),
       handler: ({ name }) => {
         const existing = requireLayout(name);
@@ -264,7 +264,7 @@ export const layoutsPlugin: Plugin = {
 
     context.commands.register({
       name: 'layouts:set-area',
-      description: 'Create or replace one area of a layout',
+      description: 'Create or replace an area of a layout',
       schema: setAreaSchema,
       handler: ({
         layout,
@@ -290,7 +290,7 @@ export const layoutsPlugin: Plugin = {
 
     context.commands.register({
       name: 'layouts:delete-area',
-      description: 'Remove one area from a layout',
+      description: 'Delete an area of a layout',
       schema: z.object({
         layout: layoutNameSchema,
         area: areaNameSchema,

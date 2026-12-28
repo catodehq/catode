@@ -19,31 +19,31 @@ export const channelDefinitionSchema = z.object({
     .optional(),
   privileged: z.boolean().meta({
     title: 'Privileged',
-    description: 'The page can use Node.js. Only for a page you trust with this host',
+    description: 'Give the page access to Node.js. Only enable this for pages you trust, because they can then control the renderer computer.',
   })
     .default(false),
   interactive: z.boolean().meta({
     title: 'Interactive',
-    description: 'Clicks and touches on the display reach the page',
+    description: 'Allow mouse and touch input on the page',
   })
     .default(false),
   script: z.string().max(MAX_INJECTION_BYTES)
     .meta({
       title: 'Script',
-      description: 'JavaScript that runs in the page once it has loaded',
+      description: 'JavaScript that runs after the page has loaded',
       contentMediaType: 'text/javascript',
     })
     .optional(),
   css: z.string().max(MAX_INJECTION_BYTES)
     .meta({
       title: 'CSS',
-      description: 'Styles added to the page',
+      description: 'CSS that is added to the page',
       contentMediaType: 'text/css',
     })
     .optional(),
   env: envSchema.meta({
     title: 'Env',
-    description: 'Values the page receives. An output that shows the channel can override them',
+    description: 'Values that are passed to the page. Outputs can override them.',
     examples: [{ city: 'Zurich' }],
   }).optional(),
 });

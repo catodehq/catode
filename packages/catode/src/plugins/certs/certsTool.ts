@@ -98,20 +98,20 @@ const runRemove = async (
 
 export const certsTool: Tool = {
   name: 'certs',
-  description: 'Manage the trusted-certificate store (talks to a running gateway over the REST API)',
+  description: 'Manage trusted certificates. Requires a running gateway.',
   builder: (
     yargs: Argv,
     ctx: ToolContext,
   ) => yargs
     .command(
       'add <name> <source>',
-      'Add a trusted certificate. `source` is either an `sha256/<base64>` fingerprint or an https URL to fetch.',
+      'Add a trusted certificate by its fingerprint or from an HTTPS URL',
       (sub) => sub
         .positional(
           'name',
           {
             type: 'string',
-            describe: 'name to register the cert under',
+            describe: 'Name of the certificate',
             demandOption: true,
           },
         )
@@ -119,7 +119,7 @@ export const certsTool: Tool = {
           'source',
           {
             type: 'string',
-            describe: 'fingerprint (sha256/<base64>) or https URL to fetch from',
+            describe: 'Fingerprint (sha256/<base64>) or HTTPS URL',
             demandOption: true,
           },
         )
@@ -128,7 +128,7 @@ export const certsTool: Tool = {
           {
             type: 'boolean',
             default: false,
-            describe: 'overwrite an existing entry (URL form only)',
+            describe: 'Replace an existing certificate with the same name. Only works with a URL.',
           },
         ),
       (argv) => runAdd(
@@ -149,7 +149,7 @@ export const certsTool: Tool = {
         'name',
         {
           type: 'string',
-          describe: 'cert name to remove',
+          describe: 'Name of the certificate',
           demandOption: true,
         },
       ),

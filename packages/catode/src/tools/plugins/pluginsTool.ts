@@ -35,7 +35,7 @@ const packagePositional = (yargs: Argv): Argv => yargs.positional(
   'package',
   {
     type: 'string',
-    describe: 'npm package name of an installed plugin',
+    describe: 'Package name of the plugin',
     demandOption: true,
   },
 );
@@ -113,20 +113,20 @@ const reporting = (
 
 export const pluginsTool: Tool = {
   name: 'plugins',
-  description: 'Install, enable, disable and remove plugins (stored in --plugins-dir, default <data-dir>/plugins; takes effect on restart)',
+  description: 'Manage plugins. Changes take effect after a restart of the gateway.',
   builder: (
     yargs,
     ctx,
   ) => yargs
     .command(
       'install <spec>',
-      'Install and enable a plugin. `spec` is anything npm installs: a package name, name@version, a tarball, or a directory.',
+      'Install and enable a plugin from a package name, name@version, tarball or directory',
       (sub) => sub
         .positional(
           'spec',
           {
             type: 'string',
-            describe: 'npm package spec',
+            describe: 'Package name, name@version, tarball or directory',
             demandOption: true,
           },
         )
@@ -135,9 +135,7 @@ export const pluginsTool: Tool = {
           {
             type: 'boolean',
             default: false,
-            describe: 'symlink a local directory instead of copying it, so a rebuild needs no reinstall. '
-              + 'The plugin then imports the @catode/catode found from its own folder, which has to be this catode: '
-              + 'run the catode that is the plugin\'s dev dependency. Refused otherwise',
+            describe: 'Link a local directory instead of copying it, so that you don\'t have to reinstall the plugin after a rebuild. Only works if you run the catode command from the dev dependencies of the plugin.',
           },
         ),
       reporting(
@@ -160,7 +158,7 @@ export const pluginsTool: Tool = {
     )
     .command(
       'list',
-      'List installed plugins, whether each one loads, and whether the last gateway start left it out',
+      'List installed plugins and their status',
       (sub) => sub,
       reporting(
         async (
@@ -187,12 +185,12 @@ export const pluginsTool: Tool = {
     )
     .command(
       'update [package]',
-      'Bring installed plugins to the newest version. Pinned plugins are skipped; a disabled one is updated only when named.',
+      'Update plugins to the latest version. Pinned plugins are skipped. Disabled plugins are only updated if you specify them.',
       (sub) => sub.positional(
         'package',
         {
           type: 'string',
-          describe: 'npm package name of an installed plugin',
+          describe: 'Package name of the plugin',
         },
       ),
       reporting(
@@ -225,7 +223,7 @@ export const pluginsTool: Tool = {
     )
     .command(
       'enable <package>',
-      'Load an installed plugin at the next start',
+      'Enable an installed plugin',
       packagePositional,
       reporting(
         async (
@@ -244,7 +242,7 @@ export const pluginsTool: Tool = {
     )
     .command(
       'disable <package>',
-      'Keep a plugin installed but stop loading it',
+      'Disable a plugin without uninstalling it',
       packagePositional,
       reporting(
         async (

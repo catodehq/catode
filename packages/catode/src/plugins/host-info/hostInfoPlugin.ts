@@ -12,7 +12,7 @@ export const hostInfoResource: ResourceDescriptor = {
   name: 'host-info',
   slice: 'host-info',
   kind: 'singleton',
-  description: 'Host system info (OS, CPU, memory, SD card, current network interfaces)',
+  description: 'Information about the gateway computer: operating system, CPU, memory, SD card and network interfaces',
 };
 
 const NETWORK_POLL_MS = 10_000;
@@ -76,7 +76,7 @@ export const hostInfoPlugin: Plugin<HostInfoConfig> = {
 
     context.queries.register({
       name: 'host-info:get',
-      description: 'What is known about the gateway\'s host: names, OS, CPU, SD card and the current network.',
+      description: 'Information about the gateway computer: names, operating system, CPU, SD card and network',
       slices: ['host-info'],
       schema: z.object({}),
       select: ({ 'host-info': hostInfo }: { 'host-info': HostInfoState }) => hostInfo,

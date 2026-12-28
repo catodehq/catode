@@ -98,7 +98,7 @@ function collectionTool(resource: CollectionResource): Tool {
       if (commands?.create !== undefined) {
         y = y.command(
           verbs.create,
-          `Create a ${name} entry from a JSON body`,
+          `Create an entry in ${name}`,
           (sub) => bodyPositional(sub),
           (argv) => runWrite(
             ctx,
@@ -112,7 +112,7 @@ function collectionTool(resource: CollectionResource): Tool {
       if (commands?.update !== undefined) {
         y = y.command(
           verbs.update,
-          `Update one by ${key} from a JSON patch`,
+          `Update one by ${key}. Only the specified fields change.`,
           (sub) => bodyPositional(keyPositional(
             sub,
             key,
@@ -141,7 +141,7 @@ function collectionTool(resource: CollectionResource): Tool {
                   {
                     type: 'boolean',
                     default: false,
-                    describe: 'delete even when it is in use, and remove it there too',
+                    describe: 'Delete it even if it is in use, and remove it from where it is used',
                   },
                 )
               : positional;
@@ -190,7 +190,7 @@ function keyPositional(
     {
       type: 'string',
       demandOption: true,
-      describe: `the ${key}`,
+      describe: `The ${key}`,
     },
   );
 }
@@ -201,7 +201,7 @@ function bodyPositional(y: Argv): Argv {
     {
       type: 'string',
       demandOption: true,
-      describe: 'JSON request body',
+      describe: 'Data as a JSON object',
     },
   );
 }

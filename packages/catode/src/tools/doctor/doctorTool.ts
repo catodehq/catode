@@ -412,7 +412,7 @@ function formatError(error: unknown): string {
 
 export const doctorTool: Tool = {
   name: 'doctor',
-  description: 'Validate the catode configuration and report environment health',
+  description: 'Check the configuration, the plugins and the environment',
   async run(
     _argv,
     ctx,

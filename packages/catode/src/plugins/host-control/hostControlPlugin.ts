@@ -10,8 +10,8 @@ import type {
 const SHELL_COMMAND_TIMEOUT_MS = 30_000;
 
 const DESCRIPTIONS: Record<HostControlAction, string> = {
-  reboot: 'Reboot the host, by running the shell command in `host-control.reboot`.',
-  shutdown: 'Shut the host down, by running the shell command in `host-control.shutdown`.',
+  reboot: 'Restart the gateway computer with the shell command in `host-control.reboot`',
+  shutdown: 'Shut down the gateway computer with the shell command in `host-control.shutdown`',
 };
 
 const ACTIONS = Object.keys(DESCRIPTIONS) as HostControlAction[];

@@ -34,7 +34,7 @@ export const connectivityCheckResource: ResourceDescriptor = {
   kind: 'singleton',
   name: NAME,
   slice: NAME,
-  description: 'Whether the gateway\'s host reached the internet at the last check',
+  description: 'Result of the last internet connection check',
 };
 
 export const connectivityCheckPlugin: Plugin<ConnectivityCheckConfig> = {

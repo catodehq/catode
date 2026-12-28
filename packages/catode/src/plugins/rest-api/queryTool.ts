@@ -11,7 +11,7 @@ import {
   runRequest,
 } from './cliOutput';
 
-const DESCRIPTION = 'Read a query by name, or list the queries (via the REST API)';
+const DESCRIPTION = 'Run a query or list all queries. Requires a running gateway.';
 
 export const queryTool: Tool = {
   name: 'query',
@@ -27,7 +27,7 @@ export const queryTool: Tool = {
         'name',
         {
           type: 'string',
-          describe: 'the query, e.g. screenshots:latest; omit to list the queries',
+          describe: 'Name of the query, for example screenshots:latest. Lists all queries if omitted.',
         },
       )
       .positional(
@@ -35,7 +35,7 @@ export const queryTool: Tool = {
         {
           type: 'string',
           default: '{}',
-          describe: 'the query\'s arguments as a JSON object',
+          describe: 'Arguments of the query as a JSON object',
         },
       ),
     (argv) => runQuery(

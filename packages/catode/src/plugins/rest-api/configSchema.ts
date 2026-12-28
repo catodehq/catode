@@ -3,28 +3,24 @@ import { z } from 'zod';
 export const restApiConfigSchema = z.object({
   enabled: z.boolean().optional().meta({
     title: 'Enabled',
-    description: 'Set to false to disable the REST API server',
+    description: 'Enable the REST API',
   }),
   host: z.string().default('127.0.0.1').meta({
     title: 'Listen address',
-    description: 'TCP host the REST API server binds to. Defaults to 127.0.0.1; bind to 0.0.0.0 to allow remote control.',
+    description: 'IP address that the REST API listens on. Use `0.0.0.0` to allow connections from other computers.',
   }),
   port: z.number().int().min(1).max(65535).default(5040)
     .meta({
       title: 'Port',
-      description: 'TCP port the REST API server listens on',
+      description: 'Port of the REST API',
     }),
   cors: z.boolean().default(true).meta({
     title: 'CORS',
-    description: 'Allow cross-origin requests from any origin. Default true for browser-based admin UIs.',
+    description: 'Allow cross-origin requests from all origins. The web UI requires this.',
   }),
   trustProxy: z.array(z.string()).default([]).meta({
     title: 'Trusted proxy networks',
     description:
-      'CIDRs of the reverse proxy/proxies in front of the gateway. When set, '
-      + '`X-Forwarded-For` from those peers is honored to resolve the real client '
-      + 'IP (used by auth.trustedNetworks); a direct client\'s spoofed XFF is '
-      + 'ignored. Empty (default) = no proxy: any forwarded request is refused '
-      + 'network trust. List the proxy hops only, NOT client ranges.',
+      'IP ranges of your reverse proxies in CIDR notation. The gateway reads the address of the client from the `X-Forwarded-For` header of these proxies and uses it for `auth.trustedNetworks`. The header is ignored for all other connections. Don\'t add the addresses of clients.',
   }),
 });

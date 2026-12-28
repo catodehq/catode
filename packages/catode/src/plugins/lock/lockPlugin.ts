@@ -25,11 +25,11 @@ export const lockStateSchema = z.object({
 const lockSettingsSchema = z.object({
   channel: channelRefSchema.optional().meta({
     title: 'Channel',
-    description: 'Channel to use as lock screen',
+    description: 'Channel to show on the lock screen',
   }),
   env: envSchema.optional().meta({
     title: 'Env',
-    description: 'Variables to pass to lock screen channel',
+    description: 'Values that are passed to the channel on the lock screen',
   }),
 });
 
@@ -39,7 +39,7 @@ export const lockResource: ResourceDescriptor = {
   kind: 'singleton',
   name: 'lock',
   slice: 'lock',
-  description: 'Lock-screen state (locked flag + resolved channel/env)',
+  description: 'State of the lock screen',
 };
 
 const LOCK_COLOR = 'rgb(0, 170, 212)';
@@ -185,7 +185,7 @@ export const lockPlugin: Plugin = {
 
     context.commands.register({
       name: 'lock',
-      description: 'Display the configured lock-screen channel. Optionally pass `duration` (e.g. "30min") or `until` (e.g. "9am") to auto-unlock.',
+      description: 'Show the lock screen. To unlock automatically, set a `duration` (for example `30min`) or a time in `until` (for example `9am`).',
       schema: withOptionalDelay({}),
       handler: ({
         duration,
@@ -247,7 +247,7 @@ export const lockPlugin: Plugin = {
 
     context.commands.register({
       name: 'unlock',
-      description: 'Remove lock overlay',
+      description: 'Remove the lock screen',
       schema: z.object({}),
       handler: () => {
         context.scheduler.cancel(AUTO_UNLOCK_ID);

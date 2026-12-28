@@ -44,7 +44,7 @@ export function registerServiceCommands(
 ): void {
   context.commands.register({
     name: 'services:restart',
-    description: 'Restart services of this installation: the one named `service` (`gateway`, `renderer`, `webui`, a plugin\'s), or without it every one that is running. The gateway is restarted last, and its caller gets no answer.',
+    description: 'Restart the service named `service` (for example `gateway`, `renderer` or `webui`), or all running services if it is not set. The gateway restarts last. If it restarts, the client doesn\'t receive a response.',
     schema: restartSchema,
     handler: async ({ service }): Promise<RestartResult> => {
       const tools = service === undefined

@@ -21,12 +21,11 @@ import type { RestApiAddress } from './serve';
 const configSchema = z.object({
   host: z.string().optional().meta({
     title: 'Bind host',
-    description: 'Interface the web UI server listens on. Unset, it follows `rest-api.host`: the browser calls '
-      + 'the REST API directly on the hostname it loaded the UI from, so the two have to be reachable together.',
+    description: 'IP address that the web UI listens on. The default is the value of `rest-api.host`, because the browser must be able to reach both the web UI and the REST API.',
   }),
   port: z.number().int().min(1).max(65_535).default(5041).meta({
     title: 'Port',
-    description: 'TCP port the web UI server listens on.',
+    description: 'Port of the web UI',
   }),
 });
 

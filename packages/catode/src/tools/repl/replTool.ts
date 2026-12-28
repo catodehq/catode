@@ -3,7 +3,7 @@ import { runRepl } from './runRepl';
 
 export const replTool: Tool = {
   name: 'repl',
-  description: 'Connect a REPL to a running catode service over dev-http',
+  description: 'Open an interactive console on a running gateway',
   async run(
     _argv,
     ctx,

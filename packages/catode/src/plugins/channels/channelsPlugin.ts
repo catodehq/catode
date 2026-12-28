@@ -17,7 +17,7 @@ export const channelsResource: ResourceDescriptor = {
   name: 'channels',
   slice: 'channels',
   key: 'name',
-  description: 'Every channel that can be displayed, whichever plugin provides it',
+  description: 'All channels, including channels from other plugins',
   keySchema: channelRefSchema,
 };
 
@@ -67,7 +67,7 @@ export const channelsPlugin: Plugin = {
 
     context.queries.register({
       name: 'channels:get',
-      description: 'One displayable channel by the name an output or a setting refers to it with.',
+      description: 'One channel by its name',
       slices: ['channels'],
       schema: z.object({ name: channelRefSchema }),
       select: (

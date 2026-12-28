@@ -235,7 +235,7 @@ const reportFailure = (error: unknown): number => {
 
 export const updateTool: Tool = {
   name: 'update',
-  description: 'Update an installer-made catode installation and its plugins to the latest version, and restart its services',
+  description: 'Update catode and its plugins to the latest version and restart the services. Only works if catode was installed with the installer.',
   builder: (
     yargs,
     ctx,
@@ -245,7 +245,7 @@ export const updateTool: Tool = {
       {
         type: 'string',
         default: `${HOST_PACKAGE}@latest`,
-        describe: 'What to install: a version (`@catode/catode@3.1.0`), a tarball, or any other npm spec',
+        describe: 'Version to install, for example @catode/catode@3.1.0. Also accepts a tarball or another npm package specifier.',
       },
     )
     // Not for people: the version just installed is asked to do everything after the replacement.

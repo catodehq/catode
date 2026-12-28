@@ -130,7 +130,7 @@ export const screenshotsPlugin: Plugin<ScreenshotsConfig> = {
 
     context.queries.register({
       name: 'screenshots:list',
-      description: 'Every archived screenshot of every renderer, newest first per renderer.',
+      description: 'All screenshots by renderer, with the newest first',
       slices: ['screenshots'],
       schema: z.object({}),
       select: ({ screenshots }: ScreenshotsSlices) => listScreenshots(screenshots),
@@ -138,7 +138,7 @@ export const screenshotsPlugin: Plugin<ScreenshotsConfig> = {
 
     context.queries.register({
       name: 'screenshots:latest-per-renderer',
-      description: 'The newest screenshot of every renderer that has one.',
+      description: 'The newest screenshot of each renderer',
       slices: ['screenshots'],
       schema: z.object({}),
       select: ({ screenshots }: ScreenshotsSlices) => listLatestScreenshots(screenshots),
@@ -146,7 +146,7 @@ export const screenshotsPlugin: Plugin<ScreenshotsConfig> = {
 
     context.queries.register({
       name: 'screenshots:get',
-      description: 'One archived screenshot by its id.',
+      description: 'One screenshot by its ID',
       slices: ['screenshots'],
       schema: z.object({ id: z.string().min(1) }),
       select: (
@@ -160,7 +160,7 @@ export const screenshotsPlugin: Plugin<ScreenshotsConfig> = {
 
     context.queries.register({
       name: 'screenshots:latest',
-      description: 'The newest screenshot of one renderer (`main` unless named).',
+      description: 'The newest screenshot of one renderer, by default `main`',
       slices: ['screenshots'],
       schema: latestSchema,
       select: (
@@ -174,7 +174,7 @@ export const screenshotsPlugin: Plugin<ScreenshotsConfig> = {
 
     context.commands.register({
       name: 'screenshots:capture',
-      description: 'Broadcast a capture request to all connected renderers. Fire-and-forget; results land asynchronously via the bus.',
+      description: 'Take a screenshot on all connected renderers. The command doesn\'t wait for the screenshots.',
       schema: z.object({}),
       handler: () => {
         context.bus.emit(
@@ -186,7 +186,7 @@ export const screenshotsPlugin: Plugin<ScreenshotsConfig> = {
 
     context.commands.register({
       name: 'screenshots:cleanup',
-      description: 'Prune archived screenshots. Keeps an entry if it is among the newest `keepLast` for its renderer OR was taken within the last `keepFor` duration. Provide one criterion or both. Optional `renderer` restricts scope to a single renderer.',
+      description: 'Delete old screenshots. Keeps the newest `keepLast` screenshots of each renderer and all screenshots that are newer than `keepFor`. At least one of the two is required. Set `renderer` to only clean up the screenshots of one renderer.',
       schema: cleanupSchema,
       handler: async ({
         renderer,

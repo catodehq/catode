@@ -40,7 +40,7 @@ export const certsResource: ResourceDescriptor = {
   name: 'certs',
   slice: 'certs',
   key: 'name',
-  description: 'Trusted certificates for accepting self-signed certs in the renderer',
+  description: 'Self-signed certificates that the renderers accept',
   keySchema: certNameSchema,
   commands: {
     create: 'certs:create',
@@ -92,7 +92,7 @@ export const certsPlugin: Plugin<CertsConfig> = {
 
     context.commands.register({
       name: 'certs:create',
-      description: 'Add a trusted certificate by name + fingerprint',
+      description: 'Add a trusted certificate by its fingerprint',
       schema: certificateSchema,
       handler: (input) => {
         if (slice.get()[input.name] !== undefined) {
@@ -134,7 +134,7 @@ export const certsPlugin: Plugin<CertsConfig> = {
 
     context.commands.register({
       name: 'certs:import',
-      description: 'Fetch a certificate from an https URL and store its fingerprint',
+      description: 'Add the certificate of an HTTPS URL as a trusted certificate',
       schema: certificateImportSchema,
       handler: async ({
         name,

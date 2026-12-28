@@ -20,7 +20,7 @@ export const addressesResource: ResourceDescriptor = {
   name: 'addresses',
   slice: 'addresses',
   key: 'name',
-  description: 'Where the parts of catode on this host listen, each with a URL that is ready to use',
+  description: 'URLs of the gateway, the web UI and other services on this computer',
   keySchema: addressRefSchema,
 };
 
@@ -70,7 +70,7 @@ export const addressesPlugin: Plugin = {
 
     context.queries.register({
       name: 'addresses:get',
-      description: 'One address by its name, `<plugin>:<name>`.',
+      description: 'One address by its name, `<plugin>:<name>`',
       slices: ['addresses'],
       schema: z.object({ name: addressRefSchema }),
       select: (

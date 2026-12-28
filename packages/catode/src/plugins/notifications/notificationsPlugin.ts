@@ -45,7 +45,7 @@ export const notificationsResource: ResourceDescriptor = {
   name: 'notifications',
   slice: 'notifications',
   key: 'id',
-  description: 'Notifications currently shown',
+  description: 'Active notifications',
   keySchema: notificationIdSchema,
   commands: { delete: 'notifications:cancel' },
 };
@@ -127,7 +127,7 @@ export const notificationsPlugin: Plugin = {
 
     context.commands.register({
       name: 'notifications:show',
-      description: 'Show (or replace) a notification. Optional `duration` (e.g. "30s") or `until` (e.g. "5pm") schedules auto-dismiss. `id` is required for sticky notifications (so the caller can cancel them); for self-clearing notifications `id` may be omitted and the system generates one. Returns `{ id }`.',
+      description: 'Show a notification. An existing notification with the same `id` is replaced. To remove it automatically, set a `duration` (for example `30s`) or a time in `until` (for example `5pm`). Without either, `id` is required. Returns `{ id }`.',
       schema: withOptionalDelay({
         id: notificationIdSchema.optional(),
         title: z.string().optional(),
@@ -194,7 +194,7 @@ export const notificationsPlugin: Plugin = {
 
     context.commands.register({
       name: 'notifications:cancel',
-      description: 'Dismiss a notification by id. No-op if the id is not active.',
+      description: 'Remove a notification. Has no effect if the notification doesn\'t exist.',
       schema: z.object({ id: notificationIdSchema }),
       handler: ({ id }) => {
         context.scheduler.cancel(autoCancelTimerId(id));

@@ -28,7 +28,7 @@ export const rendererBridgePlugin: Plugin<RendererBridgeConfig> = {
     }
     context.commands.register({
       name: 'renderer-bridge:restart-renderers',
-      description: 'Ask connected renderers to restart: the one named `renderer`, or every one without it. A renderer exits and is started again by whatever runs it (its service). Fire-and-forget.',
+      description: 'Restart the renderer named `renderer`, or all connected renderers if it is not set. The renderer exits and must be started again by its service. The command doesn\'t wait for the restart.',
       schema: restartRenderersSchema,
       handler: ({ renderer }) => {
         context.bus.emit(
@@ -39,7 +39,7 @@ export const rendererBridgePlugin: Plugin<RendererBridgeConfig> = {
     });
     context.commands.register({
       name: 'renderer-bridge:identify-renderers',
-      description: 'Ask connected renderers to show their splash for `duration` (30 seconds without it): the one named `renderer`, or every one without it. The splash says which renderer and gateway this is and where the web UI is. Fire-and-forget.',
+      description: 'Show the start screen on the renderer named `renderer`, or on all connected renderers if it is not set. The start screen contains the names of the renderer and the gateway and the URL of the web UI. It is shown for `duration`, which is 30 seconds by default.',
       schema: identifyRenderersSchema,
       handler: ({
         renderer,

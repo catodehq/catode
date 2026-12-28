@@ -16,30 +16,30 @@ export const screenshotsConfigSchema = z.object({
   capture: z.object({
     every: intervalSchema.meta({
       title: 'Capture interval',
-      description: 'How often every connected renderer is asked for a screenshot, as a duration (`10m`, `1h`). Counted from the start of the gateway.',
+      description: 'Interval between screenshots, for example `10m` or `1h`. The first interval starts when the gateway starts.',
     }),
   }).optional().meta({
     title: 'Automatic capture',
-    description: 'Unset: a screenshot is taken only when the `screenshots:capture` command runs.',
+    description: 'Automatic screenshots. If not set, screenshots are only taken by the command `screenshots:capture`.',
   }),
   cleanup: z.object({
     every: intervalSchema.meta({
       title: 'Cleanup interval',
-      description: 'How often old screenshots are removed, as a duration (`6h`, `1d`). The cleanup also runs once when the gateway starts.',
+      description: 'Interval between cleanups, for example `6h` or `1d`. A cleanup also runs when the gateway starts.',
     }),
     'keep-last': z.number().int().positive().optional().meta({
       title: 'Keep the newest',
-      description: 'A screenshot is kept while it is among this many newest of its renderer.',
+      description: 'Number of screenshots to keep for each renderer',
     }),
     'keep-for': keepForSchema.optional().meta({
       title: 'Keep for',
-      description: 'A screenshot is kept while it is younger than this duration (`7d`).',
+      description: 'Keep screenshots that are newer than this duration, for example `7d`',
     }),
   }).refine(
     (value) => value['keep-last'] !== undefined || value['keep-for'] !== undefined,
     { message: 'Set at least one of `keep-last` or `keep-for`' },
   ).optional().meta({
     title: 'Automatic cleanup',
-    description: 'Unset: screenshots are removed only when the `screenshots:cleanup` command runs. A screenshot that either rule keeps is kept.',
+    description: 'Automatic deletion of old screenshots. If not set, screenshots are only deleted by the command `screenshots:cleanup`. A screenshot is kept if it matches `keep-last` or `keep-for`.',
   }),
 });

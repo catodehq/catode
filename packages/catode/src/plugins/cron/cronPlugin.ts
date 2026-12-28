@@ -50,7 +50,7 @@ export const cronSchema = z.object({
   }),
   schedule: cronScheduleSchema.meta({
     title: 'Schedule',
-    description: 'A cron expression: minute, hour, day of month, month, day of week',
+    description: 'Cron expression with the fields minute, hour, day of month, month and day of week',
     examples: ['0 3 * * *'],
   }),
   description: z.string().max(256)
@@ -60,7 +60,7 @@ export const cronSchema = z.object({
     .default(true),
   command: cronCommandSchema.meta({
     title: 'Command',
-    description: 'One command with its arguments, run at every time the schedule names',
+    description: 'The command to run, with its arguments',
     examples: [{ 'outputs:refresh': { output: 'main' } }],
   }),
 });
@@ -74,7 +74,7 @@ export const cronResource: ResourceDescriptor = {
   name: 'cron',
   slice: 'cron',
   key: 'name',
-  description: 'Recurring command schedules',
+  description: 'Cron jobs',
   keySchema: cronNameSchema,
   commands: {
     create: 'cron:create',
@@ -295,7 +295,7 @@ export const cronPlugin: Plugin = {
 
     context.commands.register({
       name: 'cron:create',
-      description: 'Create a recurring command schedule',
+      description: 'Create a cron job',
       schema: cronSchema,
       handler: (cron) => {
         if (slice.get()[cron.name] !== undefined) {
@@ -322,7 +322,7 @@ export const cronPlugin: Plugin = {
 
     context.commands.register({
       name: 'cron:update',
-      description: 'Update a cron by name (patch; name itself is immutable)',
+      description: 'Update a cron job. Only the specified fields change. The name can\'t be changed.',
       schema: z.object({
         name: cronNameSchema,
         patch: cronPatchSchema,
@@ -362,7 +362,7 @@ export const cronPlugin: Plugin = {
 
     context.commands.register({
       name: 'cron:delete',
-      description: 'Delete a cron',
+      description: 'Delete a cron job',
       schema: z.object({ name: cronNameSchema }),
       handler: ({ name }) => {
         if (slice.get()[name] === undefined) {
@@ -381,7 +381,7 @@ export const cronPlugin: Plugin = {
 
     context.commands.register({
       name: 'cron:enable',
-      description: 'Enable a cron (no-op if already enabled)',
+      description: 'Enable a cron job',
       schema: z.object({ name: cronNameSchema }),
       handler: async ({ name }) => {
         const existing = slice.get()[name];
@@ -407,7 +407,7 @@ export const cronPlugin: Plugin = {
 
     context.commands.register({
       name: 'cron:disable',
-      description: 'Disable a cron (no-op if already disabled)',
+      description: 'Disable a cron job',
       schema: z.object({ name: cronNameSchema }),
       handler: async ({ name }) => {
         const existing = slice.get()[name];
@@ -433,7 +433,7 @@ export const cronPlugin: Plugin = {
 
     context.commands.register({
       name: 'cron:fire',
-      description: 'Fire a cron now: dispatch its command and re-arm the next occurrence',
+      description: 'Run the command of a cron job now. The schedule doesn\'t change.',
       schema: z.object({ name: cronNameSchema }),
       handler: async ({ name }) => {
         const cron = slice.get()[name];

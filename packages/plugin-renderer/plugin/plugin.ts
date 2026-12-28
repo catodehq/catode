@@ -19,45 +19,43 @@ import type { BridgeAddress } from './launch';
 const configSchema = z.object({
   'bridge-url': z.string().optional().meta({
     title: 'Bridge URL',
-    description: 'WebSocket URL of the gateway\'s renderer-bridge, e.g. `ws://192.168.1.20:5100/`. '
-      + 'Unset, the renderer connects to the renderer-bridge configured on this machine.',
+    description: 'WebSocket URL of the gateway, for example `ws://192.168.1.20:5100/`. By default, the renderer connects to the gateway on the same computer.',
   }),
   name: rendererNameSchema.default('main').meta({
     title: 'Renderer name',
-    description: 'Identifies this renderer to the gateway (screenshots are stored per renderer name).',
+    description: 'Name of this renderer. Screenshots are stored by renderer name.',
   }),
   token: z.string().optional().meta({
     title: 'Access token',
-    description: 'Bearer secret for the renderer-bridge when the gateway enforces auth. Not needed on the gateway\'s own machine.',
+    description: 'Access token for the gateway. Required if authentication is enabled and the renderer runs on a different computer.',
   }),
   'reconnect-ms': z.number().int().positive().default(1000).meta({
     title: 'Reconnect interval',
-    description: 'Milliseconds between attempts to reach the renderer-bridge.',
+    description: 'Time between connection attempts in milliseconds',
   }),
   fullscreen: z.boolean().default(true).meta({
     title: 'Fullscreen',
-    description: 'Cover the primary display. Off, the window is `width` x `height`.',
+    description: 'Show the renderer in full screen on the primary display. If disabled, the window has the size `width` x `height`.',
   }),
   kiosk: z.boolean().default(false).meta({
     title: 'Kiosk mode',
-    description: 'Electron kiosk mode: fullscreen with the window manager\'s shortcuts and chrome disabled.',
+    description: 'Use the kiosk mode of Electron: full screen without window controls and window manager shortcuts',
   }),
   width: z.number().int().positive().default(1920).meta({
     title: 'Window width',
-    description: 'Width in pixels when not fullscreen.',
+    description: 'Width of the window in pixels if `fullscreen` is disabled',
   }),
   height: z.number().int().positive().default(1080).meta({
     title: 'Window height',
-    description: 'Height in pixels when not fullscreen.',
+    description: 'Height of the window in pixels if `fullscreen` is disabled',
   }),
   devtools: z.boolean().default(false).meta({
     title: 'DevTools',
-    description: 'Open Chromium DevTools next to the window.',
+    description: 'Open the Chromium DevTools',
   }),
   splash: z.boolean().default(true).meta({
     title: 'Splash at the start',
-    description: 'Show the splash (which renderer and gateway this is, and where the web UI is) when the renderer starts, '
-      + 'until 10 seconds after it reached its gateway. Off, it shows only on `renderer-bridge:identify-renderers`.',
+    description: 'Show the start screen when the renderer starts, until 10 seconds after it has connected to the gateway. The start screen contains the names of the renderer and the gateway and the URL of the web UI. If disabled, it is only shown by the command `renderer-bridge:identify-renderers`.',
   }),
 });
 
