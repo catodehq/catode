@@ -15,6 +15,7 @@ import {
   createTestHarness,
   removeTestDataDir,
 } from '@/core/testing';
+import { plugin as addressesPlugin } from '@/plugins/addresses';
 import { plugin as certsPlugin } from '@/plugins/certs';
 import { plugin as channelsPlugin } from '@/plugins/channels';
 import { plugin as layersPlugin } from '@/plugins/layers';
@@ -708,6 +709,7 @@ describe(
           manager.register(lockPlugin);
           manager.register(notificationsPlugin);
           manager.register(certsPlugin);
+          manager.register(addressesPlugin);
           manager.register(rendererBridgePlugin);
           harness.config.finalize(harness.logger);
           await manager.setupAll();

@@ -1,3 +1,5 @@
+import type { AddressDefinition } from '@catode/catode';
+
 export type WebuiSettings = {
   host?: string | undefined;
   port: number;
@@ -17,8 +19,23 @@ export const isLoopback = (host: string): boolean => host === 'localhost' || hos
 
 export const bindHost = (
   settings: WebuiSettings,
-  restApi: RestApiAddress,
+  restApi: Pick<RestApiAddress, 'host'>,
 ): string => settings.host ?? restApi.host;
+
+export const webuiAddress = (
+  settings: WebuiSettings,
+  restApi: Pick<RestApiAddress, 'host'>,
+): AddressDefinition => ({
+  name: 'ui',
+  title: 'Web UI',
+  protocol: 'http',
+  host: bindHost(
+    settings,
+    restApi,
+  ),
+  port: settings.port,
+  ui: true,
+});
 
 export const urlHost = (host: string): string => (host.includes(':') ? `[${host}]` : host);
 

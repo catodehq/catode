@@ -174,6 +174,10 @@ export type {
   LayerDefinition,
   LayerLevel,
 } from './plugins/layers';
+export type {
+  Address,
+  AddressDefinition,
+} from './plugins/addresses';
 export {
   gatewayClient,
   resourceCliTools,

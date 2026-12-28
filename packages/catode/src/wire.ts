@@ -28,6 +28,10 @@ export type {
 } from '@/plugins/cron';
 export type { HostInfoState } from '@/plugins/host-info';
 export type {
+  Address,
+  AddressesState,
+} from '@/plugins/addresses';
+export type {
   Area,
   Layout,
   LayoutInput,

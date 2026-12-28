@@ -8,6 +8,7 @@ import {
   isLoopback,
   runtimeConfig,
   unreachableApiWarning,
+  webuiAddress,
 } from './serve';
 
 const local = {
@@ -117,6 +118,44 @@ describe(
           '127.0.0.1',
           local,
         )).toBeNull();
+      },
+    );
+  },
+);
+
+describe(
+  'webuiAddress',
+  () => {
+    it(
+      'is a page for a browser on the host the REST API binds to',
+      () => {
+        expect(webuiAddress(
+          { port: 5041 },
+          exposed,
+        )).toEqual({
+          name: 'ui',
+          title: 'Web UI',
+          protocol: 'http',
+          host: '0.0.0.0',
+          port: 5041,
+          ui: true,
+        });
+      },
+    );
+
+    it(
+      'uses webui.host when it is set',
+      () => {
+        expect(webuiAddress(
+          {
+            host: '192.168.1.5',
+            port: 8080,
+          },
+          local,
+        )).toMatchObject({
+          host: '192.168.1.5',
+          port: 8080,
+        });
       },
     );
   },

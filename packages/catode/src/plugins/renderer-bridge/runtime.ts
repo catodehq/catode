@@ -153,6 +153,18 @@ export async function startBridge(context: PluginContext<RendererBridgeConfig>):
     },
     'renderer-bridge listening',
   );
+  context.methods.addresses.provide(
+    context,
+    [
+      {
+        name: 'renderers',
+        title: 'Renderer bridge',
+        protocol: 'ws',
+        host,
+        port,
+      },
+    ],
+  );
 }
 
 export function setupHeartbeat(

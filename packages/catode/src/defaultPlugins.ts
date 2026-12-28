@@ -1,4 +1,5 @@
 import type { Plugin } from '@/core/plugin';
+import { plugin as addressesPlugin } from '@/plugins/addresses';
 import { plugin as authPlugin } from '@/plugins/auth';
 import { plugin as certsPlugin } from '@/plugins/certs';
 import { plugin as channelsPlugin } from '@/plugins/channels';
@@ -23,6 +24,7 @@ import { plugin as servicesPlugin } from '@/plugins/services';
 import { plugin as webhooksPlugin } from '@/plugins/webhooks';
 
 export const defaultPlugins: readonly Plugin[] = [
+  addressesPlugin,
   channelsPlugin,
   managedChannelsPlugin,
   outputsPlugin,

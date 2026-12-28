@@ -36,6 +36,7 @@ import type {
 } from '@/createApp';
 import { defaultPlugins } from '@/defaultPlugins';
 import { createError } from '@/lib/errors';
+import { plugin as addressesPlugin } from '@/plugins/addresses';
 import { plugin as channelsPlugin } from '@/plugins/channels';
 import { plugin as layersPlugin } from '@/plugins/layers';
 import { plugin as lockPlugin } from '@/plugins/lock';
@@ -500,6 +501,7 @@ describe(
         const { isStarted } = await start(
           [
             counterPlugin,
+            addressesPlugin,
             restApiPlugin,
             {
               name: 'bad-routes',
@@ -570,6 +572,7 @@ describe(
         const { isStarted } = await start(
           [
             counterPlugin,
+            addressesPlugin,
             restApiPlugin,
             plugin,
           ],
@@ -620,6 +623,7 @@ describe(
         const { isStarted } = await start(
           [
             counterPlugin,
+            addressesPlugin,
             rendererBridgePlugin,
             plugin,
           ],
@@ -651,6 +655,7 @@ describe(
 
         const { isStarted } = await start(
           [
+            addressesPlugin,
             rendererBridgePlugin,
             {
               name: 'mounted',

@@ -9,6 +9,7 @@ import type { EventBus } from '@/core/events';
 import { PluginManager } from '@/core/plugin';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
+import { plugin as addressesPlugin } from '@/plugins/addresses';
 import { plugin as certsPlugin } from '@/plugins/certs';
 import { plugin as channelsPlugin } from '@/plugins/channels';
 import { plugin as cronPlugin } from '@/plugins/cron';
@@ -341,6 +342,7 @@ describe(
           manager.register(notificationsPlugin);
           manager.register(cronPlugin);
           manager.register(certsPlugin);
+          manager.register(addressesPlugin);
           manager.register(rendererBridgePlugin);
           manager.register(mockRendererPlugin);
           harness.config.finalize(harness.logger);

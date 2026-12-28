@@ -1,4 +1,5 @@
 import type { Plugin } from '@/core/plugin';
+import { API_PREFIX } from './apiPrefix';
 import { restApiConfigSchema } from './configSchema';
 import { queryTool } from './queryTool';
 import type { RestApiConfig } from './types';
@@ -6,6 +7,7 @@ import type { RestApiConfig } from './types';
 export const restApiPlugin: Plugin<RestApiConfig> = {
   name: 'rest-api',
   configSchema: restApiConfigSchema,
+  dependencies: ['addresses'],
   tools: [queryTool],
 
   async onStart(context) {
@@ -31,12 +33,18 @@ export const restApiPlugin: Plugin<RestApiConfig> = {
       },
       'rest-api listening',
     );
-    context.bus.emit(
-      'rest-api:started',
-      {
-        host: config.host,
-        port: config.port,
-      },
+    context.methods.addresses.provide(
+      context,
+      [
+        {
+          name: 'api',
+          title: 'REST API',
+          protocol: 'http',
+          host: config.host,
+          port: config.port,
+          path: API_PREFIX,
+        },
+      ],
     );
   },
 };

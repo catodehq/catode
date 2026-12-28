@@ -5,6 +5,7 @@ import type { DevHttpConfig } from './types';
 export const devHttpPlugin: Plugin<DevHttpConfig> = {
   name: 'dev-http',
   configSchema: devHttpConfigSchema,
+  dependencies: ['addresses'],
   async onStart(context) {
     const config = context.config;
     if (config.enabled === false) {
@@ -27,6 +28,18 @@ export const devHttpPlugin: Plugin<DevHttpConfig> = {
         port: config.port,
       },
       'dev-http listening',
+    );
+    context.methods.addresses.provide(
+      context,
+      [
+        {
+          name: 'introspection',
+          title: 'Developer HTTP',
+          protocol: 'http',
+          host: config.host,
+          port: config.port,
+        },
+      ],
     );
   },
 };

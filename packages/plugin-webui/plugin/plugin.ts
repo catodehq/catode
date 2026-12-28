@@ -14,6 +14,7 @@ import {
   runtimeConfig,
   unreachableApiWarning,
   urlHost,
+  webuiAddress,
 } from './serve';
 import type { RestApiAddress } from './serve';
 
@@ -23,7 +24,7 @@ const configSchema = z.object({
     description: 'Interface the web UI server listens on. Unset, it follows `rest-api.host`: the browser calls '
       + 'the REST API directly on the hostname it loaded the UI from, so the two have to be reachable together.',
   }),
-  port: z.number().int().min(0).max(65_535).default(5041).meta({
+  port: z.number().int().min(1).max(65_535).default(5041).meta({
     title: 'Port',
     description: 'TCP port the web UI server listens on.',
   }),
@@ -127,5 +128,29 @@ const webuiTool: Tool = {
 export const plugin: Plugin<WebuiConfig> = {
   name: 'webui',
   configSchema,
+  dependencies: [
+    'addresses',
+    'rest-api',
+  ],
   tools: [webuiTool],
+
+  // Runs in the gateway, which has not started the web UI: the entry says where `catode webui` listens when it runs.
+  onStart(context) {
+    const restApi = context.queries.read(
+      'addresses:get',
+      { name: 'rest-api:api' },
+    );
+    if (restApi === undefined) {
+      return;
+    }
+    context.methods.addresses.provide(
+      context,
+      [
+        webuiAddress(
+          context.config,
+          restApi,
+        ),
+      ],
+    );
+  },
 };

@@ -20,6 +20,7 @@ import {
 import { createLogger } from '@/core/logger';
 import { createApp } from '@/createApp';
 import { isAppError } from '@/lib/errors';
+import { plugin as addressesPlugin } from '@/plugins/addresses';
 import { plugin as restApiPlugin } from '@/plugins/rest-api';
 import { trackIntervals } from '@/test-fixtures/trackIntervals';
 
@@ -67,7 +68,10 @@ describe(
         } = trackIntervals();
 
         const app = await createApp({
-          plugins: [restApiPlugin],
+          plugins: [
+            addressesPlugin,
+            restApiPlugin,
+          ],
           configRaw: {
             'data-dir': dataDir,
             'rest-api': {

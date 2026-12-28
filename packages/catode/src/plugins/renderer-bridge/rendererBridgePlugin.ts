@@ -9,6 +9,7 @@ export const restartRenderersSchema = z.object({ renderer: rendererNameSchema.op
 export const rendererBridgePlugin: Plugin<RendererBridgeConfig> = {
   name: 'renderer-bridge',
   configSchema: rendererBridgeConfigSchema,
+  dependencies: ['addresses'],
 
   onRegister(context) {
     if (context.config.enabled === false) {
