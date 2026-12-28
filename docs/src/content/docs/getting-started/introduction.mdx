@@ -1,6 +1,6 @@
 ---
 title: Introduction
-description: What Catode does, which components it has and where they run.
+description: What Catode does, what content it displays and which components it has.
 ---
 
 import Arrow from '@/components/diagram/Arrow.astro';
@@ -10,11 +10,22 @@ import Figure from '@/components/diagram/Figure.astro';
 
 Catode displays web pages on screens, for example information boards, menus or dashboards. You choose what is displayed from a web interface, or automate it with schedules, webhooks, HTTP requests or MQTT messages.
 
+## Content
+
+Catode controls what is displayed, where and when. It doesn't create or manage the content itself, so it has no editor, media library or playlists. Instead, you give it the URLs of web pages, for example:
+
+- A dashboard, such as Grafana
+- A page from your website, intranet or content management system
+- A slideshow or presentation that is available at a URL
+- A page that you built yourself
+
+To display images or videos, use a web page that contains them.
+
 ## Components
 
 Catode has three components:
 
-- The **gateway** is the central service. It stores your content and settings, and controls the displays.
+- The **gateway** is the central service. It stores your channels, layouts and settings, and controls the displays.
 - The **web UI** is the interface for managing Catode in a browser.
 - The **renderer** is a full-screen application that runs on each computer with a display. It connects to the gateway and displays the content.
 
