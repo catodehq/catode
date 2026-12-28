@@ -87,7 +87,7 @@ catode plugins install @catode/plugin-renderer
 catode renderer install
 ```
 
-Installing it downloads Electron for the machine, about 100 MB from GitHub.
+Installing it downloads Electron for the machine, about 100 MB from GitHub. Electron has builds for x64 and arm64 only, so a host with a 32-bit system can run the gateway and the web UI, and not the renderer.
 
 The renderer connects to the gateway on the same machine. To use a gateway elsewhere, name it in the config of the renderer's machine, and set `renderer-bridge.host` to `0.0.0.0` on the gateway's:
 
