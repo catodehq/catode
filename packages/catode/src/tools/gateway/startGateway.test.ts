@@ -38,6 +38,7 @@ import { defaultPlugins } from '@/defaultPlugins';
 import { createError } from '@/lib/errors';
 import { plugin as addressesPlugin } from '@/plugins/addresses';
 import { plugin as channelsPlugin } from '@/plugins/channels';
+import { plugin as hostInfoPlugin } from '@/plugins/host-info';
 import { plugin as layersPlugin } from '@/plugins/layers';
 import { plugin as lockPlugin } from '@/plugins/lock';
 import { plugin as rendererBridgePlugin } from '@/plugins/renderer-bridge';
@@ -501,6 +502,7 @@ describe(
         const { isStarted } = await start(
           [
             counterPlugin,
+            hostInfoPlugin,
             addressesPlugin,
             restApiPlugin,
             {
@@ -572,6 +574,7 @@ describe(
         const { isStarted } = await start(
           [
             counterPlugin,
+            hostInfoPlugin,
             addressesPlugin,
             restApiPlugin,
             plugin,
@@ -623,6 +626,7 @@ describe(
         const { isStarted } = await start(
           [
             counterPlugin,
+            hostInfoPlugin,
             addressesPlugin,
             rendererBridgePlugin,
             plugin,
@@ -655,6 +659,7 @@ describe(
 
         const { isStarted } = await start(
           [
+            hostInfoPlugin,
             addressesPlugin,
             rendererBridgePlugin,
             {

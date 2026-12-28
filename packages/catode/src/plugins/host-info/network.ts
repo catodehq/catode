@@ -22,6 +22,8 @@ export type NetworkInterface = {
 export type NetworkInfo = {
   interfaces: NetworkInterface[];
   primary: string | null;
+  /** The address to reach this host at: the primary interface's IPv4 address, else one of its that is not link-local. */
+  primaryAddress: string | null;
 };
 
 export type NetworkWarning = {
@@ -58,9 +60,17 @@ export async function gatherNetworkInfo(
     network: {
       interfaces,
       primary,
+      primaryAddress: reachableAddress(interfaces.find((iface) => iface.primary)?.addresses ?? []),
     },
     warnings,
   };
+}
+
+const isLinkLocal = (address: string): boolean => address.startsWith('169.254.') || /^fe[89ab]/i.test(address);
+
+function reachableAddress(addresses: NetworkAddress[]): string | null {
+  const reachable = addresses.filter((entry) => !isLinkLocal(entry.address));
+  return (reachable.find((entry) => entry.family === 'IPv4') ?? reachable[0])?.address ?? null;
 }
 
 function listExternalInterfaces(system: SystemInterfaces): Array<{ name: string;

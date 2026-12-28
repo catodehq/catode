@@ -1,6 +1,7 @@
 import type { Plugin } from '@/core/plugin';
 import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
+import { z } from '@/core/zod';
 import { hostInfoConfigSchema } from './configSchema';
 import type {
   HostInfoConfig,
@@ -70,6 +71,14 @@ export const hostInfoPlugin: Plugin<HostInfoConfig> = {
           state.network = network;
         },
       }),
+    });
+
+    context.queries.register({
+      name: 'host-info:get',
+      description: 'What is known about the gateway\'s host: names, OS, CPU, SD card and the current network.',
+      slices: ['host-info'],
+      schema: z.object({}),
+      select: ({ 'host-info': hostInfo }: { 'host-info': HostInfoState }) => hostInfo,
     });
   },
 

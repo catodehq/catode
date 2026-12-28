@@ -6,6 +6,11 @@ import {
 } from '@/core/provided';
 import { describeIssues } from '@/core/utils';
 import { z } from '@/core/zod';
+import {
+  isLoopbackHost,
+  reachableHost,
+  urlOf,
+} from './resolve';
 import { addressDefinitionSchema } from './schemas';
 import type {
   AddressDefinition,
@@ -28,6 +33,7 @@ export function provideAddresses(
     });
   }
 
+  const reachable = reachableHost(context.queries.read('host-info:get'));
   const provided: AddressesState = Object.fromEntries(result.data.map((definition) => {
     const name = `${provider}:${definition.name}`;
     return [
@@ -36,6 +42,11 @@ export function provideAddresses(
         ...definition,
         name,
         provider,
+        url: urlOf(
+          definition,
+          reachable,
+        ),
+        localOnly: isLoopbackHost(definition.host),
       },
     ];
   }));

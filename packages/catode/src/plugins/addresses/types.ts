@@ -8,8 +8,17 @@ import type { addressDefinitionSchema } from './schemas';
  */
 export type AddressDefinition = z.input<typeof addressDefinitionSchema>;
 
-/** Where a part of catode listens while its service runs. Its name is `<plugin>:<name>`. */
-export type Address = z.output<typeof addressDefinitionSchema> & { provider: string };
+/**
+ * Where a part of catode listens while its service runs. Its name is `<plugin>:<name>`.
+ * `url` is ready to use: a host bound to every interface is replaced by the address of the
+ * gateway's host, and follows it when it changes. `localOnly` says the address is bound to
+ * loopback, so `url` works on the gateway's host and nowhere else.
+ */
+export type Address = z.output<typeof addressDefinitionSchema> & {
+  provider: string;
+  url: string;
+  localOnly: boolean;
+};
 
 export type AddressesState = Record<string, Address>;
 

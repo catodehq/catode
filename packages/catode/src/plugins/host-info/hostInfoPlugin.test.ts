@@ -400,6 +400,69 @@ describe(
     );
 
     it(
+      'names the primary interface\'s IPv4 address as the address to reach the host at',
+      async () => {
+        const reading = await gatherNetworkInfo(
+          'eth9',
+          undefined,
+          {
+            wlan0: [address('10.0.0.9')],
+            eth9: [
+              {
+                ...address('fe80::1'),
+                family: 'IPv6' as const,
+                scopeid: 2,
+              },
+              {
+                ...address('2001:db8::5'),
+                family: 'IPv6' as const,
+                scopeid: 0,
+              },
+              address('10.0.0.5'),
+            ],
+          },
+        );
+        expect(reading.network.primaryAddress).toBe('10.0.0.5');
+      },
+    );
+
+    it(
+      'names an IPv6 address that is not link-local when the primary interface has no IPv4 address, and none when it has link-local addresses only',
+      async () => {
+        const linkLocal = {
+          ...address('fe80::1'),
+          family: 'IPv6' as const,
+          scopeid: 2,
+        };
+        const routable = {
+          ...address('2001:db8::5'),
+          family: 'IPv6' as const,
+          scopeid: 0,
+        };
+        expect((await gatherNetworkInfo(
+          undefined,
+          undefined,
+          {
+            eth9: [
+              linkLocal,
+              routable,
+            ],
+          },
+        )).network.primaryAddress).toBe('2001:db8::5');
+        expect((await gatherNetworkInfo(
+          undefined,
+          undefined,
+          {
+            eth9: [
+              linkLocal,
+              address('169.254.7.7'),
+            ],
+          },
+        )).network.primaryAddress).toBeNull();
+      },
+    );
+
+    it(
       'is empty before any interface has an address',
       async () => {
         const reading = await gatherNetworkInfo(
@@ -410,6 +473,7 @@ describe(
         expect(reading.network).toEqual({
           interfaces: [],
           primary: null,
+          primaryAddress: null,
         });
         expect(reading.warnings).toEqual([]);
       },
@@ -454,6 +518,7 @@ describe(
         },
       ],
       primary: 'wlan0',
+      primaryAddress: '192.168.1.50',
     };
 
     const reading = (network: NetworkInfo) => () => Promise.resolve({

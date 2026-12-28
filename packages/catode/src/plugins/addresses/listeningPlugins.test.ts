@@ -15,6 +15,7 @@ import { createLogger } from '@/core/logger';
 import { createApp } from '@/createApp';
 import type { App } from '@/createApp';
 import { plugin as devHttpPlugin } from '@/plugins/dev-http';
+import { plugin as hostInfoPlugin } from '@/plugins/host-info';
 import { plugin as rendererBridgePlugin } from '@/plugins/renderer-bridge';
 import { plugin as restApiPlugin } from '@/plugins/rest-api';
 import {
@@ -53,6 +54,7 @@ describe(
     const start = async (config: Record<string, unknown>): Promise<Record<string, Address>> => {
       app = await createApp({
         plugins: [
+          hostInfoPlugin,
           addressesPlugin,
           restApiPlugin,
           rendererBridgePlugin,
@@ -86,7 +88,7 @@ describe(
     };
 
     it(
-      'each state where they listen, with the host as it is configured',
+      'each state where they listen, with the host as it is configured and a URL that is ready to use',
       async () => {
         expect(await start({})).toEqual({
           'rest-api:api': {
@@ -98,6 +100,8 @@ describe(
             port: ADDRESSES_REST_PORT,
             path: '/api/v1',
             ui: false,
+            url: `http://127.0.0.1:${String(ADDRESSES_REST_PORT)}/api/v1`,
+            localOnly: true,
           },
           'renderer-bridge:renderers': {
             name: 'renderer-bridge:renderers',
@@ -107,6 +111,8 @@ describe(
             host: '0.0.0.0',
             port: ADDRESSES_BRIDGE_PORT,
             ui: false,
+            url: expect.stringMatching(new RegExp(`^ws://(?!0\\.0\\.0\\.0)[^/]+:${String(ADDRESSES_BRIDGE_PORT)}$`)),
+            localOnly: false,
           },
           'dev-http:introspection': {
             name: 'dev-http:introspection',
@@ -116,6 +122,8 @@ describe(
             host: '127.0.0.1',
             port: ADDRESSES_DEV_HTTP_PORT,
             ui: false,
+            url: `http://127.0.0.1:${String(ADDRESSES_DEV_HTTP_PORT)}`,
+            localOnly: true,
           },
         });
       },

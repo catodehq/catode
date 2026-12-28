@@ -13,6 +13,7 @@ import { plugin as addressesPlugin } from '@/plugins/addresses';
 import { plugin as certsPlugin } from '@/plugins/certs';
 import { plugin as channelsPlugin } from '@/plugins/channels';
 import { plugin as cronPlugin } from '@/plugins/cron';
+import { plugin as hostInfoPlugin } from '@/plugins/host-info';
 import { plugin as layersPlugin } from '@/plugins/layers';
 import { plugin as layoutsPlugin } from '@/plugins/layouts';
 import { plugin as lockPlugin } from '@/plugins/lock';
@@ -342,6 +343,7 @@ describe(
           manager.register(notificationsPlugin);
           manager.register(cronPlugin);
           manager.register(certsPlugin);
+          manager.register(hostInfoPlugin);
           manager.register(addressesPlugin);
           manager.register(rendererBridgePlugin);
           manager.register(mockRendererPlugin);

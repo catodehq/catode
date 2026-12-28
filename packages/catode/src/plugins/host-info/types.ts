@@ -22,3 +22,13 @@ declare module '@catode/catode' {
     'host-info:network-changed': { network: NetworkInfo };
   }
 }
+
+declare module '@catode/catode/wire' {
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
+  interface QueryMap {
+    'host-info:get': {
+      args: Record<string, never>;
+      result: HostInfoState;
+    };
+  }
+}

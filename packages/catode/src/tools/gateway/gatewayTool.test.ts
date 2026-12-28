@@ -21,6 +21,7 @@ import { createLogger } from '@/core/logger';
 import { createApp } from '@/createApp';
 import { isAppError } from '@/lib/errors';
 import { plugin as addressesPlugin } from '@/plugins/addresses';
+import { plugin as hostInfoPlugin } from '@/plugins/host-info';
 import { plugin as restApiPlugin } from '@/plugins/rest-api';
 import { trackIntervals } from '@/test-fixtures/trackIntervals';
 
@@ -69,6 +70,7 @@ describe(
 
         const app = await createApp({
           plugins: [
+            hostInfoPlugin,
             addressesPlugin,
             restApiPlugin,
           ],
