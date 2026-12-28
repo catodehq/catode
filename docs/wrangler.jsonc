@@ -1,0 +1,13 @@
+// Read by Cloudflare's build of this repository, which hosts the site in dist/plugin/site.
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "catode",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // Each branch gets an address of its own.
+  "preview_urls": true,
+  "assets": {
+    "directory": "./dist/plugin/site",
+    "not_found_handling": "404-page"
+  }
+}

@@ -1,6 +1,6 @@
 # catode documentation
 
-One build with two uses: Cloudflare Pages hosts it as the website, and the catode plugin serves it on a host with `catode docs`.
+One build with two uses: Cloudflare hosts it as the website, and the catode plugin serves it on a host with `catode docs`.
 
 ```sh
 npm ci            # in the repository root: the reference is generated from the packages' source
@@ -19,15 +19,16 @@ Links between pages are relative (`../install/`).
 
 ## Hosting
 
-Cloudflare Pages builds every push. `main` is the public site, and each pull request from this repository gets a preview at its own address. The project has these settings:
+A Cloudflare Worker named `catode` serves the pages. `wrangler.jsonc` describes it. Cloudflare builds every push: `main` is the public site, and each pull request from this repository gets a preview at its own address. The project has these settings:
 
 | Setting | Value |
 |---|---|
 | Production branch | `main` |
 | Build command | `npm ci && cd docs && npm ci && npm run build:plugin` |
-| Output directory | `docs/dist/plugin/site` |
-| `NODE_VERSION` | `24` |
-| `ELECTRON_SKIP_BINARY_DOWNLOAD` | `1` |
+| Deploy command | `npx wrangler deploy -c docs/wrangler.jsonc` |
+| Preview command | `npx wrangler preview -c docs/wrangler.jsonc` |
+| Path | `/` |
+| Variable `ELECTRON_SKIP_BINARY_DOWNLOAD` | `1` |
 
 ## Colours
 

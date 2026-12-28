@@ -1,4 +1,4 @@
-# Checks the docs. Cloudflare Pages builds and hosts them, see docs/README.md.
+# Checks the docs. Cloudflare builds and hosts them, see docs/README.md.
 name: Docs
 
 on:
