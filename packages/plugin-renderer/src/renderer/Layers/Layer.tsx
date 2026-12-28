@@ -3,7 +3,6 @@ import {
   createMemo,
   createSignal,
   on,
-  onCleanup,
   Show,
 } from 'solid-js';
 import { styled } from 'solid-styled-components';
@@ -24,8 +23,6 @@ import type {
   Layer as LayerState,
 } from '@catode/catode/wire';
 import { layerMessage } from './message';
-
-const CHANNEL_RETRY_MS = 30_000;
 
 const Container = styled.div<{
   $x: number;
@@ -64,6 +61,11 @@ const Frame = styled.iframe`
   width: 100%;
   height: 100%;
   border: none;
+`;
+
+const ChannelFrame = styled.div<{ $isHidden: boolean }>`
+  ${fullsizeStyle()}
+  visibility: ${({ $isHidden }) => ($isHidden ? 'hidden' : 'visible')};
 `;
 
 const StyledChannelView = styled(ChannelView)`
@@ -118,43 +120,18 @@ function LayerChannel(props: {
     hasFailed,
     setFailed,
   ] = createSignal(false);
-  let retryTimer: ReturnType<typeof setTimeout> | undefined;
-
-  const fail = (): void => {
-    clearTimeout(retryTimer);
-    setFailed(true);
-    retryTimer = setTimeout(
-      () => setFailed(false),
-      CHANNEL_RETRY_MS,
-    );
-  };
-
-  createEffect(on(
-    channel,
-    () => {
-      clearTimeout(retryTimer);
-      setFailed(false);
-    },
-    { defer: true },
-  ));
-  onCleanup(() => clearTimeout(retryTimer));
 
   return (
-    <Show when={hasFailed() ? undefined : channel()}>
+    <Show when={channel()}>
       {(activeChannel) => (
-        <StyledChannelView
-          channel={activeChannel()}
-          env={props.env}
-          onFinishedLoading={(
-            _channelName,
-            error,
-          ) => {
-            if (error !== undefined) {
-              fail();
-            }
-          }}
-          onCrashed={fail}
-        />
+        <ChannelFrame $isHidden={hasFailed()}>
+          <StyledChannelView
+            channel={activeChannel()}
+            env={props.env}
+            onLoaded={() => setFailed(false)}
+            onFailed={() => setFailed(true)}
+          />
+        </ChannelFrame>
       )}
     </Show>
   );

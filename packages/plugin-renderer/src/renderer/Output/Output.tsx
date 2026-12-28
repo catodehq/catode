@@ -1,14 +1,11 @@
 import {
-  createEffect,
   createMemo,
   createSignal,
-  on,
   Show,
 } from 'solid-js';
 import type { JSX } from 'solid-js';
 import { styled } from 'solid-styled-components';
 import { ChannelView } from '@/renderer/components/ChannelView';
-import { createChannelError } from '@/renderer/errors';
 import type { ChannelError } from '@/renderer/errors';
 import { state } from '@/renderer/store';
 import { fullsizeStyle } from '@/renderer/styles';
@@ -55,35 +52,22 @@ export function Output(props: Props) {
     setError,
   ] = createSignal<ChannelError | null>(null);
 
-  createEffect(on(
-    channel,
-    () => {
-      setLoading(true);
-      setError(null);
-    },
-    { defer: true },
-  ));
-
   const handleStartedLoading = (): void => {
     setLoading(true);
     setError(null);
   };
 
-  const handleFinishedLoading = (
-    _channelName: string,
-    err?: ChannelError,
-  ): void => {
+  const handleLoaded = (): void => {
     setLoading(false);
-    setError(err ?? null);
+    setError(null);
   };
 
-  const handleCrashed = (channelName: string): void => {
+  const handleFailed = (
+    _channelName: string,
+    channelError: ChannelError,
+  ): void => {
     setLoading(false);
-    setError(createChannelError({
-      name: 'ChannelCrashedError',
-      message: `Channel '${channelName}' renderer process crashed`,
-      description: 'ERR_RENDER_PROCESS_GONE',
-    }));
+    setError(channelError);
   };
 
   const idleFallback = (): JSX.Element => {
@@ -110,15 +94,13 @@ export function Output(props: Props) {
             env={env()}
             sourceOutput={props.output}
             onStartedLoading={handleStartedLoading}
-            onFinishedLoading={handleFinishedLoading}
-            onCrashed={handleCrashed}
+            onLoaded={handleLoaded}
+            onFailed={handleFailed}
           />
         )}
       </Show>
       <Show when={props.flash !== true && channel() !== undefined}>
         <LoadingIndicator isActive={isLoading()} />
-      </Show>
-      <Show when={props.flash !== true}>
         <ErrorIndicator
           isActive={error() !== null}
           code={error() === null ? '' : String(error()?.code ?? '')}

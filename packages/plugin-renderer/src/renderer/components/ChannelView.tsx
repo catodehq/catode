@@ -22,6 +22,7 @@ import type { ChannelError } from '@/renderer/errors';
 import type { WebviewElement } from '@/renderer/globals';
 import { state } from '@/renderer/store';
 import type { Channel } from '@catode/catode/wire';
+import { retryDelayMs } from './retryDelay';
 import { WebView } from './WebView';
 
 export type Props = {
@@ -30,10 +31,11 @@ export type Props = {
   env?: Record<string, unknown> | undefined;
   /** The output whose refresh reloads this view. */
   sourceOutput?: string;
+  /** Not called for a load that follows a failure: what `onFailed` reported stays until `onLoaded`. */
   onStartedLoading?: (channelName: string) => void;
-  /** `error` set means load failed and we reverted to the previous channel. */
-  onFinishedLoading?: (channelName: string, error?: ChannelError) => void;
-  onCrashed?: (channelName: string) => void;
+  onLoaded?: (channelName: string) => void;
+  /** A load that failed or a page that crashed. The view loads the channel again by itself. */
+  onFailed?: (channelName: string, error: ChannelError) => void;
   showScrollbar?: boolean;
   loadTimeoutMs?: number;
   class?: string;
@@ -52,6 +54,8 @@ export function ChannelView(props: Props) {
   let previousName: string | null = null;
   let loaded = false;
   let errorTimer: ReturnType<typeof setTimeout> | null = null;
+  let failuresInARow = 0;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
   const webviews = new Map<string, WebviewElement>();
 
   const clearErrorTimer = (): void => {
@@ -155,8 +159,10 @@ export function ChannelView(props: Props) {
 
   const handleSuccess = (name: string): void => {
     clearErrorTimer();
+    previousName = null;
+    failuresInARow = 0;
     cleanupOldChannels(name);
-    props.onFinishedLoading?.(name);
+    props.onLoaded?.(name);
     const webview = webviews.get(name);
     if (webview === undefined) {
       return;
@@ -178,10 +184,56 @@ export function ChannelView(props: Props) {
   ): void => {
     clearErrorTimer();
     revertChannel();
-    props.onFinishedLoading?.(
+    failuresInARow += 1;
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(
+      loadAgain,
+      retryDelayMs(failuresInARow),
+    );
+    props.onFailed?.(
       name,
       error,
     );
+  };
+
+  const beginLoad = (name: string): void => {
+    loaded = false;
+    startErrorTimer(name);
+    if (failuresInARow === 0) {
+      props.onStartedLoading?.(name);
+    }
+  };
+
+  const show = (channel: Channel): void => {
+    previousName = currentName;
+    currentName = channel.name;
+    setStack(
+      'list',
+      produce((list) => {
+        if (!list.some((entry) => entry.name === channel.name)) {
+          list.push(channel);
+        }
+      }),
+    );
+    beginLoad(channel.name);
+  };
+
+  const reload = (): void => {
+    const webview = webviews.get(currentName);
+    if (webview === undefined) {
+      return;
+    }
+    clearTimeout(retryTimer);
+    beginLoad(currentName);
+    webview.reloadIgnoringCache();
+  };
+
+  const loadAgain = (): void => {
+    if (props.channel.name === currentName) {
+      reload();
+      return;
+    }
+    show(props.channel);
   };
 
   const handleDomReady = (name: string): void => {
@@ -193,16 +245,6 @@ export function ChannelView(props: Props) {
     }
     loaded = true;
     handleSuccess(name);
-  };
-
-  const handleStartedLoading = (name: string): void => {
-    if (name !== currentName) {
-      return;
-    }
-    if (loaded) {
-      return;
-    }
-    props.onStartedLoading?.(name);
   };
 
   const handleFinishedLoading = (name: string): void => {
@@ -247,36 +289,38 @@ export function ChannelView(props: Props) {
     );
   };
 
+  const handleCrashed = (name: string): void => {
+    if (name !== currentName) {
+      return;
+    }
+    loaded = true;
+    handleFailure(
+      name,
+      createChannelError({
+        name: 'ChannelCrashedError',
+        message: `Channel '${name}' renderer process crashed`,
+        description: 'ERR_RENDER_PROCESS_GONE',
+      }),
+    );
+  };
+
   createEffect(on(
     () => props.channel.name,
     (name) => {
+      clearTimeout(retryTimer);
+      failuresInARow = 0;
       if (name === currentName) {
+        props.onLoaded?.(name);
         return;
       }
-      previousName = currentName;
-      currentName = name;
-      loaded = false;
-      setStack(
-        'list',
-        produce((list) => {
-          if (!list.some((entry) => entry.name === name)) {
-            list.push(props.channel);
-          }
-        }),
-      );
-      startErrorTimer(name);
+      show(props.channel);
     },
     { defer: true },
   ));
 
   createEffect(on(
     () => (props.sourceOutput === undefined ? 0 : state.refreshTicks[props.sourceOutput] ?? 0),
-    () => {
-      const webview = webviews.get(currentName);
-      if (webview !== undefined) {
-        webview.reloadIgnoringCache();
-      }
-    },
+    reload,
     { defer: true },
   ));
 
@@ -298,8 +342,11 @@ export function ChannelView(props: Props) {
     { defer: true },
   ));
 
-  startErrorTimer(currentName);
-  onCleanup(clearErrorTimer);
+  beginLoad(currentName);
+  onCleanup(() => {
+    clearErrorTimer();
+    clearTimeout(retryTimer);
+  });
 
   return (
     <For each={stack.list}>
@@ -319,13 +366,12 @@ export function ChannelView(props: Props) {
             );
           }}
           onDomReady={() => handleDomReady(channel.name)}
-          onDidStartLoading={() => handleStartedLoading(channel.name)}
           onDidFinishLoad={() => handleFinishedLoading(channel.name)}
           onDidFailLoad={(event) => handleFailedLoading(
             channel.name,
             event,
           )}
-          onRenderProcessGone={() => props.onCrashed?.(channel.name)}
+          onRenderProcessGone={() => handleCrashed(channel.name)}
         />
       )}
     </For>
