@@ -1,6 +1,6 @@
 # catode documentation
 
-One build with two uses: Cloudflare hosts it as the website, and the catode plugin serves it on a host with `catode docs`.
+One build with two uses: Cloudflare hosts it as the website at https://catode.cloudflare3438.workers.dev/, and the catode plugin serves it on a host with `catode docs`.
 
 ```sh
 npm ci            # in the repository root: the reference is generated from the packages' source

@@ -2,6 +2,8 @@ import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 
 export default defineConfig({
+  // The public address. Previews and `catode docs` name it as the original of each page.
+  site: 'https://catode.cloudflare3438.workers.dev',
   // One build for both: the website, and what the catode plugin serves.
   outDir: 'dist/plugin/site',
   trailingSlash: 'always',

@@ -4,7 +4,7 @@
   "private": true,
   "description": "The catode documentation: a website, and a catode plugin that serves it locally",
   "license": "MIT",
-  "homepage": "https://github.com/catodehq/catode/tree/main/docs#readme",
+  "homepage": "https://catode.cloudflare3438.workers.dev/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/catodehq/catode.git",
