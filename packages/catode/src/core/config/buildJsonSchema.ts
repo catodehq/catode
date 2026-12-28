@@ -4,9 +4,16 @@ import { coreConfigSchema } from './types.ts';
 
 // No `@/...` imports — this file is imported by the build script, which runs
 // under Node's TS-stripping and cannot resolve tsconfig path aliases.
+
+// What a config file may contain: a key with a default is not required.
+const asWritten = (schema: ZodType<unknown>): unknown => z.toJSONSchema(
+  schema,
+  { io: 'input' },
+);
+
 export function buildJsonSchema(pluginSchemas: Map<string, ZodType<unknown>>): Record<string, unknown> {
   const properties: Record<string, unknown> = {};
-  const coreJson = z.toJSONSchema(coreConfigSchema) as Record<string, unknown> & {
+  const coreJson = asWritten(coreConfigSchema) as Record<string, unknown> & {
     properties?: Record<string, unknown>;
   };
   if (coreJson.properties) {
@@ -21,7 +28,7 @@ export function buildJsonSchema(pluginSchemas: Map<string, ZodType<unknown>>): R
     name,
     schema,
   ] of pluginSchemas) {
-    properties[name] = makeStrict(z.toJSONSchema(schema));
+    properties[name] = makeStrict(asWritten(schema));
   }
   return {
     $schema: 'http://json-schema.org/draft-07/schema#',

@@ -37,10 +37,6 @@
           "type": "boolean"
         }
       },
-      "required": [
-        "level",
-        "pretty"
-      ],
       "additionalProperties": false
     },
     "auth": {
@@ -55,6 +51,7 @@
         "trustedNetworks": {
           "title": "Trusted source networks",
           "description": "Per-role CIDR allowlists: a direct connection (no X-Forwarded-* header) whose peer address falls in a role's ranges is granted that role without a token — the bootstrap path. Default: loopback → admin (so the first client is approved on the box). Extend admin (or add operator/viewer ranges) for trusted subnets, e.g. a Docker network. Empty admin = require a token even locally. A request carrying forwarding headers never qualifies (the peer is a proxy, not the client). Most-privileged matching network wins.",
+          "default": {},
           "type": "object",
           "properties": {
             "admin": {
@@ -82,18 +79,9 @@
               }
             }
           },
-          "required": [
-            "admin",
-            "operator",
-            "viewer"
-          ],
           "additionalProperties": false
         }
       },
-      "required": [
-        "enabled",
-        "trustedNetworks"
-      ],
       "additionalProperties": false
     },
     "dev-http": {
@@ -119,10 +107,6 @@
           "maximum": 65535
         }
       },
-      "required": [
-        "host",
-        "port"
-      ],
       "additionalProperties": false
     },
     "host-control": {
@@ -189,10 +173,6 @@
           "additionalProperties": false
         }
       },
-      "required": [
-        "network",
-        "paths"
-      ],
       "additionalProperties": false
     },
     "renderer-bridge": {
@@ -227,11 +207,6 @@
           }
         }
       },
-      "required": [
-        "host",
-        "port",
-        "trustProxy"
-      ],
       "additionalProperties": false
     },
     "rest-api": {
@@ -272,12 +247,6 @@
           }
         }
       },
-      "required": [
-        "host",
-        "port",
-        "cors",
-        "trustProxy"
-      ],
       "additionalProperties": false
     },
     "screenshots": {
@@ -350,10 +319,6 @@
           "format": "uri"
         }
       },
-      "required": [
-        "enabled",
-        "url"
-      ],
       "additionalProperties": false
     },
     "mqtt": {
@@ -404,6 +369,7 @@
         "qos": {
           "title": "QoS levels",
           "description": "MQTT QoS, configurable separately for the command and state channels",
+          "default": {},
           "type": "object",
           "properties": {
             "command": {
@@ -445,10 +411,6 @@
               ]
             }
           },
-          "required": [
-            "command",
-            "state"
-          ],
           "additionalProperties": false
         },
         "retain": {
@@ -460,6 +422,7 @@
         "tls": {
           "title": "TLS",
           "description": "TLS options applied when the broker URL is mqtts:// or wss://; ignored otherwise",
+          "default": {},
           "type": "object",
           "properties": {
             "ca": {
@@ -489,14 +452,12 @@
               "type": "boolean"
             }
           },
-          "required": [
-            "rejectUnauthorized"
-          ],
           "additionalProperties": false
         },
         "command": {
           "title": "Inbound commands",
           "description": "Controls execution of commands received over MQTT",
+          "default": {},
           "type": "object",
           "properties": {
             "enabled": {
@@ -525,23 +486,9 @@
               ]
             }
           },
-          "required": [
-            "enabled",
-            "role"
-          ],
           "additionalProperties": false
         }
       },
-      "required": [
-        "enabled",
-        "broker",
-        "baseTopic",
-        "state",
-        "qos",
-        "retain",
-        "tls",
-        "command"
-      ],
       "additionalProperties": false
     }
   },
