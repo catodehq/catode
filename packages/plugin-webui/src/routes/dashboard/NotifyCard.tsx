@@ -81,6 +81,10 @@ export function NotifyCard(props: { list: Notification[] | undefined }): JSX.Ele
     emergency,
     setEmergency,
   ] = createSignal(false);
+  const [
+    fullscreen,
+    setFullscreen,
+  ] = createSignal(false);
 
   const send = actions.run(
     'send',
@@ -100,6 +104,7 @@ export function NotifyCard(props: { list: Notification[] | undefined }): JSX.Ele
         severity: severity(),
         duration: duration().trim() === '' ? '15s' : duration().trim(),
         ...(emergency() ? { emergency: true } : {}),
+        ...(fullscreen() ? { fullscreen: true } : {}),
       });
       setTitle('');
       setBody('');
@@ -188,6 +193,11 @@ export function NotifyCard(props: { list: Notification[] | undefined }): JSX.Ele
           label="Emergency (shows above the lock screen)"
           checked={emergency()}
           onChange={setEmergency}
+        />
+        <Checkbox
+          label="Fullscreen (covers the whole display)"
+          checked={fullscreen()}
+          onChange={setFullscreen}
         />
         <Actions>
           <Button
