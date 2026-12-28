@@ -9,7 +9,7 @@ import type {
 } from '@catode/catode/wire';
 import { withBridgeAuthToken } from './bridgeUrl';
 import type { RendererConfig } from './config';
-import { isRestartTarget } from './restartTarget';
+import { isTargetedRenderer } from './rendererTarget';
 
 const WS_OPEN = 1; // WebSocket.OPEN
 
@@ -60,7 +60,7 @@ export function connectMainBridge(config: RendererConfig): MainBridgeHandle {
           );
           return;
         }
-        if (parsed.type === 'restart' && isRestartTarget(
+        if (parsed.type === 'restart' && isTargetedRenderer(
           parsed.payload,
           config.rendererName,
         )) {

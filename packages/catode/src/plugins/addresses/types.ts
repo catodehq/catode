@@ -57,4 +57,9 @@ declare module '@catode/catode/wire' {
       result: Address | undefined;
     };
   }
+
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
+  interface RendererStateMap {
+    addresses: AddressesState;
+  }
 }

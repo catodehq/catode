@@ -28,6 +28,7 @@ export const addressesPlugin: Plugin = {
   name: 'addresses',
   dependencies: ['host-info'],
   resources: [addressesResource],
+  rendererSlices: ['addresses'],
 
   onRegister(context) {
     context.provideMethods(methods);

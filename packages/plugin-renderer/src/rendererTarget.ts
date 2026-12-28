@@ -1,4 +1,4 @@
-export function isRestartTarget(
+export function isTargetedRenderer(
   target: { renderer?: string | undefined } | undefined,
   rendererName: string,
 ): boolean {

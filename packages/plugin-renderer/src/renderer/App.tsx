@@ -7,6 +7,7 @@ import {
 } from 'solid-js';
 import { styled } from 'solid-styled-components';
 import { withBridgeAuthToken } from '@/bridgeUrl';
+import { isTargetedRenderer } from '@/rendererTarget';
 import { connectBridge } from './bridge';
 import { createElementOrder } from './elementOrder';
 import { rendererConfig } from './env';
@@ -16,6 +17,11 @@ import {
   NoLayouts,
 } from './Layout';
 import { rankByOrder } from './rankByOrder';
+import {
+  hideSplashAfterFirstState,
+  showSplashFor,
+  Splash,
+} from './Splash';
 import {
   applyStateSync,
   bumpRefresh,
@@ -59,8 +65,14 @@ export function App() {
       onMessage: (message) => {
         if (message.type === 'state_sync') {
           applyStateSync(message.payload);
+          hideSplashAfterFirstState();
         } else if (message.type === 'refresh') {
           bumpRefresh(message.payload.output);
+        } else if (message.type === 'identify' && isTargetedRenderer(
+          message.payload,
+          config.rendererName,
+        )) {
+          showSplashFor(message.payload.durationMs);
         }
       },
       onConnect: () => setConnected(true),
@@ -93,6 +105,7 @@ export function App() {
         </DisconnectedBadge>
       </Show>
       <Layers />
+      <Splash rendererName={config.rendererName} />
     </div>
   );
 }

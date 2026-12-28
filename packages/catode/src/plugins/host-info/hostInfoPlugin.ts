@@ -21,6 +21,7 @@ export const hostInfoPlugin: Plugin<HostInfoConfig> = {
   name: 'host-info',
   configSchema: hostInfoConfigSchema,
   resources: [hostInfoResource],
+  rendererSlices: ['host-info'],
   checks: [
     {
       name: 'gather',

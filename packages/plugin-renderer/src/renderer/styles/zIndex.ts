@@ -8,6 +8,7 @@ const LEVELS: Record<LayerLevel, number> = {
   alert: 5,
 };
 const STATUS = 6;
+const SPLASH = 7;
 
 function getIndex(
   index: number,
@@ -48,4 +49,8 @@ export const zStatus = (subIndex: number = 0): string => `
     STATUS,
     subIndex,
   )};
+`;
+
+export const zSplash = (): string => `
+  z-index: ${getIndex(SPLASH)};
 `;

@@ -563,6 +563,46 @@ describe(
         );
 
         it(
+          'sends an identify message with the renderer it is for and how long the splash stays',
+          async () => {
+            const { harness } = await setupHarness();
+            dataDir = harness.dataDir;
+            const context = harness.pluginContextFor('renderer-bridge');
+            const sent: WSMessage[] = [];
+            const cleanup = setupBridgeListeners(
+              context,
+              collectRendererSlices(context),
+              (message) => {
+                sent.push(message as WSMessage);
+              },
+            );
+
+            harness.bus.emit(
+              'renderer-bridge:identify-requested',
+              {
+                renderer: 'kitchen',
+                durationMs: 5000,
+              },
+            );
+            cleanup();
+            harness.bus.emit(
+              'renderer-bridge:identify-requested',
+              { durationMs: 5000 },
+            );
+
+            expect(sent).toEqual([
+              {
+                type: 'identify',
+                payload: {
+                  renderer: 'kitchen',
+                  durationMs: 5000,
+                },
+              },
+            ]);
+          },
+        );
+
+        it(
           'cleanup stops further pushes',
           async () => {
             const { harness } = await setupHarness();
@@ -872,6 +912,93 @@ describe(
       async () => {
         await register({ enabled: false });
         expect(harness.commands.getDefinition('renderer-bridge:restart-renderers')).toBeUndefined();
+      },
+    );
+  },
+);
+
+describe(
+  'renderer-bridge:identify-renderers',
+  () => {
+    let harness: Awaited<ReturnType<typeof createTestHarness>>;
+
+    const register = async (config: Record<string, unknown>): Promise<unknown[]> => {
+      harness = await createTestHarness({
+        prefix: 'catode-bridge-identify-',
+        plugins: [rendererBridgePlugin],
+        configRaw: { 'renderer-bridge': config },
+      });
+      await rendererBridgePlugin.onRegister?.(harness.pluginContextFor('renderer-bridge'));
+      const requested: unknown[] = [];
+      harness.bus.on(
+        'renderer-bridge:identify-requested',
+        (request) => {
+          requested.push(request);
+        },
+      );
+      return requested;
+    };
+
+    afterEach(async () => {
+      await harness.cleanup();
+    });
+
+    it(
+      'asks every renderer for 30 seconds, or the one that is named for the duration given',
+      async () => {
+        const requested = await register({});
+        await harness.commands.execute(cmd(
+          'renderer-bridge:identify-renderers',
+          {},
+        ));
+        await harness.commands.execute(cmd(
+          'renderer-bridge:identify-renderers',
+          {
+            renderer: 'kitchen',
+            duration: '2m',
+          },
+        ));
+        expect(requested).toEqual([
+          { durationMs: 30_000 },
+          {
+            renderer: 'kitchen',
+            durationMs: 120_000,
+          },
+        ]);
+      },
+    );
+
+    it.each([
+      [
+        'a name that is not a renderer name',
+        { renderer: 'Kitchen TV' },
+      ],
+      [
+        'a duration without a unit',
+        { duration: '10' },
+      ],
+      [
+        'a duration that is no duration',
+        { duration: 'a while' },
+      ],
+    ])(
+      'refuses %s',
+      async (
+        _what,
+        args,
+      ) => {
+        const requested = await register({});
+        await expect(harness.commands.execute({ 'renderer-bridge:identify-renderers': args }))
+          .rejects.toMatchObject({ name: 'InvalidCommandArgsError' });
+        expect(requested).toEqual([]);
+      },
+    );
+
+    it(
+      'does not exist while the bridge is disabled',
+      async () => {
+        await register({ enabled: false });
+        expect(harness.commands.getDefinition('renderer-bridge:identify-renderers')).toBeUndefined();
       },
     );
   },

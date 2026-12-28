@@ -9,5 +9,6 @@ export {
   zLayout,
   zFlash,
   zLevel,
+  zSplash,
   zStatus,
 } from './zIndex';

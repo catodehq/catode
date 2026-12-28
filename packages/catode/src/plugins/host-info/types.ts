@@ -31,4 +31,9 @@ declare module '@catode/catode/wire' {
       result: HostInfoState;
     };
   }
+
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
+  interface RendererStateMap {
+    'host-info': HostInfoState;
+  }
 }

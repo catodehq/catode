@@ -1,10 +1,21 @@
 import type { Plugin } from '@/core/plugin';
 import { z } from '@/core/zod';
-import { rendererNameSchema } from '@/schemas';
+import {
+  durationMs,
+  intervalSchema,
+  rendererNameSchema,
+} from '@/schemas';
 import { rendererBridgeConfigSchema } from './configSchema';
 import type { RendererBridgeConfig } from './types';
 
 export const restartRenderersSchema = z.object({ renderer: rendererNameSchema.optional() });
+
+const IDENTIFY_DEFAULT_MS = 30_000;
+
+export const identifyRenderersSchema = z.object({
+  renderer: rendererNameSchema.optional(),
+  duration: intervalSchema.optional(),
+});
 
 export const rendererBridgePlugin: Plugin<RendererBridgeConfig> = {
   name: 'renderer-bridge',
@@ -23,6 +34,25 @@ export const rendererBridgePlugin: Plugin<RendererBridgeConfig> = {
         context.bus.emit(
           'renderer-bridge:restart-requested',
           { renderer },
+        );
+      },
+    });
+    context.commands.register({
+      name: 'renderer-bridge:identify-renderers',
+      description: 'Ask connected renderers to show their splash for `duration` (30 seconds without it): the one named `renderer`, or every one without it. The splash says which renderer and gateway this is and where the web UI is. Fire-and-forget.',
+      schema: identifyRenderersSchema,
+      handler: ({
+        renderer,
+        duration,
+      }) => {
+        context.bus.emit(
+          'renderer-bridge:identify-requested',
+          {
+            renderer,
+            durationMs: duration === undefined
+              ? IDENTIFY_DEFAULT_MS
+              : durationMs(duration) ?? IDENTIFY_DEFAULT_MS,
+          },
         );
       },
     });

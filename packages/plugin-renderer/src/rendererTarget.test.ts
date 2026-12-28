@@ -3,19 +3,19 @@ import {
   expect,
   it,
 } from 'vitest';
-import { isRestartTarget } from './restartTarget';
+import { isTargetedRenderer } from './rendererTarget';
 
 describe(
-  'isRestartTarget',
+  'isTargetedRenderer',
   () => {
     it(
       'is every renderer when the request names none',
       () => {
-        expect(isRestartTarget(
+        expect(isTargetedRenderer(
           {},
           'kitchen',
         )).toBe(true);
-        expect(isRestartTarget(
+        expect(isTargetedRenderer(
           undefined,
           'kitchen',
         )).toBe(true);
@@ -25,11 +25,11 @@ describe(
     it(
       'is only the named renderer when the request names one',
       () => {
-        expect(isRestartTarget(
+        expect(isTargetedRenderer(
           { renderer: 'kitchen' },
           'kitchen',
         )).toBe(true);
-        expect(isRestartTarget(
+        expect(isTargetedRenderer(
           { renderer: 'lobby' },
           'kitchen',
         )).toBe(false);
