@@ -144,17 +144,17 @@ export function ChannelView(props: Props) {
     if (channel.script !== undefined && channel.script.length > 0) {
       void webview.executeJavaScript(channel.script);
     }
-    passEnv(
+    callTvinit(
       webview,
       pageEnv,
     );
   };
 
-  const passEnv = (
+  const callTvinit = (
     webview: WebviewElement,
     pageEnv: Record<string, unknown>,
   ): void => {
-    void webview.executeJavaScript(`(typeof window.onChannelEnv === 'function') && window.onChannelEnv(${JSON.stringify(pageEnv)});`);
+    void webview.executeJavaScript(`(typeof window.tvinit === 'function') && window.tvinit(${JSON.stringify(pageEnv)});`);
   };
 
   const handleSuccess = (name: string): void => {
@@ -337,7 +337,7 @@ export function ChannelView(props: Props) {
       if (!loaded) {
         return;
       }
-      passEnv(
+      callTvinit(
         webview,
         env(),
       );
