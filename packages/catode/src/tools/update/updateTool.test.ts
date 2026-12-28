@@ -185,6 +185,7 @@ describe(
     let staysDown: Set<string>;
     let pluginsDir: string;
     let source: PluginSource;
+    let refreshDependencies: () => Promise<boolean>;
 
     const installUnit = async (
       tool: string,
@@ -246,6 +247,7 @@ describe(
       pluginsDir,
       bundled: [],
       source,
+      refreshDependencies,
       serviceHost: host,
       serviceReplaced,
     });
@@ -309,6 +311,7 @@ describe(
           spec,
         ) => Promise.resolve(spec),
       };
+      refreshDependencies = () => Promise.resolve(false);
     });
 
     afterEach(async () => {
@@ -390,6 +393,80 @@ describe(
     );
 
     it(
+      'restarts the services when only the packages below the service changed',
+      async () => {
+        await installUnit(
+          'gateway',
+          true,
+        );
+        refreshDependencies = () => Promise.resolve(true);
+
+        const result = await finish(false);
+
+        expect(result.dependencies).toEqual({ result: 'updated' });
+        expect(restarts).toEqual(['catode-gateway.service']);
+        expect(isComplete(result)).toBe(true);
+      },
+    );
+
+    it(
+      'brings the packages below the service up to date after the plugins and before the restart',
+      async () => {
+        await installUnit(
+          'gateway',
+          true,
+        );
+        await installPluginByName(
+          'menu',
+          '1.0.0',
+        );
+        const steps: string[] = [];
+        source.install = (
+          _pluginsDir,
+          spec,
+        ) => {
+          steps.push('plugin');
+          return Promise.resolve(spec);
+        };
+        refreshDependencies = () => {
+          steps.push(
+            'dependencies',
+            ...restarts,
+          );
+          return Promise.resolve(true);
+        };
+
+        await finish(false);
+
+        expect(steps).toEqual([
+          'plugin',
+          'dependencies',
+        ]);
+        expect(restarts).toEqual(['catode-gateway.service']);
+      },
+    );
+
+    it(
+      'reports packages below the service that could not be brought up to date and restarts all the same',
+      async () => {
+        await installUnit(
+          'gateway',
+          true,
+        );
+        refreshDependencies = () => Promise.reject(new Error('npm update exited with code 1'));
+
+        const result = await finish(true);
+
+        expect(result.dependencies).toEqual({
+          result: 'failed',
+          message: 'npm update exited with code 1',
+        });
+        expect(restarts).toEqual(['catode-gateway.service']);
+        expect(isComplete(result)).toBe(false);
+      },
+    );
+
+    it(
       'reports a service that did not come back up',
       async () => {
         await installUnit(
@@ -456,6 +533,7 @@ describe(
               reason: 'pinned to pinned@1.0.0',
             },
           ],
+          dependencies: { result: 'updated' },
           restarted: [
             'gateway',
             'webui',
@@ -465,6 +543,7 @@ describe(
           'Plugins:',
           '  menu    1.0.0 -> 1.1.0',
           '  pinned  skipped, pinned to pinned@1.0.0',
+          'Updated the packages the service depends on.',
           'Restarted catode-gateway.service, catode-webui.service.',
           'catode-renderer.service is not running after the restart. See: catode renderer logs',
         ].join('\n'));
@@ -476,9 +555,28 @@ describe(
       () => {
         expect(formatFinish({
           plugins: [],
+          dependencies: { result: 'unchanged' },
           restarted: [],
           down: [],
         })).toBe('');
+      },
+    );
+
+    it(
+      'says why the packages below the service were not brought up to date',
+      () => {
+        expect(formatFinish({
+          plugins: [],
+          dependencies: {
+            result: 'failed',
+            message: 'npm update exited with code 1',
+          },
+          restarted: ['gateway'],
+          down: [],
+        })).toBe([
+          'The packages the service depends on were not updated: npm update exited with code 1',
+          'Restarted catode-gateway.service.',
+        ].join('\n'));
       },
     );
   },

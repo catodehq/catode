@@ -16,7 +16,8 @@ needs `curl` or `wget`, `tar` and `sha256sum`.
 The `catode` command is linked as `~/.local/bin/catode`. If that directory did not
 exist before, log out and back in once so it is on your `PATH`.
 
-catode runs on Linux only: x64, arm64 and 32-bit ARM, with glibc.
+catode runs on Linux only: x64, arm64 and 32-bit ARM, with glibc. The renderer
+needs x64 or arm64: Electron has no 32-bit build.
 
 | Variable | Effect | Default |
 |---|---|---|
@@ -33,7 +34,8 @@ catode --help       # everything else
 ```
 
 `catode update` also updates every plugin that was installed by its package
-name and restarts the services that are running. A plugin installed from a
+name, brings the packages catode depends on to the newest version their ranges
+allow, and restarts the services that are running. A plugin installed from a
 specific version, a tarball or a directory is pinned: it is left as it is and
 listed as skipped.
 

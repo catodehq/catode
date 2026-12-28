@@ -34,7 +34,7 @@
     "postinstall": "node -e \"process.env.ELECTRON_SKIP_BINARY_DOWNLOAD||require('electron')\""
   },
   "dependencies": {
-    "electron": "42.11.18",
+    "electron": "45.8.2",
     "ws": "^8.23.4"
   },
   "peerDependencies": {

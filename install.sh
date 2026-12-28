@@ -159,7 +159,7 @@ main() {
   say "Installing $PACKAGE"
   # sharp compiles from source when the system has libvips; keep it on its prebuilt binary.
   SHARP_IGNORE_GLOBAL_LIBVIPS="${SHARP_IGNORE_GLOBAL_LIBVIPS:-1}" PATH="$node_dir/bin:$PATH" "$node" "$npm_cli" install "$PACKAGE" \
-    --prefix "$app_dir" --omit=dev --no-audit --no-fund \
+    --prefix "$app_dir" --omit=dev --save-exact --no-audit --no-fund \
     || die "npm could not install $PACKAGE"
 
   app_main="$app_dir/node_modules/@catode/catode/dist/main.js"

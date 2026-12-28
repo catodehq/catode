@@ -1,5 +1,4 @@
 import { spawn } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type {
   Tool,
@@ -36,21 +35,19 @@ import {
   unitName,
 } from '@/core/service';
 import type { ServiceHost } from '@/core/service';
-import { createError } from '@/lib/errors';
+import {
+  createError,
+  plainMessage,
+} from '@/lib/errors';
+import {
+  readManifest,
+  refreshServiceDependencies,
+} from './serviceDependencies';
 
 /** Sub-command an older version runs on the one it just installed. Renaming it strands every installation. */
 const FINISH_COMMAND = 'finish';
 
-async function readVersion(packageRoot: string): Promise<string> {
-  const manifest = JSON.parse(await readFile(
-    join(
-      packageRoot,
-      'package.json',
-    ),
-    'utf8',
-  )) as { version: string };
-  return manifest.version;
-}
+const readVersion = async (packageRoot: string): Promise<string> => (await readManifest(packageRoot)).version;
 
 export type UpdateOptions = {
   /** `CATODE_HOME`, if set. */
@@ -93,6 +90,7 @@ export async function updateInstallation(options: UpdateOptions): Promise<{
     [
       'install',
       spec,
+      '--save-exact',
       '--omit=dev',
     ],
   );
@@ -108,14 +106,25 @@ export type FinishOptions = {
   /** The composer's own plugins. */
   bundled: readonly Plugin[];
   source: PluginSource;
+  /** Brings the packages below the service up to date; resolves with whether any changed. */
+  refreshDependencies: () => Promise<boolean>;
   /** The installation's services. */
   serviceHost: ServiceHost;
   /** Whether the service package itself was replaced. */
   serviceReplaced: boolean;
 };
 
+export type DependenciesRefresh
+  = | { result: 'updated' | 'unchanged' }
+    | {
+      result: 'failed';
+      message: string;
+    };
+
 export type FinishResult = {
   plugins: PluginUpdate[];
+  /** The packages below the service. */
+  dependencies: DependenciesRefresh;
   /** Tools whose service was restarted and is running. */
   restarted: string[];
   /** Tools whose service did not come back up. */
@@ -129,8 +138,9 @@ const gatewayFirst = (tools: string[]): string[] => [
 
 /**
  * What follows replacing the service package: installed plugins are brought to
- * their newest version, and when anything changed, every service of the
- * installation that is running is restarted. A stopped service stays stopped.
+ * their newest version, then the packages below the service, and when anything
+ * changed, every service of the installation that is running is restarted. A
+ * stopped service stays stopped.
  */
 export async function finishUpdate(options: FinishOptions): Promise<FinishResult> {
   const plugins = await updateInstalledPlugins(
@@ -140,12 +150,24 @@ export async function finishUpdate(options: FinishOptions): Promise<FinishResult
       bundled: options.bundled,
     },
   );
+  // After the plugins: npm replaces files this process runs from, and only the restart follows.
+  const dependencies = await options.refreshDependencies().then(
+    (changed): DependenciesRefresh => ({ result: changed ? 'updated' : 'unchanged' }),
+    (error: unknown): DependenciesRefresh => ({
+      result: 'failed',
+      message: plainMessage(error),
+    }),
+  );
   const result: FinishResult = {
     plugins,
+    dependencies,
     restarted: [],
     down: [],
   };
-  if (!options.serviceReplaced && !plugins.some((plugin) => plugin.result === 'updated')) {
+  const changed = options.serviceReplaced
+    || dependencies.result === 'updated'
+    || plugins.some((plugin) => plugin.result === 'updated');
+  if (!changed) {
     return result;
   }
   const running = await runningServices(options.serviceHost).catch(() => []);
@@ -161,6 +183,7 @@ export async function finishUpdate(options: FinishOptions): Promise<FinishResult
 }
 
 export const isComplete = (result: FinishResult): boolean => result.down.length === 0
+  && result.dependencies.result !== 'failed'
   && !result.plugins.some((plugin) => plugin.result === 'failed');
 
 export function formatFinish(result: FinishResult): string {
@@ -170,6 +193,12 @@ export function formatFinish(result: FinishResult): string {
       'Plugins:',
       ...formatPluginUpdates(result.plugins).map((line) => `  ${line}`),
     );
+  }
+  if (result.dependencies.result === 'updated') {
+    lines.push('Updated the packages the service depends on.');
+  }
+  if (result.dependencies.result === 'failed') {
+    lines.push(`The packages the service depends on were not updated: ${result.dependencies.message}`);
   }
   if (result.restarted.length > 0) {
     lines.push(`Restarted ${result.restarted.map(unitName).join(', ')}.`);
@@ -189,6 +218,10 @@ async function finishAndReport(
     pluginsDir: await resolvePluginsDir(ctx.argv),
     bundled: ctx.plugins,
     source: npmPluginSource,
+    refreshDependencies: () => refreshServiceDependencies(
+      home,
+      runNpmIn,
+    ),
     serviceHost: serviceHostFor(home),
     serviceReplaced,
   });
