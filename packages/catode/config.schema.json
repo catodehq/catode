@@ -262,6 +262,59 @@
       ],
       "additionalProperties": false
     },
+    "screenshots": {
+      "type": "object",
+      "properties": {
+        "capture": {
+          "title": "Automatic capture",
+          "description": "Unset: a screenshot is taken only when the `screenshots:capture` command runs.",
+          "type": "object",
+          "properties": {
+            "every": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Capture interval",
+              "description": "How often every connected renderer is asked for a screenshot, as a duration (`10m`, `1h`). Counted from the start of the gateway."
+            }
+          },
+          "required": [
+            "every"
+          ],
+          "additionalProperties": false
+        },
+        "cleanup": {
+          "title": "Automatic cleanup",
+          "description": "Unset: screenshots are removed only when the `screenshots:cleanup` command runs. A screenshot that either rule keeps is kept.",
+          "type": "object",
+          "properties": {
+            "every": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Cleanup interval",
+              "description": "How often old screenshots are removed, as a duration (`6h`, `1d`). The cleanup also runs once when the gateway starts."
+            },
+            "keep-last": {
+              "title": "Keep the newest",
+              "description": "A screenshot is kept while it is among this many newest of its renderer.",
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "keep-for": {
+              "title": "Keep for",
+              "description": "A screenshot is kept while it is younger than this duration (`7d`).",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "every"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "mock-renderer": {
       "type": "object",
       "properties": {

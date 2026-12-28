@@ -13,6 +13,7 @@ import { mockRendererConfigSchema } from '../src/plugins/mock-renderer/configSch
 import { mqttConfigSchema } from '../src/plugins/mqtt/configSchema.ts';
 import { rendererBridgeConfigSchema } from '../src/plugins/renderer-bridge/configSchema.ts';
 import { restApiConfigSchema } from '../src/plugins/rest-api/configSchema.ts';
+import { screenshotsConfigSchema } from '../src/plugins/screenshots/configSchema.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outPath = resolve(
@@ -41,6 +42,10 @@ const pluginSchemas = new Map<string, ZodType<unknown>>([
   [
     'rest-api',
     restApiConfigSchema as ZodType<unknown>,
+  ],
+  [
+    'screenshots',
+    screenshotsConfigSchema as ZodType<unknown>,
   ],
   [
     'mock-renderer',

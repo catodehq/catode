@@ -1,10 +1,19 @@
 import { unlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import parseDuration from 'parse-duration';
-import type { Plugin } from '@/core/plugin';
+import { cmd } from '@/core/command';
+import type { Command } from '@/core/command';
+import type {
+  Plugin,
+  PluginContext,
+} from '@/core/plugin';
 import { createReducer } from '@/core/storage';
 import { z } from '@/core/zod';
 import { rendererNameSchema } from '@/schemas';
+import {
+  durationMs,
+  keepForSchema,
+  screenshotsConfigSchema,
+} from './configSchema';
 import { registerScreenshotsRestRoutes } from './restRoutes';
 import {
   DEFAULT_RENDERER,
@@ -15,6 +24,7 @@ import {
 } from './selectors';
 import type {
   ScreenshotEntry,
+  ScreenshotsConfig,
   ScreenshotsState,
 } from './types';
 
@@ -34,20 +44,7 @@ export const cleanupSchema = z
   .object({
     renderer: rendererNameSchema.optional(),
     keepLast: z.number().int().positive().optional(),
-    keepFor: z
-      .string()
-      .min(1)
-      .optional()
-      .refine(
-        (value) => {
-          if (value === undefined) {
-            return true;
-          }
-          const parsed = parseDuration(value);
-          return parsed != null && Number.isFinite(parsed) && parsed > 0;
-        },
-        { message: 'keepFor must be a positive duration string (e.g. "1h", "7d")' },
-      ),
+    keepFor: keepForSchema.optional(),
   })
   .refine(
     (value) => value.keepLast !== undefined || value.keepFor !== undefined,
@@ -58,10 +55,30 @@ export const latestSchema = z.object({ renderer: rendererNameSchema.default(DEFA
 
 type ScreenshotsSlices = { screenshots: ScreenshotsState };
 
-export const screenshotsPlugin: Plugin = {
+export const screenshotsPlugin: Plugin<ScreenshotsConfig> = {
   name: 'screenshots',
+  configSchema: screenshotsConfigSchema,
   dependencies: ['renderer-bridge'],
   httpRoutes: registerScreenshotsRestRoutes,
+  checks: [
+    {
+      name: 'cleanup',
+      run: ({ config }) => {
+        if (config.capture !== undefined && config.cleanup === undefined) {
+          return {
+            status: 'warn',
+            message: `a screenshot is taken every ${config.capture.every} and screenshots.cleanup is not set: nothing in this config removes old ones`,
+          };
+        }
+        return {
+          status: 'pass',
+          message: config.cleanup === undefined
+            ? 'no automatic capture'
+            : `old screenshots are removed every ${config.cleanup.every}`,
+        };
+      },
+    },
+  ],
 
   onRegister(context) {
     const slice = context.store.register<ScreenshotsState>({
@@ -175,7 +192,7 @@ export const screenshotsPlugin: Plugin = {
         keepFor,
       }) => {
         const keepForMs = keepFor !== undefined
-          ? Math.round(parseDuration(keepFor)!)
+          ? durationMs(keepFor)
           : undefined;
         const now = Date.now();
         const state = slice.get();
@@ -263,8 +280,73 @@ export const screenshotsPlugin: Plugin = {
         receivedHandler,
       );
     });
+
+    const {
+      capture,
+      cleanup,
+    } = context.config;
+    if (capture !== undefined) {
+      runEvery(
+        context,
+        capture.every,
+        cmd(
+          'screenshots:capture',
+          {},
+        ),
+      );
+    }
+    if (cleanup !== undefined) {
+      const removeOld = cmd(
+        'screenshots:cleanup',
+        {
+          keepLast: cleanup['keep-last'],
+          keepFor: cleanup['keep-for'],
+        },
+      );
+      runLogged(
+        context,
+        removeOld,
+      );
+      runEvery(
+        context,
+        cleanup.every,
+        removeOld,
+      );
+    }
   },
 };
+
+function runEvery(
+  context: PluginContext<ScreenshotsConfig>,
+  every: string,
+  command: Command,
+): void {
+  const timer = setInterval(
+    () => {
+      runLogged(
+        context,
+        command,
+      );
+    },
+    durationMs(every),
+  );
+  context.onCleanup(() => clearInterval(timer));
+}
+
+function runLogged(
+  context: PluginContext<ScreenshotsConfig>,
+  command: Command,
+): void {
+  context.commands.execute(command).catch((error: unknown) => {
+    context.logger.error(
+      {
+        error,
+        command,
+      },
+      'screenshots: an automatic run failed',
+    );
+  });
+}
 
 async function unlinkSilent(
   path: string,

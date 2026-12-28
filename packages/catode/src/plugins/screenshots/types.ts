@@ -1,9 +1,12 @@
 import type { z } from '@/core/zod';
+import type { screenshotsConfigSchema } from './configSchema';
 import type {
   cleanupSchema,
   latestSchema,
   screenshotEntrySchema,
 } from './screenshotsPlugin';
+
+export type ScreenshotsConfig = z.infer<typeof screenshotsConfigSchema>;
 
 export type ScreenshotEntry = z.infer<typeof screenshotEntrySchema>;
 

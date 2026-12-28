@@ -21,6 +21,8 @@ import {
   removeTestDataDir,
 } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
+import { fakeLogger } from '@/test-fixtures/fakeLogger';
+import { screenshotsConfigSchema } from './configSchema';
 import { screenshotsPlugin } from './screenshotsPlugin';
 import type {
   ScreenshotEntry,
@@ -31,7 +33,10 @@ const setup = async (): Promise<{
   harness: TestHarness;
   manager: PluginManager;
 }> => {
-  const harness = await createTestHarness({ prefix: 'catode-screenshots-' });
+  const harness = await createTestHarness({
+    prefix: 'catode-screenshots-',
+    plugins: [screenshotsPlugin],
+  });
   const manager = new PluginManager(harness.managerContext);
   manager.register({ name: 'renderer-bridge' });
   manager.register(screenshotsPlugin);
@@ -135,6 +140,7 @@ describe(
             const harness = await createTestHarness({
               prefix: 'catode-screenshots-',
               dataDir,
+              plugins: [screenshotsPlugin],
             });
             const manager = new PluginManager(harness.managerContext);
             manager.register({ name: 'renderer-bridge' });
@@ -209,6 +215,7 @@ describe(
             const harness = await createTestHarness({
               prefix: 'catode-screenshots-',
               dataDir,
+              plugins: [screenshotsPlugin],
             });
             const manager = new PluginManager(harness.managerContext);
             manager.register({ name: 'renderer-bridge' });
@@ -717,6 +724,326 @@ describe(
             await expect(harness.commands.execute({ 'screenshots:cleanup': {} })).rejects.toThrow();
           },
         );
+      },
+    );
+  },
+);
+
+describe(
+  'automatic capture and cleanup',
+  () => {
+    const MINUTE = 60_000;
+    const HOUR = 60 * MINUTE;
+
+    let harness: TestHarness;
+    let manager: PluginManager;
+
+    const start = async (config: Record<string, unknown>): Promise<void> => {
+      harness = await createTestHarness({
+        prefix: 'catode-screenshots-auto-',
+        plugins: [screenshotsPlugin],
+        configRaw: { screenshots: config },
+      });
+      manager = new PluginManager(harness.managerContext);
+      manager.register({ name: 'renderer-bridge' });
+      manager.register(screenshotsPlugin);
+    };
+
+    const seedFiles = async (stems: string[]): Promise<void> => {
+      const rendererDir = join(
+        harness.dataDir,
+        'screenshots',
+        'main',
+      );
+      await mkdir(
+        rendererDir,
+        { recursive: true },
+      );
+      for (const stem of stems) {
+        await writeFile(
+          join(
+            rendererDir,
+            `${stem}.png`,
+          ),
+          TINY_PNG_BUFFER,
+        );
+        await writeFile(
+          join(
+            rendererDir,
+            `${stem}.thumb.png`,
+          ),
+          TINY_PNG_BUFFER,
+        );
+      }
+    };
+
+    const countRequests = (): { count: number } => {
+      const requests = { count: 0 };
+      harness.bus.on(
+        'screenshots:requested',
+        () => {
+          requests.count += 1;
+        },
+      );
+      return requests;
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers({
+        toFake: [
+          'setInterval',
+          'clearInterval',
+        ],
+      });
+    });
+
+    afterEach(async () => {
+      await manager.stopAll();
+      vi.useRealTimers();
+      await harness.cleanup();
+    });
+
+    it(
+      'starts no timer when neither is configured',
+      async () => {
+        await start({});
+        await manager.startAll();
+        expect(vi.getTimerCount()).toBe(0);
+      },
+    );
+
+    it(
+      'asks for a capture once per interval and not at the start',
+      async () => {
+        await start({ capture: { every: '10m' } });
+        const requests = countRequests();
+        await manager.startAll();
+        expect(requests.count).toBe(0);
+
+        await vi.advanceTimersByTimeAsync(10 * MINUTE - 1);
+        expect(requests.count).toBe(0);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(requests.count).toBe(1);
+        await vi.advanceTimersByTimeAsync(20 * MINUTE);
+        expect(requests.count).toBe(3);
+      },
+    );
+
+    it(
+      'removes old screenshots at the start and again at every interval',
+      async () => {
+        await start({
+          cleanup: {
+            every: '6h',
+            'keep-last': 1,
+          },
+        });
+        await seedFiles([
+          '2026-01-01T10-00-00-000Z',
+          '2026-01-02T10-00-00-000Z',
+          '2026-01-03T10-00-00-000Z',
+        ]);
+        await manager.startAll();
+        await vi.waitFor(() => {
+          expect(getScreenshots(harness).main).toHaveLength(1);
+        });
+        expect(getScreenshots(harness).main![0]!.takenAt).toBe('2026-01-03T10:00:00.000Z');
+        expect(await fileExists(join(
+          harness.dataDir,
+          'screenshots',
+          'main',
+          '2026-01-01T10-00-00-000Z.png',
+        ))).toBe(false);
+
+        const saved = waitForSaved(harness);
+        harness.bus.emit(
+          'screenshots:received',
+          {
+            renderer: 'main',
+            png: TINY_PNG_BUFFER.toString('base64'),
+          },
+        );
+        await saved;
+        expect(getScreenshots(harness).main).toHaveLength(2);
+
+        await vi.advanceTimersByTimeAsync(6 * HOUR);
+        await vi.waitFor(() => {
+          expect(getScreenshots(harness).main).toHaveLength(1);
+        });
+      },
+    );
+
+    it(
+      'keeps what either rule keeps',
+      async () => {
+        await start({
+          cleanup: {
+            every: '6h',
+            'keep-last': 2,
+            'keep-for': '1h',
+          },
+        });
+        await seedFiles([
+          '2026-01-01T10-00-00-000Z',
+          '2026-01-02T10-00-00-000Z',
+          '2026-01-03T10-00-00-000Z',
+        ]);
+        await manager.startAll();
+        await vi.waitFor(() => {
+          expect(getScreenshots(harness).main).toHaveLength(2);
+        });
+      },
+    );
+
+    it(
+      'runs both timers side by side and leaves none after the stop',
+      async () => {
+        await start({
+          capture: { every: '10m' },
+          cleanup: {
+            every: '6h',
+            'keep-for': '7d',
+          },
+        });
+        await manager.startAll();
+        expect(vi.getTimerCount()).toBe(2);
+        await manager.stopAll();
+        expect(vi.getTimerCount()).toBe(0);
+      },
+    );
+
+    it(
+      'logs an automatic run that fails and keeps running',
+      async () => {
+        await start({ capture: { every: '10m' } });
+        const error = vi.fn();
+        const context = harness.pluginContextFor('screenshots');
+        const execute = vi.spyOn(
+          harness.commands,
+          'execute',
+        ).mockRejectedValue(new Error('refused'));
+        await screenshotsPlugin.onRegister?.({
+          ...context,
+          config: screenshotsConfigSchema.parse({ capture: { every: '10m' } }),
+        });
+        await screenshotsPlugin.onStart?.({
+          ...context,
+          config: screenshotsConfigSchema.parse({ capture: { every: '10m' } }),
+          logger: {
+            ...fakeLogger(),
+            error,
+          },
+        });
+
+        await vi.advanceTimersByTimeAsync(20 * MINUTE);
+        expect(execute).toHaveBeenCalledTimes(2);
+        expect(error).toHaveBeenCalledTimes(2);
+        vi.clearAllTimers();
+      },
+    );
+  },
+);
+
+describe(
+  'screenshots config',
+  () => {
+    const issuesOf = (config: unknown): string[] => {
+      const result = screenshotsConfigSchema.safeParse(config);
+      return result.success
+        ? []
+        : result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`);
+    };
+
+    it(
+      'is empty by default: nothing is automatic',
+      () => {
+        expect(screenshotsConfigSchema.parse({})).toEqual({});
+      },
+    );
+
+    it(
+      'accepts a capture interval and a cleanup with one keep rule',
+      () => {
+        expect(issuesOf({
+          capture: { every: '10m' },
+          cleanup: {
+            every: '6h',
+            'keep-last': 1,
+          },
+        })).toEqual([]);
+      },
+    );
+
+    it(
+      'refuses a cleanup without a keep rule',
+      () => {
+        expect(issuesOf({ cleanup: { every: '6h' } })).toEqual(['cleanup: Set at least one of `keep-last` or `keep-for`']);
+      },
+    );
+
+    it.each([
+      '10',
+      '500ms',
+      '30d',
+      'often',
+    ])(
+      'refuses the interval %s',
+      (every) => {
+        expect(issuesOf({ capture: { every } })).toEqual(['capture.every: must be a duration between 1 second and 24 days (e.g. "10m", "6h")']);
+      },
+    );
+
+    it(
+      'refuses a keep-for that is not a duration',
+      () => {
+        expect(issuesOf({
+          cleanup: {
+            every: '6h',
+            'keep-for': 'forever',
+          },
+        })).toEqual(['cleanup.keep-for: must be a positive duration (e.g. "1h", "7d")']);
+      },
+    );
+  },
+);
+
+describe(
+  'cleanup check',
+  () => {
+    const runCheck = (config: unknown) => screenshotsPlugin.checks?.find((check) => check.name === 'cleanup')?.run({
+      config: screenshotsConfigSchema.parse(config),
+      dataDir: '/unused',
+      deviceName: 'test',
+      logger: fakeLogger(),
+    });
+
+    it(
+      'warns when screenshots are taken automatically and never removed',
+      async () => {
+        expect(await runCheck({ capture: { every: '10m' } })).toEqual({
+          status: 'warn',
+          message: 'a screenshot is taken every 10m and screenshots.cleanup is not set: nothing in this config removes old ones',
+        });
+      },
+    );
+
+    it(
+      'passes with a cleanup, and with nothing automatic',
+      async () => {
+        expect(await runCheck({
+          capture: { every: '10m' },
+          cleanup: {
+            every: '6h',
+            'keep-last': 1,
+          },
+        })).toEqual({
+          status: 'pass',
+          message: 'old screenshots are removed every 6h',
+        });
+        expect(await runCheck({})).toEqual({
+          status: 'pass',
+          message: 'no automatic capture',
+        });
       },
     );
   },
