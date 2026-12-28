@@ -113,7 +113,7 @@ handler: ({ output, channel, env }) => {
     lang: 'js',
     code: `// in the page, once it has loaded:
 // the channel's env with the output's on top
-window.tvinit({ lang: 'de', region: 'zh' })`,
+window.onChannelUpdate({ env: { lang: 'de', region: 'zh' } })`,
   },
 ];
 ---
