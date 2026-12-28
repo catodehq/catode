@@ -87,7 +87,7 @@ export function ChannelView(props: Props) {
     );
   };
 
-  const cleanupOldChannels = (keepName: string): void => {
+  const cleanupOldChannels = (keepName: string | null): void => {
     for (const name of webviews.keys()) {
       if (name !== keepName) {
         webviews.delete(name);
@@ -205,14 +205,21 @@ export function ChannelView(props: Props) {
   };
 
   const show = (channel: Channel): void => {
-    previousName = currentName;
+    const shownName = loaded ? currentName : previousName;
+    cleanupOldChannels(shownName);
     currentName = channel.name;
+    if (shownName === channel.name) {
+      previousName = null;
+      loaded = true;
+      clearErrorTimer();
+      props.onLoaded?.(channel.name);
+      return;
+    }
+    previousName = shownName;
     setStack(
       'list',
       produce((list) => {
-        if (!list.some((entry) => entry.name === channel.name)) {
-          list.push(channel);
-        }
+        list.push(channel);
       }),
     );
     beginLoad(channel.name);
@@ -306,13 +313,9 @@ export function ChannelView(props: Props) {
 
   createEffect(on(
     () => props.channel.name,
-    (name) => {
+    () => {
       clearTimeout(retryTimer);
       failuresInARow = 0;
-      if (name === currentName) {
-        props.onLoaded?.(name);
-        return;
-      }
       show(props.channel);
     },
     { defer: true },
