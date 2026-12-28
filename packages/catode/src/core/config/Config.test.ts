@@ -304,6 +304,28 @@ describe(
             expect(pluginSchema.additionalProperties).toBe(false);
           },
         );
+
+        it(
+          'requires only the keys a config file has to contain, not those with a default',
+          () => {
+            const config = new Config({ raw: {} });
+            config.registerPluginSchema(
+              'my-plugin',
+              z.object({
+                host: z.string().default('127.0.0.1'),
+                port: z.number(),
+                nested: z.object({ retries: z.number().default(3) }).prefault({}),
+              }),
+            );
+            const properties = config.describeJsonSchema().properties as Record<string, {
+              required?: string[];
+              properties: Record<string, { default?: unknown }>;
+            }>;
+            expect(properties['my-plugin']!.required).toEqual(['port']);
+            expect(properties['my-plugin']!.properties.host!.default).toBe('127.0.0.1');
+            expect(properties.logger!.required).toBeUndefined();
+          },
+        );
       },
     );
   },
