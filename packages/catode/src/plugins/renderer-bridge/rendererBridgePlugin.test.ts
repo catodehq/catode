@@ -8,6 +8,7 @@ import {
   vi,
 } from 'vitest';
 import WebSocket from 'ws';
+import { cmd } from '@/core/command';
 import { PluginManager } from '@/core/plugin';
 import type { Plugin } from '@/core/plugin';
 import {
@@ -518,6 +519,48 @@ describe(
         );
 
         it(
+          'sends a restart message for every renderer, or for the one that is named',
+          async () => {
+            const { harness } = await setupHarness();
+            dataDir = harness.dataDir;
+            const context = harness.pluginContextFor('renderer-bridge');
+            const sent: WSMessage[] = [];
+            const cleanup = setupBridgeListeners(
+              context,
+              collectRendererSlices(context),
+              (message) => {
+                sent.push(message as WSMessage);
+              },
+            );
+
+            harness.bus.emit(
+              'renderer-bridge:restart-requested',
+              {},
+            );
+            harness.bus.emit(
+              'renderer-bridge:restart-requested',
+              { renderer: 'kitchen' },
+            );
+            cleanup();
+            harness.bus.emit(
+              'renderer-bridge:restart-requested',
+              {},
+            );
+
+            expect(sent).toEqual([
+              {
+                type: 'restart',
+                payload: {},
+              },
+              {
+                type: 'restart',
+                payload: { renderer: 'kitchen' },
+              },
+            ]);
+          },
+        );
+
+        it(
           'cleanup stops further pushes',
           async () => {
             const { harness } = await setupHarness();
@@ -666,8 +709,8 @@ describe(
           manager.register(notificationsPlugin);
           manager.register(certsPlugin);
           manager.register(rendererBridgePlugin);
-          await manager.setupAll();
           harness.config.finalize(harness.logger);
+          await manager.setupAll();
           await manager.startAll();
         });
 
@@ -761,6 +804,70 @@ describe(
             b.client.close();
           },
         );
+      },
+    );
+  },
+);
+
+describe(
+  'renderer-bridge:restart-renderers',
+  () => {
+    let harness: Awaited<ReturnType<typeof createTestHarness>>;
+
+    const register = async (config: Record<string, unknown>): Promise<unknown[]> => {
+      harness = await createTestHarness({
+        prefix: 'catode-bridge-restart-',
+        plugins: [rendererBridgePlugin],
+        configRaw: { 'renderer-bridge': config },
+      });
+      await rendererBridgePlugin.onRegister?.(harness.pluginContextFor('renderer-bridge'));
+      const requested: unknown[] = [];
+      harness.bus.on(
+        'renderer-bridge:restart-requested',
+        (target) => {
+          requested.push(target);
+        },
+      );
+      return requested;
+    };
+
+    afterEach(async () => {
+      await harness.cleanup();
+    });
+
+    it(
+      'asks every renderer, or the one that is named',
+      async () => {
+        const requested = await register({});
+        await harness.commands.execute(cmd(
+          'renderer-bridge:restart-renderers',
+          {},
+        ));
+        await harness.commands.execute(cmd(
+          'renderer-bridge:restart-renderers',
+          { renderer: 'kitchen' },
+        ));
+        expect(requested).toEqual([
+          {},
+          { renderer: 'kitchen' },
+        ]);
+      },
+    );
+
+    it(
+      'refuses a name that is not a renderer name',
+      async () => {
+        await register({});
+        await expect(harness.commands.execute({ 'renderer-bridge:restart-renderers': { renderer: 'Kitchen TV' } }))
+          .rejects.toMatchObject({ name: 'InvalidCommandArgsError' });
+      },
+    );
+
+    it(
+      'does not exist while the bridge is disabled',
+      async () => {
+        await register({ enabled: false });
+        expect(harness.commands.getDefinition('renderer-bridge:restart-renderers')).toBeUndefined();
       },
     );
   },

@@ -12,7 +12,6 @@ const SHELL_COMMAND_TIMEOUT_MS = 30_000;
 const DESCRIPTIONS: Record<HostControlAction, string> = {
   reboot: 'Reboot the host, by running the shell command in `host-control.reboot`.',
   shutdown: 'Shut the host down, by running the shell command in `host-control.shutdown`.',
-  'restart-application': 'Restart the application, by running the shell command in `host-control.restart-application`.',
 };
 
 const ACTIONS = Object.keys(DESCRIPTIONS) as HostControlAction[];

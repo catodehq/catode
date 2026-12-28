@@ -19,6 +19,7 @@ import {
 } from '@/lib/errors';
 import type {
   RendererBridgeConfig,
+  RestartTarget,
   WSClientMessage,
   WSMessage,
 } from './types';
@@ -252,6 +253,17 @@ export function setupBridgeListeners(
     screenshotRequestedHandler,
   );
 
+  const restartRequestedHandler = (payload: RestartTarget): void => {
+    send({
+      type: 'restart',
+      payload,
+    });
+  };
+  context.bus.on(
+    'renderer-bridge:restart-requested',
+    restartRequestedHandler,
+  );
+
   return (): void => {
     for (const unsubscribe of unsubscribes) {
       unsubscribe();
@@ -263,6 +275,10 @@ export function setupBridgeListeners(
     context.bus.off(
       'screenshots:requested',
       screenshotRequestedHandler,
+    );
+    context.bus.off(
+      'renderer-bridge:restart-requested',
+      restartRequestedHandler,
     );
   };
 }

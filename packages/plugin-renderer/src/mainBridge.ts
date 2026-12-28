@@ -1,4 +1,7 @@
-import { BrowserWindow } from 'electron';
+import {
+  app,
+  BrowserWindow,
+} from 'electron';
 import WebSocket from 'ws';
 import type {
   WSClientMessage,
@@ -6,6 +9,7 @@ import type {
 } from '@catode/catode/wire';
 import { withBridgeAuthToken } from './bridgeUrl';
 import type { RendererConfig } from './config';
+import { isRestartTarget } from './restartTarget';
 
 const WS_OPEN = 1; // WebSocket.OPEN
 
@@ -55,6 +59,13 @@ export function connectMainBridge(config: RendererConfig): MainBridgeHandle {
             parsed.payload.certs,
           );
           return;
+        }
+        if (parsed.type === 'restart' && isRestartTarget(
+          parsed.payload,
+          config.rendererName,
+        )) {
+          console.log('catode-renderer: restart requested; exiting');
+          app.quit();
         }
       },
     );

@@ -139,12 +139,6 @@
           "description": "The shell command the `host-control:shutdown` command runs, for example `sudo /sbin/shutdown -P now`. Unset: the command does not exist.",
           "type": "string",
           "minLength": 1
-        },
-        "restart-application": {
-          "title": "Restart the application",
-          "description": "The shell command the `host-control:restart-application` command runs, for example `systemctl --user restart catode-renderer`. Unset: the command does not exist.",
-          "type": "string",
-          "minLength": 1
         }
       },
       "additionalProperties": false

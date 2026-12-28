@@ -343,8 +343,8 @@ describe(
           manager.register(certsPlugin);
           manager.register(rendererBridgePlugin);
           manager.register(mockRendererPlugin);
-          await manager.setupAll();
           harness.config.finalize(harness.logger);
+          await manager.setupAll();
           await manager.startAll();
 
           const slice = harness.store.slice<MockRendererState>('mock-renderer');

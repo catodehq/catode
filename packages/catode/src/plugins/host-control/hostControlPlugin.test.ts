@@ -54,14 +54,8 @@ describe(
     it(
       'registers only the commands that have a shell command',
       async () => {
-        await start({
-          reboot: 'true',
-          'restart-application': 'true',
-        });
-        expect(commandNames()).toEqual([
-          'host-control:reboot',
-          'host-control:restart-application',
-        ]);
+        await start({ shutdown: 'true' });
+        expect(commandNames()).toEqual(['host-control:shutdown']);
       },
     );
 

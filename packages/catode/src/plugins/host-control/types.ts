@@ -10,6 +10,5 @@ declare module '@catode/catode/wire' {
   interface CommandMap {
     'host-control:reboot': { args: Record<string, never> };
     'host-control:shutdown': { args: Record<string, never> };
-    'host-control:restart-application': { args: Record<string, never> };
   }
 }
