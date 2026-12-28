@@ -96,6 +96,34 @@
       ],
       "additionalProperties": false
     },
+    "connectivity": {
+      "type": "object",
+      "properties": {
+        "every": {
+          "title": "Check interval",
+          "description": "How often the gateway checks whether its host reaches the internet, as a duration (`30s`, `1m`). Counted from the start of the gateway. Unset: nothing is checked and no notice is shown.",
+          "type": "string",
+          "minLength": 1
+        },
+        "targets": {
+          "default": [
+            "1.1.1.1:443",
+            "8.8.8.8:443"
+          ],
+          "title": "Targets",
+          "description": "Where a check opens a TCP connection, each as `<host>:<port>`. The host is online when one of them accepts it.",
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "targets"
+      ],
+      "additionalProperties": false
+    },
     "dev-http": {
       "type": "object",
       "properties": {

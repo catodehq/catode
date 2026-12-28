@@ -202,10 +202,14 @@ export default tseslint.config(
     },
   },
   {
-    // configSchema.ts must import the literal 'zod' — the build-time config
-    // schema generator strips types via Node and can't resolve '@/...' aliases.
+    // configSchema.ts must import the literal 'zod', and a shared schema by its
+    // relative path — the build-time config schema generator strips types via
+    // Node and can't resolve '@/...' aliases.
     files: ['packages/catode/src/plugins/**/configSchema.ts'],
-    rules: { 'no-restricted-imports': 'off' },
+    rules: {
+      'no-restricted-imports': 'off',
+      'custom/no-parent-relative-imports': 'off',
+    },
   },
   {
     // The HTTP-server-owning plugins legitimately instantiate Fastify — they

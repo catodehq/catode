@@ -234,6 +234,8 @@ export {
   delayInputFields,
   envSchema,
   areaNameSchema,
+  durationMs,
+  intervalSchema,
   layoutNameSchema,
   rendererNameSchema,
   resolveDelayMs,

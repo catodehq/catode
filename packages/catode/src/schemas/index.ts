@@ -10,6 +10,11 @@ import {
 import { REFERENCE_KEYWORD } from '@/core/reference';
 import { createError } from '@/lib/errors';
 
+export {
+  durationMs,
+  intervalSchema,
+} from './interval';
+
 /**
  * The schema of a name that is a key: lower-case letters and digits in groups joined
  * by single dashes. `what` begins the message a refused value gets: 'channel name'.

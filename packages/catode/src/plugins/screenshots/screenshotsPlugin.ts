@@ -8,9 +8,11 @@ import type {
 } from '@/core/plugin';
 import { createReducer } from '@/core/storage';
 import { z } from '@/core/zod';
-import { rendererNameSchema } from '@/schemas';
 import {
   durationMs,
+  rendererNameSchema,
+} from '@/schemas';
+import {
   keepForSchema,
   screenshotsConfigSchema,
 } from './configSchema';
