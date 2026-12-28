@@ -62,7 +62,7 @@ export async function loadConfigRaw(options: LoadConfigOptions = {}): Promise<Re
   const configPath = parsed.config ?? home.configPath;
   const fileConfig = configPath !== undefined ? await readJsonFile(configPath) : {};
 
-  const cliConfig = stripMeta(parsed);
+  const cliConfig = cliConfigOf(parsed);
 
   return deepMerge(
     options.defaults ?? {},
@@ -82,29 +82,24 @@ const META_KEYS = new Set([
   'config',
 ]);
 
+const STRING_OPTIONS: Record<string, string> = {
+  config: 'Path to JSON config file',
+  'data-dir': 'Data directory',
+  'plugins-dir': 'Installed-plugins directory',
+};
+
 function parseCliArgs(argv: string[]): ParsedArgv {
   return yargs(argv)
-    .option(
-      'config',
+    .options(Object.fromEntries(Object.entries(STRING_OPTIONS).map(([
+      name,
+      describe,
+    ]) => [
+      name,
       {
-        type: 'string',
-        describe: 'Path to JSON config file',
+        type: 'string' as const,
+        describe,
       },
-    )
-    .option(
-      'data-dir',
-      {
-        type: 'string',
-        describe: 'Data directory',
-      },
-    )
-    .option(
-      'plugins-dir',
-      {
-        type: 'string',
-        describe: 'Installed-plugins directory',
-      },
-    )
+    ])))
     .parserConfiguration({
       // Without this, `--data-dir foo` expands to `argv.dataDir`, breaking the kebab config key convention.
       'camel-case-expansion': false,
@@ -115,8 +110,39 @@ function parseCliArgs(argv: string[]): ParsedArgv {
     .parseSync() as ParsedArgv;
 }
 
-function stripMeta(parsed: ParsedArgv): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(parsed).filter(([key]) => !META_KEYS.has(key)));
+function cliConfigOf(parsed: ParsedArgv): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(parsed)
+    .filter(([key]) => !META_KEYS.has(key))
+    .map(([
+      key,
+      value,
+    ]) => [
+      key,
+      key in STRING_OPTIONS ? value : withBooleans(value),
+    ]));
+}
+
+// The command line has no types. yargs reads a number from its text; this does the same for `true` and `false`.
+function withBooleans(value: unknown): unknown {
+  if (value === 'true') {
+    return true;
+  }
+  if (value === 'false') {
+    return false;
+  }
+  if (Array.isArray(value)) {
+    return value.map(withBooleans);
+  }
+  if (isPlainObject(value)) {
+    return Object.fromEntries(Object.entries(value).map(([
+      key,
+      nested,
+    ]) => [
+      key,
+      withBooleans(nested),
+    ]));
+  }
+  return value;
 }
 
 async function readJsonFile(path: string): Promise<Record<string, unknown>> {

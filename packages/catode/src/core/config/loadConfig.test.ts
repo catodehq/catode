@@ -197,6 +197,100 @@ describe(
     );
 
     it(
+      'reads true and false given as the value of a flag as booleans, at any depth',
+      async () => {
+        const raw = await loadConfigRaw({
+          argv: [
+            '--renderer.splash',
+            'false',
+            '--renderer.kiosk=true',
+            '--mqtt.tls.rejectUnauthorized',
+            'false',
+            '--logger.pretty',
+            'false',
+          ],
+        });
+        expect(raw).toEqual({
+          renderer: {
+            splash: false,
+            kiosk: true,
+          },
+          mqtt: { tls: { rejectUnauthorized: false } },
+          logger: { pretty: false },
+        });
+      },
+    );
+
+    it(
+      'keeps a bare flag and its --no- form as they were',
+      async () => {
+        const raw = await loadConfigRaw({
+          argv: [
+            '--renderer.kiosk',
+            '--no-renderer.splash',
+          ],
+        });
+        expect(raw).toEqual({
+          renderer: {
+            kiosk: true,
+            splash: false,
+          },
+        });
+      },
+    );
+
+    it(
+      'reads booleans inside a flag given more than once',
+      async () => {
+        const raw = await loadConfigRaw({
+          argv: [
+            '--acme.flags',
+            'true',
+            '--acme.flags',
+            'later',
+          ],
+        });
+        expect(raw).toEqual({
+          acme: {
+            flags: [
+              true,
+              'later',
+            ],
+          },
+        });
+      },
+    );
+
+    it(
+      'leaves the text of an option declared as a string, and of a config file, as it is',
+      async () => {
+        const path = join(
+          dir,
+          'config.json',
+        );
+        await writeFile(
+          path,
+          JSON.stringify({ renderer: { splash: 'false' } }),
+        );
+        const raw = await loadConfigRaw({
+          argv: [
+            '--config',
+            path,
+            '--data-dir',
+            'true',
+            '--plugins-dir',
+            'false',
+          ],
+        });
+        expect(raw).toEqual({
+          'data-dir': 'true',
+          'plugins-dir': 'false',
+          renderer: { splash: 'false' },
+        });
+      },
+    );
+
+    it(
       'unknown CLI flags pass through (for plugin use)',
       async () => {
         const raw = await loadConfigRaw({
