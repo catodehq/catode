@@ -35,21 +35,21 @@
   },
   "dependencies": {
     "electron": "42.11.18",
-    "ws": "^8.20.0"
+    "ws": "^8.23.4"
   },
   "peerDependencies": {
     "@catode/catode": "~0.5.0"
   },
   "devDependencies": {
     "@catode/catode": "*",
-    "@types/node": "^22.7.0",
-    "@types/ws": "^8.5.12",
+    "@types/node": "^22.20.8",
+    "@types/ws": "^8.18.2",
     "chromium-net-errors": "^113.0.0",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-prettier": "^5.5.5",
-    "solid-js": "^1.9.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-prettier": "^5.5.7",
+    "solid-js": "^1.9.21",
     "solid-styled-components": "^0.28.5",
-    "vite": "^7.1.0",
-    "vite-plugin-solid": "^2.11.0"
+    "vite": "^7.3.8",
+    "vite-plugin-solid": "^2.11.17"
   }
 }
