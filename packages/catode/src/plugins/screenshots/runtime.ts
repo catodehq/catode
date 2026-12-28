@@ -15,6 +15,10 @@ import type {
 
 const THUMB_WIDTH = 640;
 
+// libvips chooses a decoder from the bytes it is given, and those come from a bridge client. Only its PNG decoder may run.
+sharp.block({ operation: ['VipsForeignLoad'] });
+sharp.unblock({ operation: ['VipsForeignLoadPng'] });
+
 export async function persistScreenshot(
   payload: { renderer: string;
     png: string; },

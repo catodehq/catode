@@ -65,6 +65,18 @@ const TINY_PNG_BUFFER = Buffer.from(
   'base64',
 );
 
+const SVG_BUFFER = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4"/></svg>');
+
+const jpegBuffer = (): Promise<Buffer> =>
+  sharp({
+    create: {
+      width: 4,
+      height: 4,
+      channels: 3,
+      background: '#147',
+    },
+  }).jpeg().toBuffer();
+
 const waitForSaved = (harness: TestHarness): Promise<void> =>
   new Promise<void>((resolve) => {
     const handler = (): void => {
@@ -157,6 +169,58 @@ describe(
             expect(entries[0]!.latest).toBe(true);
             expect(entries[1]!.latest).toBe(false);
             expect(entries[2]!.latest).toBe(false);
+          },
+        );
+
+        it(
+          'leaves out a stored file that is not a PNG',
+          async () => {
+            const harnessForDir = await createTestHarness({ prefix: 'catode-screenshots-' });
+            dataDir = harnessForDir.dataDir;
+            await harnessForDir.cleanup();
+
+            const rendererDir = join(
+              dataDir,
+              'screenshots',
+              'main',
+            );
+            await mkdir(
+              rendererDir,
+              { recursive: true },
+            );
+            await writeFile(
+              join(
+                rendererDir,
+                '2026-01-01T10-00-00-000Z.png',
+              ),
+              TINY_PNG_BUFFER,
+            );
+            await writeFile(
+              join(
+                rendererDir,
+                '2026-01-02T10-00-00-000Z.png',
+              ),
+              SVG_BUFFER,
+            );
+            await writeFile(
+              join(
+                rendererDir,
+                '2026-01-03T10-00-00-000Z.png',
+              ),
+              await jpegBuffer(),
+            );
+
+            const harness = await createTestHarness({
+              prefix: 'catode-screenshots-',
+              dataDir,
+              plugins: [screenshotsPlugin],
+            });
+            const manager = new PluginManager(harness.managerContext);
+            manager.register({ name: 'renderer-bridge' });
+            manager.register(screenshotsPlugin);
+            await manager.startAll();
+
+            expect(getScreenshots(harness).main?.map((entry) => entry.takenAt)).toEqual(['2026-01-01T10:00:00.000Z']);
           },
         );
 
@@ -334,6 +398,45 @@ describe(
 
             const state = getScreenshots(harness);
             expect(Object.keys(state)).toHaveLength(0);
+          },
+        );
+
+        it.each([
+          [
+            'an SVG',
+            async (): Promise<Buffer> => SVG_BUFFER,
+          ],
+          [
+            'a JPEG',
+            jpegBuffer,
+          ],
+        ])(
+          'stores nothing for an image that is not a PNG: %s',
+          async (
+            _what,
+            image,
+          ) => {
+            const { harness } = await setup();
+            dataDir = harness.dataDir;
+
+            harness.bus.emit(
+              'screenshots:received',
+              {
+                renderer: 'main',
+                png: (await image()).toString('base64'),
+              },
+            );
+            await new Promise((r) => setTimeout(
+              r,
+              50,
+            ));
+
+            expect(getScreenshots(harness)).toEqual({});
+            expect(await fileExists(join(
+              harness.dataDir,
+              'screenshots',
+              'main',
+            ))).toBe(false);
           },
         );
 
