@@ -103,13 +103,6 @@ export function Splash(props: Props) {
           {hostInfo()?.name ?? 'unknown'}
         </Title>
         <Rows>
-          <Label>Renderer</Label>
-          <Value>{props.rendererName}</Value>
-          <Label>Gateway</Label>
-          <Value>
-            {bridgeUrl}
-            <Note $warn={!state.connected}>{state.connected ? 'connected' : 'not connected'}</Note>
-          </Value>
           <Show when={hostInfo()}>
             {(host) => (
               <>
@@ -120,28 +113,35 @@ export function Splash(props: Props) {
                     {(address) => <Note>{address()}</Note>}
                   </Show>
                 </Value>
-                <For each={pages()}>
-                  {(page) => (
-                    <>
-                      <Label>{page.title}</Label>
-                      <Value>
-                        {page.url}
-                        <Show when={page.localOnly}>
-                          <Note>
-                            on
-                            {' '}
-                            {host().hostname}
-                            {' '}
-                            only
-                          </Note>
-                        </Show>
-                      </Value>
-                    </>
-                  )}
-                </For>
               </>
             )}
           </Show>
+          <Label>Renderer</Label>
+          <Value>{props.rendererName}</Value>
+          <Label>Gateway</Label>
+          <Value>
+            {bridgeUrl}
+            <Note $warn={!state.connected}>{state.connected ? 'connected' : 'not connected'}</Note>
+          </Value>
+          <For each={pages()}>
+            {(page) => (
+              <>
+                <Label>{page.title}</Label>
+                <Value>
+                  {page.url}
+                  <Show when={page.localOnly}>
+                    <Note>
+                      on
+                      {' '}
+                      {hostInfo()?.hostname}
+                      {' '}
+                      only
+                    </Note>
+                  </Show>
+                </Value>
+              </>
+            )}
+          </For>
         </Rows>
       </Container>
     </Show>
