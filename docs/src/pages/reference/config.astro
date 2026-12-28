@@ -28,27 +28,25 @@ const example = `{
 
 <StarlightPage
   frontmatter={{
-    title: 'Config',
-    description: 'Every option of the catode config file, with its type and its default.',
+    title: 'Configuration options',
+    description: 'All configuration options with their types and default values.',
     editUrl: false,
   }}
   headings={[
-    { depth: 2, slug: 'top-level', text: 'Top level' },
+    { depth: 2, slug: 'general', text: 'General' },
     ...sections.map(({ name }) => ({ depth: 2, slug: name, text: name })),
   ]}
 >
   <p>
-    The config is one JSON file, <code>~/.catode/config.json</code>. It is read when the gateway starts, so restart the gateway after a change.
-    Each plugin has its own section, named after the plugin.
+    Options are set in <code>~/.catode/config.json</code>. Each plugin has its own section. See <a href="../../administration/configuration/">Configuration</a> for how to use this file.
   </p>
   <Code code={example} lang="json" title="~/.catode/config.json" />
   <p>
-    Every option is also a flag of <code>catode gateway</code>: <code>--rest-api.host 0.0.0.0</code>. A flag wins over the file.
-    <a href="../../architecture/config-settings-state/">Config, settings and state</a> explains what belongs where.
+    You can also set each option as a flag of <code>catode gateway</code>, for example <code>--rest-api.host 0.0.0.0</code>.
   </p>
 
-  <AnchorHeading level="2" id="top-level">Top level</AnchorHeading>
-  <div class="not-content"><FieldTable schema={coreSchema} id="top-level" /></div>
+  <AnchorHeading level="2" id="general">General</AnchorHeading>
+  <div class="not-content"><FieldTable schema={coreSchema} id="general" /></div>
 
   {
     sections.map(({ name, schema, from }) => (
@@ -58,7 +56,7 @@ const example = `{
         </AnchorHeading>
         {from !== undefined && (
           <p>
-            Read by <code>{from}</code>, which is installed separately.
+            Requires the plugin <code>{from}</code>.
           </p>
         )}
         <div class="not-content">
@@ -68,5 +66,5 @@ const example = `{
     ))
   }
 
-  <p>This page describes catode {reference.version}. It is generated from the code.</p>
+  <p>This page was generated from the source code of Catode {reference.version}.</p>
 </StarlightPage>

@@ -29,10 +29,10 @@ const { groups } = Astro.props;
             </p>
           )}
           <p class="facts">
-            Needs the role <strong>{operation.role}</strong>
+            Required role: <strong>{operation.role}</strong>
             {'slices' in operation && (
               <>
-                . Reads{' '}
+                . Slices:{' '}
                 {operation.slices.map((slice, index) => (
                   <>
                     {index > 0 && ', '}

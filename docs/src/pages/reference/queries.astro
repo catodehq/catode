@@ -15,7 +15,7 @@ const exampleRest = `curl -X POST http://127.0.0.1:5040/api/v1/queries \\
 <StarlightPage
   frontmatter={{
     title: 'Queries',
-    description: 'Every named read of the state, with its arguments and the role it needs.',
+    description: 'All queries with their arguments and required roles.',
     editUrl: false,
   }}
   headings={groups.flatMap(({ plugin, operations }) => [
@@ -24,14 +24,13 @@ const exampleRest = `curl -X POST http://127.0.0.1:5040/api/v1/queries \\
   ])}
 >
   <p>
-    A query reads the state and changes nothing. You call it by name, from the command line or over the REST API.
+    A query returns data from the gateway without changing it. You can run queries with the CLI or the REST API:
   </p>
   <Code code={example} lang="sh" />
   <Code code={exampleRest} lang="sh" />
   <p>
-    The answer over REST is <code>{'{ "result": … }'}</code>, with <code>null</code> when there is nothing to return.
-    Each query lists the slices it reads. Its answer can only change when one of them does.
+    The REST API returns <code>{'{ "result": … }'}</code>. The result is <code>null</code> if there is no data.
   </p>
   <OperationList groups={groups} />
-  <p>This page describes catode {reference.version}. It is generated from the code.</p>
+  <p>This page was generated from the source code of Catode {reference.version}.</p>
 </StarlightPage>

@@ -3,21 +3,20 @@ import Arrow from '../diagram/Arrow.astro';
 import Box from '../diagram/Box.astro';
 import Drawing from '../diagram/Drawing.astro';
 
-const label = 'The web UI, the command line, other HTTP callers and an MQTT broker send commands to the gateway through two transports, rest-api and mqtt. Inside the gateway a command is checked and run, which puts an event on the event bus. The store computes the new state from the event and saves it to disk. The renderer-bridge sends the state to the renderer, and the renderer paints the display.';
+const label = 'The web UI, the CLI and HTTP clients send commands to the rest-api plugin of the gateway. An MQTT broker sends commands to the mqtt plugin. The gateway validates and runs a command, which publishes an event on the event bus. The store updates its state based on the event and saves it to disk. The renderer-bridge sends the state to the renderer, which updates the display. The rest-api plugin notifies the web UI about changes.';
 ---
 
 <figure class="not-content">
   <div class="wide">
     <Drawing width={860} height={400} label={label}>
-      <text class="eyebrow" x="8" y="26">WHO ASKS</text>
-      <Box x={8} y={44} width={136} title="Web UI" notes={['in a browser']} />
-      <Box x={8} y={112} width={136} title="Command line" notes={['catode …']} />
-      <Box x={8} y={180} width={136} title="HTTP callers" notes={['webhooks, curl']} />
+      <text class="title" x="8" y="30">Clients</text>
+      <Box x={8} y={44} width={136} title="Web UI" notes={['browser']} />
+      <Box x={8} y={112} width={136} title="CLI" notes={['catode']} />
+      <Box x={8} y={180} width={136} title="HTTP clients" notes={['scripts, curl']} />
       <Box x={8} y={274} width={136} title="MQTT broker" notes={['automation']} />
 
       <rect class="group" x="190" y="12" width="500" height="376" rx="12"></rect>
       <text class="title" x="208" y="36">Gateway</text>
-      <text class="note" x="674" y="36" text-anchor="end">one process, every feature a plugin</text>
 
       <Box x={208} y={52} width={112} height={182} title="rest-api" notes={['HTTP', 'port 5040']} />
       <Box x={208} y={274} width={112} title="mqtt" notes={['optional']} />
@@ -32,13 +31,13 @@ const label = 'The web UI, the command line, other HTTP callers and an MQTT brok
       <Arrow points={[[320, 79], [366, 79]]} kind="command" />
       <Arrow points={[[320, 301], [343, 301], [343, 95], [366, 95]]} kind="command" />
 
-      <Box x={366} y={52} width={174} height={62} kind="command" title="Commands" notes={['check, then run']} />
+      <Box x={366} y={52} width={174} height={62} kind="command" title="Commands" notes={['validate and run']} />
       <Arrow points={[[453, 114], [453, 144]]} kind="event" />
-      <Box x={366} y={144} width={174} height={62} kind="event" title="Event bus" notes={['what happened']} />
+      <Box x={366} y={144} width={174} height={62} kind="event" title="Event bus" notes={['publish changes']} />
       <Arrow points={[[453, 206], [453, 236]]} kind="state" />
-      <Box x={366} y={236} width={174} height={62} kind="state" title="Store" notes={['what is true now']} />
+      <Box x={366} y={236} width={174} height={62} kind="state" title="Store" notes={['current state']} />
       <Arrow points={[[453, 298], [453, 326]]} both />
-      <Box x={366} y={326} width={174} height={54} title="Disk" notes={['read back at start']} />
+      <Box x={366} y={326} width={174} height={54} title="Disk" notes={['persistent state']} />
 
       <Arrow points={[[540, 267], [562, 267]]} kind="state" />
       <Box x={562} y={236} width={116} height={78} kind="state" title="renderer-" notes={[]} />
@@ -46,9 +45,9 @@ const label = 'The web UI, the command line, other HTTP callers and an MQTT brok
       <text class="note" x="574" y="296">port 5100</text>
 
       <Arrow points={[[678, 267], [724, 267]]} kind="state" />
-      <Box x={724} y={236} width={128} height={78} title="Renderer" notes={['on the host', 'of the display']} />
+      <Box x={724} y={236} width={128} height={78} title="Renderer" notes={['Electron app']} />
       <Arrow points={[[788, 236], [788, 172]]} kind="state" />
-      <text class="eyebrow" x="788" y="76" text-anchor="middle">THE DISPLAY</text>
+      <text class="title" x="788" y="76" text-anchor="middle">Display</text>
       <rect class="state box" x="732" y="94" width="78" height="66" rx="2"></rect>
       <rect class="state box" x="814" y="94" width="30" height="66" rx="2"></rect>
       <rect class="screen" x="725" y="88" width="126" height="78" rx="5"></rect>
@@ -57,7 +56,7 @@ const label = 'The web UI, the command line, other HTTP callers and an MQTT brok
 
   <div class="tall">
     <Drawing width={340} height={640} label={label}>
-      <Box x={8} y={8} width={156} title="Web UI, CLI" notes={['HTTP callers']} />
+      <Box x={8} y={8} width={156} title="Web UI, CLI" notes={['HTTP clients']} />
       <Box x={176} y={8} width={156} title="MQTT broker" notes={['automation']} />
       <Arrow points={[[86, 62], [86, 122]]} />
       <Arrow points={[[254, 62], [254, 122]]} />
@@ -68,16 +67,16 @@ const label = 'The web UI, the command line, other HTTP callers and an MQTT brok
       <Box x={176} y={122} width={140} title="mqtt" notes={['optional']} />
       <Arrow points={[[94, 176], [94, 208]]} kind="command" />
       <Arrow points={[[246, 176], [246, 208]]} kind="command" />
-      <Box x={24} y={208} width={292} kind="command" title="Commands" notes={['check the arguments, then run']} />
+      <Box x={24} y={208} width={292} kind="command" title="Commands" notes={['validate and run']} />
       <Arrow points={[[170, 262], [170, 288]]} kind="event" />
-      <Box x={24} y={288} width={292} kind="event" title="Event bus" notes={['what happened']} />
+      <Box x={24} y={288} width={292} kind="event" title="Event bus" notes={['publish changes']} />
       <Arrow points={[[170, 342], [170, 368]]} kind="state" />
-      <Box x={24} y={368} width={292} kind="state" title="Store" notes={['what is true now, saved to disk']} />
+      <Box x={24} y={368} width={292} kind="state" title="Store" notes={['current state, saved to disk']} />
       <Arrow points={[[170, 422], [170, 446]]} kind="state" />
       <Box x={24} y={446} width={292} kind="state" title="renderer-bridge" notes={['port 5100']} />
 
       <Arrow points={[[94, 500], [94, 556]]} kind="state" />
-      <Box x={24} y={556} width={140} title="Renderer" notes={['paints it']} />
+      <Box x={24} y={556} width={140} title="Renderer" notes={['Electron app']} />
       <Arrow points={[[164, 583], [204, 583]]} kind="state" />
       <rect class="state box" x="214" y="554" width="62" height="58" rx="2"></rect>
       <rect class="state box" x="280" y="554" width="28" height="58" rx="2"></rect>

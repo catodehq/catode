@@ -1,0 +1,58 @@
+---
+title: Quick start
+description: Create a channel and show it on a display.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+This guide shows a web page on a display with the command line and the REST API. You can do the same in the web UI.
+
+Before you start, [install the gateway and a renderer](../installation/).
+
+<Steps>
+
+1. **Create a channel.** A channel is a web page with a name.
+
+   ```sh
+   catode managed-channels create '{ "name": "news", "url": "https://example.com" }'
+   ```
+
+2. **Show the channel on the display.** This assigns the channel `news` to the output `main`, which fills the display by default.
+
+   ```sh
+   curl -X POST http://127.0.0.1:5040/api/v1/commands \
+     -H 'content-type: application/json' \
+     -d '{ "outputs:display": { "output": "main", "channel": "news" } }'
+   ```
+
+   The response is `{"ok":true}` and the page appears on the display.
+
+3. **Show another channel for 10 seconds.** The display then returns to `news`.
+
+   ```sh
+   catode managed-channels create '{ "name": "offer", "url": "https://example.org" }'
+
+   curl -X POST http://127.0.0.1:5040/api/v1/commands \
+     -H 'content-type: application/json' \
+     -d '{ "outputs:flash": { "output": "main", "channel": "offer", "duration": "10s" } }'
+   ```
+
+</Steps>
+
+## Troubleshooting
+
+If a command fails, the response contains an error message:
+
+| Status | Message | Solution |
+|---|---|---|
+| 400 | `Invalid args for command …` | An argument is missing, unknown or has the wrong type. The message names the argument. |
+| 401 | `Authentication required` | [Authentication](../../administration/remote-access/) is enabled. Send an access token with the request. |
+| 404 | `Channel '…' not found` | Check the channel name. `catode channels list` lists all channels. |
+| 404 | `Unknown command: '…'` | Check the command name in the [command reference](../../reference/commands/). |
+
+If the command succeeds but the display does not change, check the renderer with `catode renderer status` and `catode renderer logs`.
+
+## Next steps
+
+- Learn how [channels, outputs and layouts](../../concepts/channels-outputs-layouts/) work together.
+- See all available [commands](../../reference/commands/).

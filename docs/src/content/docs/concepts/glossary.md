@@ -1,34 +1,29 @@
 ---
 title: Glossary
-description: Every word with a fixed meaning in catode, in one place.
+description: Definitions of the terms used in this documentation.
 tableOfContents: false
 ---
 
-Each word means one thing on every page of this site.
-
-| Word | What it means |
+| Term | Definition |
 |---|---|
-| **Area** | A rectangle in a layout. It shows one output. |
-| **Channel** | A web page that can be shown. It has a name and a URL. |
-| **Command** | A request to do something, such as `outputs:display`. Checked first, and can be refused. |
-| **Config** | What you decide before the gateway starts, in a file or as flags. |
-| **Display** | The physical screen people look at. |
-| **Event** | A statement of what happened, such as `outputs:displayed`. |
-| **Flash** | A channel shown on an output for a limited time, on top of its normal one. |
-| **Gateway** | The catode service. It holds the state and takes commands. |
-| **Host** | A machine catode runs on. |
-| **Layer** | A rectangle a plugin draws above the layouts, such as the lock screen. |
-| **Layout** | A set of areas that covers the display. Several can be stacked. |
-| **Output** | A name that shows one channel at a time, such as `main`. |
-| **Plugin** | A module of catode. Every feature is one. |
-| **Query** | A named read of the state. It changes nothing. |
-| **Renderer** | The program that draws on a display. It draws what the gateway sends it. |
-| **Role** | What a caller may do when auth is on: `viewer`, `operator` or `admin`. |
-| **Setting** | A value you can change while the gateway runs. |
-| **Slice** | One named part of the state, owned by one plugin. |
-| **State** | What is true now. Only events change it. |
-| **Transport** | A plugin through which something outside reaches the gateway, such as `rest-api`. |
+| **Area** | A rectangle within a layout that shows one output. |
+| **Channel** | A web page that can be displayed. It has a name and a URL. |
+| **Command** | A request to perform an action, for example `outputs:display`. |
+| **Configuration** | Options that are read when the gateway starts. |
+| **Event** | A message inside the gateway that reports a change, for example `outputs:displayed`. |
+| **Flash** | A channel that is shown on an output for a limited time. |
+| **Gateway** | The central service. It stores the state and processes commands. |
+| **Layer** | Content that a plugin shows on top of the layouts, for example the lock screen. |
+| **Layout** | An arrangement of areas on the display. |
+| **Output** | A named slot that shows one channel at a time, for example `main`. |
+| **Plugin** | A module that adds features to Catode. |
+| **Query** | A named, read-only request for data. |
+| **Renderer** | The application that displays the content on a screen. |
+| **Role** | The permissions of a client: `viewer`, `operator` or `admin`. |
+| **Setting** | An option that can be changed while the gateway is running. |
+| **Slice** | A part of the state that belongs to one plugin. |
+| **State** | The current data of the gateway, for example which channel each output shows. |
 
-## Names
+## Naming rules
 
-The name of a channel, an output, a layout or any other thing is made of lower-case letters and digits, joined by single dashes: `restaurant-menu`. `Menu`, `restaurant_menu` and `restaurant--menu` are refused.
+Names of channels, outputs, layouts and other objects can contain lowercase letters, digits and single hyphens between them, for example `restaurant-menu`.

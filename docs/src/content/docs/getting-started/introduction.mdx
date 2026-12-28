@@ -1,0 +1,48 @@
+---
+title: Introduction
+description: What Catode does, which components it has and where they run.
+---
+
+import Arrow from '@/components/diagram/Arrow.astro';
+import Box from '@/components/diagram/Box.astro';
+import Drawing from '@/components/diagram/Drawing.astro';
+import Figure from '@/components/diagram/Figure.astro';
+
+Catode displays web pages on screens, for example information boards, menus or dashboards. You choose what is displayed from a web interface, or automate it with schedules, webhooks, HTTP requests or MQTT messages.
+
+## Components
+
+Catode has three components:
+
+- The **gateway** is the central service. It stores your content and settings, and controls the displays.
+- The **web UI** is the interface for managing Catode in a browser.
+- The **renderer** is a full-screen application that runs on each computer with a display. It connects to the gateway and displays the content.
+
+The web UI and the renderer are plugins that you install in addition to the gateway.
+
+<Figure label="Components of a Catode installation">
+  <Drawing width={760} height={210} label="A browser and other clients connect to the gateway on the server. Two renderers, each on a computer with a display, also connect to the gateway.">
+    <Box x={8} y={24} width={160} title="Browser" notes={['web UI']} />
+    <Box x={8} y={126} width={160} title="Other clients" notes={['CLI, HTTP, MQTT']} />
+    <Arrow points={[[168, 51], [296, 88]]} />
+    <Arrow points={[[168, 153], [296, 116]]} />
+    <Box x={296} y={75} width={168} title="Gateway" notes={['on a server']} />
+    <Arrow points={[[464, 88], [592, 51]]} />
+    <Arrow points={[[464, 116], [592, 153]]} />
+    <Box x={592} y={24} width={160} title="Renderer" notes={['display 1']} />
+    <Box x={592} y={126} width={160} title="Renderer" notes={['display 2']} />
+  </Drawing>
+</Figure>
+
+## Where to run them
+
+**With one display**, install everything on the computer that the display is connected to.
+
+**With several displays**, install the gateway and the web UI on one computer, and the renderer on every computer with a display. The gateway computer can also have a display.
+
+All renderers connected to the same gateway display the same content. To show different content on different displays, run one gateway for each.
+
+## Next steps
+
+1. [Install Catode](../installation/)
+2. [Display your first page](../quick-start/)

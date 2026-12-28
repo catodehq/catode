@@ -1,0 +1,71 @@
+---
+title: Maintenance
+description: Manage services, update Catode, check an installation and uninstall it.
+---
+
+## Services
+
+The gateway, the web UI and the renderer each run as a service with the same subcommands. For the gateway:
+
+| Command | Description |
+|---|---|
+| `catode gateway install` | Install and start the service |
+| `catode gateway status` | Show whether it is running |
+| `catode gateway logs` | Show the log |
+| `catode gateway start` | Start it |
+| `catode gateway stop` | Stop it |
+| `catode gateway restart` | Restart it |
+| `catode gateway uninstall` | Remove the service |
+
+Replace `gateway` with `webui` or `renderer` for the other services.
+
+## Update
+
+```sh
+catode update
+```
+
+This updates Catode and its plugins, and restarts the running services. Plugins that you installed from a specific version, a file or a directory are skipped.
+
+Use the same Catode release on the gateway and on all renderer computers.
+
+## Check the installation
+
+```sh
+catode doctor
+```
+
+This validates the configuration and checks all plugins. The exit code is 1 if there is a problem.
+
+## Files
+
+| Path | Content |
+|---|---|
+| `~/.catode/config.json` | Configuration |
+| `~/.catode/data` | Channels, layouts, schedules, installed plugins and other data |
+
+## Offline documentation
+
+This documentation is also available as a Catode plugin. It serves the pages at `http://127.0.0.1:5042` without an internet connection:
+
+```sh
+catode docs
+```
+
+The plugin is not published yet. You can [build it from the repository](https://github.com/catodehq/catode/tree/main/docs#readme).
+
+## Uninstall
+
+1. Uninstall the services that you installed:
+
+   ```sh
+   catode renderer uninstall
+   catode webui uninstall
+   catode gateway uninstall
+   ```
+
+2. Delete the installation. This also deletes your configuration and data:
+
+   ```sh
+   rm -r ~/.catode ~/.local/bin/catode
+   ```

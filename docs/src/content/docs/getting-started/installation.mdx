@@ -1,0 +1,81 @@
+---
+title: Installation
+description: Install the Catode gateway, the web UI and the renderer.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+## Requirements
+
+- Linux with glibc, on x64, arm64 or 32-bit ARM
+- `curl` or `wget`, `tar` and `sha256sum`
+- For the renderer: a desktop session (X11 or Wayland)
+
+## Install the gateway
+
+<Steps>
+
+1. Run the installer:
+
+   ```sh
+   curl -fsSL https://github.com/catodehq/catode/releases/latest/download/install.sh | sh
+   ```
+
+   It installs Catode and its own copy of Node.js in `~/.catode`. You don't need root permissions.
+
+2. Check that the `catode` command is available:
+
+   ```sh
+   catode --version
+   ```
+
+   If the command is not found, log out and log in again. The installer adds `catode` to `~/.local/bin`, which some systems only include in the `PATH` after a new login.
+
+3. Install the gateway as a service. It starts immediately and on every boot:
+
+   ```sh
+   catode gateway install
+   ```
+
+4. Check that it is running:
+
+   ```sh
+   catode gateway status
+   ```
+
+</Steps>
+
+:::note[Running without a logged-in user]
+The gateway runs as a systemd user service. By default, systemd stops user services when the user logs out. To keep the gateway running, enable lingering for your user:
+
+```sh
+sudo loginctl enable-linger $USER
+```
+:::
+
+## Install the web UI
+
+```sh
+catode plugins install @catode/plugin-webui
+catode gateway restart
+catode webui install
+```
+
+Open `http://127.0.0.1:5041` in a browser on the same computer. To open the web UI from other computers, set up [remote access](../../administration/remote-access/).
+
+## Install the renderer
+
+Run these commands on the computer that the display is connected to:
+
+```sh
+catode plugins install @catode/plugin-renderer
+catode renderer install
+```
+
+This downloads Electron from GitHub, about 100 MB.
+
+If the gateway runs on a different computer, [install Catode](#install-the-gateway) on this computer first, but skip steps 3 and 4. Then [connect the renderer to the gateway](../../administration/remote-access/#connect-a-renderer-on-another-computer).
+
+## Next step
+
+[Display your first page](../quick-start/)

@@ -1,27 +1,27 @@
 ---
 /**
- * A pretend display and the state behind it. Each button sends a command as catode takes it,
- * and the picture is drawn from the state alone, the way a renderer does it.
+ * A simulated display. Each button sends a command in the format of the REST API, and the
+ * display is drawn from the resulting state.
  */
 const commands = [
   {
-    label: 'Show news on main',
+    label: 'Show “news”',
     command: { 'outputs:display': { output: 'main', channel: 'news' } },
   },
   {
-    label: 'Show menu on main',
+    label: 'Show “menu”',
     command: { 'outputs:display': { output: 'main', channel: 'menu' } },
   },
   {
-    label: 'Flash an offer for 5 s',
+    label: 'Flash “offer” for 5 s',
     command: { 'outputs:flash': { output: 'main', channel: 'offer', duration: '5s' } },
   },
   {
-    label: 'Show the ticker layout',
+    label: 'Show ticker',
     command: { 'layouts:show': { name: 'ticker' } },
   },
   {
-    label: 'Hide the ticker layout',
+    label: 'Hide ticker',
     command: { 'layouts:hide': { name: 'ticker' } },
   },
   {
@@ -37,19 +37,19 @@ const commands = [
 
 <display-demo class="not-content">
   <div class="stage">
-    <div class="screen" role="img" aria-label="The display">
-      <div class="area main"><span data-channel="main"></span><small>area left · output main</small></div>
-      <div class="area side"><span data-channel="clock"></span><small>area right · output clock</small></div>
+    <div class="screen" role="img" aria-label="Simulated display">
+      <div class="area main"><span data-channel="main"></span><small>output: main</small></div>
+      <div class="area side"><span data-channel="clock"></span><small>output: clock</small></div>
       <div class="ticker" hidden><span data-channel="ticker"></span></div>
-      <div class="lock" hidden>LOCKED</div>
+      <div class="lock" hidden>Locked</div>
     </div>
     <div class="sent">
       <div>
-        <p class="command">Command sent</p>
-        <pre data-command>none yet</pre>
+        <p>Last command</p>
+        <pre data-command>None</pre>
       </div>
       <div>
-        <p class="state">State now</p>
+        <p>State</p>
         <pre data-state></pre>
       </div>
     </div>
@@ -188,8 +188,7 @@ const commands = [
   }
 
   .area span {
-    font: 800 clamp(20px, 6cqi, 40px) / 1 var(--display);
-    font-stretch: 118%;
+    font: 700 clamp(20px, 5cqi, 34px) / 1 var(--display);
     text-transform: capitalize;
   }
 
@@ -228,8 +227,7 @@ const commands = [
     inset: 0;
     display: grid;
     place-items: center;
-    font: 800 34px var(--display);
-    font-stretch: 122%;
+    font: 700 30px var(--display);
     background: rgb(0, 122, 153);
   }
 
@@ -241,13 +239,6 @@ const commands = [
   .sent p {
     margin: 0 0 5px;
     font: 700 14px var(--display);
-  }
-
-  .sent .command {
-    color: var(--cmd);
-  }
-  .sent .state {
-    color: var(--state);
   }
 
   pre {

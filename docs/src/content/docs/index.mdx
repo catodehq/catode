@@ -1,39 +1,45 @@
 ---
-title: catode documentation
-description: catode is managed digital signage. One service decides what every display shows.
+title: Catode
+description: Catode is self-hosted digital signage software for Linux.
 template: splash
 tableOfContents: false
 editUrl: false
+head:
+  - tag: title
+    content: Catode – Digital Signage
 hero:
-  title: The service decides. <span class="quiet">The renderer paints.</span>
-  tagline: catode is managed digital signage. One service knows what every display should show. The displays draw it.
+  title: Catode
+  tagline: Self-hosted digital signage for Linux. Show web pages on your displays and manage them from a browser, the command line, HTTP or MQTT.
   actions:
-    - text: Install catode
-      link: start/install/
+    - text: Get started
+      link: getting-started/installation/
       icon: right-arrow
-    - text: See how it works
-      link: architecture/overview/
+    - text: Introduction
+      link: getting-started/introduction/
       variant: minimal
 ---
 
 import DisplayDemo from '@/components/DisplayDemo.astro';
-import Kind from '@/components/Kind.astro';
 
-Send this pretend display a few commands. A real one takes the same commands, from the web UI, over HTTP or over MQTT.
+## Features
+
+- **Web pages as content.** Anything with a URL can be displayed: dashboards, menus, slideshows, your own pages.
+- **Layouts.** Show one page on the whole display, split it into areas, or add a ticker on top.
+- **Scheduling and automation.** Change content with cron schedules, webhooks, scripts or MQTT messages.
+- **Notifications and lock screen.** Show messages on top of the current content, or cover it completely.
+- **Remote management.** Take screenshots of your displays and control who has access.
+- **Plugins.** Add your own features.
+
+## Demo
+
+This is a simulation of one display. Select a button to send a command to it.
 
 <DisplayDemo />
 
-## Three words, three colours
+## Documentation
 
-Everything in catode is one of three things. These pages use the same colour for each of them everywhere, in text and in figures.
-
-- A <Kind is="command" /> asks for something: `outputs:display` means "show this channel on that output". It is checked first and can be refused.
-- An <Kind is="event" /> says what happened: `outputs:displayed`. It is a fact, so nothing refuses it.
-- The <Kind is="state" /> is what is true now. Only events change it, and it is what displays are drawn from.
-
-## Where to go
-
-- **You want a display running.** [Install catode](start/install/), then put [your first page on a display](start/first-display/).
-- **You want to know what you can show, and where.** Read [what is on a display](concepts/what-is-on-a-display/).
-- **You want to know how it works inside.** Start with the [architecture overview](architecture/overview/).
-- **You are looking something up.** The reference lists every [config option](reference/config/), [command](reference/commands/), [query](reference/queries/) and [built-in plugin](reference/plugins/).
+- [Getting started](getting-started/introduction/): install Catode and display your first page.
+- [Concepts](concepts/channels-outputs-layouts/): channels, outputs and layouts.
+- [Administration](administration/configuration/): configuration, remote access and maintenance.
+- [Architecture](architecture/overview/): how Catode works internally, for contributors and plugin developers.
+- [Reference](reference/config/): all configuration options, commands, queries and built-in plugins.

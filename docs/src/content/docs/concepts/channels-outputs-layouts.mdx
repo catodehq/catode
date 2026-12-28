@@ -1,0 +1,113 @@
+---
+title: Channels, outputs and layouts
+description: How content is assigned to displays with channels, outputs, areas and layouts.
+---
+
+import Arrow from '@/components/diagram/Arrow.astro';
+import Box from '@/components/diagram/Box.astro';
+import Drawing from '@/components/diagram/Drawing.astro';
+import Figure from '@/components/diagram/Figure.astro';
+import DisplayDemo from '@/components/DisplayDemo.astro';
+
+Catode uses channels, outputs, areas and layouts to define what is shown on a display.
+
+<Figure label="Example display with two layouts, and the relationship between layouts, areas, outputs and channels">
+  <Drawing width={800} height={300} label="On the left, a display divided into a wide area named left and a narrow one named right, with a ticker across the bottom. On the right, the chain behind it: a layout has areas, an area shows one output, and an output shows one channel.">
+    <rect class="state box" x="18" y="34" width="256" height="202" rx="2"></rect>
+    <rect class="state box" x="280" y="34" width="104" height="202" rx="2"></rect>
+    <rect class="screen" x="10" y="26" width="382" height="218" rx="6"></rect>
+    <text class="title" x="32" y="62">area left</text>
+    <text class="note" x="32" y="84">output main</text>
+    <text class="note" x="32" y="102">channel news</text>
+    <text class="title" x="292" y="62">area right</text>
+    <text class="note" x="292" y="84">output</text>
+    <text class="note" x="292" y="102">clock</text>
+    <rect class="ink box" x="18" y="192" width="366" height="44" rx="2"></rect>
+    <text class="title" x="32" y="219">layout ticker</text>
+    <text class="note" x="10" y="270">Layout main with two areas, and layout ticker on top</text>
+    <Box x={450} y={8} width={342} title="Layout" notes={['visible or hidden']} />
+    <Arrow points={[[480, 62], [480, 88]]} />
+    <text class="note" x="494" y="80">contains areas</text>
+    <Box x={450} y={88} width={342} title="Area" notes={['position and size in percent']} />
+    <Arrow points={[[480, 142], [480, 168]]} />
+    <text class="note" x="494" y="160">shows</text>
+    <Box x={450} y={168} width={342} kind="state" title="Output" notes={['for example main']} />
+    <Arrow points={[[480, 222], [480, 248]]} />
+    <text class="note" x="494" y="240">shows</text>
+    <Box x={450} y={248} width={342} height={48} title="Channel" notes={['name and URL']} />
+  </Drawing>
+</Figure>
+
+## Channels
+
+A channel is a web page with a name and a URL. You can also give a channel a script, CSS and `env` values that are passed to the page.
+
+Create channels in the web UI or with `catode managed-channels create`. You can use the same channel on several outputs.
+
+## Outputs
+
+An output is a named slot that shows one channel at a time. To change what is displayed, assign a different channel to an output with the [`outputs:display`](../../reference/commands/#outputs:display) command. The layout stays the same.
+
+## Layouts and areas
+
+A layout divides the display into areas. Each area has a position and a size, and shows one output. If two areas show the same output, both show the same channel.
+
+Several layouts can be visible at the same time. They are stacked by their `order` value, and a higher value is on top. For example:
+
+- To split a display, create one layout with two areas.
+- To add a ticker, create a second layout with a higher `order`.
+
+A new installation has one layout named `main`. Its only area fills the display and shows the output `main`.
+
+## Interactive example
+
+This simulated display uses the layouts from the figure above. Select a button to send the command.
+
+<DisplayDemo />
+
+## Flashes
+
+A flash shows a channel on an output for a limited time and then returns to the previous channel. Use the [`outputs:flash`](../../reference/commands/#outputs:flash) command with one of these arguments:
+
+- `duration`, for example `"90s"` or `"1h"`
+- `until`, for example `"16:00"` or `"midnight"`
+
+Active flashes end when the gateway restarts.
+
+## Layers
+
+Plugins can show content on top of the layouts, for example notifications and the lock screen. This content is called a layer. Each layer has one of three levels, `normal`, `cover` or `alert`, which determine the stacking order:
+
+<Figure label="Stacking order of display content" minWidth={520}>
+  <Drawing width={700} height={344} label="Planes stacked from bottom to top: layouts, flashes, layers at the level normal, layers at the level cover, layers at the level alert, and the renderer's own status and splash.">
+    {[
+      ['Layouts', 'sorted by order'],
+      ['Flashes', 'in the area of their output'],
+      ['Layers, level normal', 'notifications'],
+      ['Layers, level cover', 'lock screen'],
+      ['Layers, level alert', 'emergency notifications'],
+      ['Renderer messages', 'connection status, start screen'],
+    ].map(([name, note], index) => {
+      const y = 292 - index * 53;
+      return (
+        <>
+          <polygon class={'box plane'} style="fill-opacity: 0.92" points={`20,${y + 40} 250,${y + 40} 320,${y} 90,${y}`}></polygon>
+          <text class="title" x="350" y={y + 18}>{name}</text>
+          <text class="note" x="350" y={y + 36}>{note}</text>
+        </>
+      );
+    })}
+  </Drawing>
+</Figure>
+
+The lock screen covers normal notifications. Emergency notifications are shown on top of the lock screen.
+
+## Multiple displays
+
+All renderers that are connected to a gateway show the same content.
+
+Each renderer has a name, which is `main` by default. Give every renderer its own [`renderer.name`](../../reference/config/#renderer) so that you can tell their screenshots apart and restart them individually.
+
+## Page loading errors
+
+When you assign a new channel to an output, the previous page stays visible until the new page has loaded. If loading fails, the renderer tries again after 1, 2, 4, 8 and 16 seconds, and then every 30 seconds.

@@ -9,8 +9,8 @@ export default defineConfig({
   trailingSlash: 'always',
   integrations: [
     starlight({
-      title: 'catode',
-      description: 'Managed digital signage: one service decides what every display shows.',
+      title: 'Catode',
+      description: 'Self-hosted digital signage software for Linux.',
       social: [
         {
           icon: 'github',
@@ -29,37 +29,42 @@ export default defineConfig({
       ],
       sidebar: [
         {
-          label: 'Get started',
+          label: 'Getting started',
           items: [
-            'start/install',
-            'start/first-display',
+            'getting-started/introduction',
+            'getting-started/installation',
+            'getting-started/quick-start',
           ],
         },
         {
           label: 'Concepts',
           items: [
-            'concepts/what-is-on-a-display',
+            'concepts/channels-outputs-layouts',
             'concepts/glossary',
+          ],
+        },
+        {
+          label: 'Administration',
+          items: [
+            'administration/configuration',
+            'administration/remote-access',
+            'administration/maintenance',
           ],
         },
         {
           label: 'Architecture',
           items: [
             'architecture/overview',
-            'architecture/life-of-a-command',
-            'architecture/config-settings-state',
-            'architecture/start-and-stop',
+            'architecture/command-processing',
+            'architecture/state-and-persistence',
+            'architecture/startup-and-shutdown',
           ],
         },
         {
           label: 'Reference',
           items: [
             {
-              label: 'Built-in plugins',
-              link: '/reference/plugins/',
-            },
-            {
-              label: 'Config',
+              label: 'Configuration options',
               link: '/reference/config/',
             },
             {
@@ -69,6 +74,10 @@ export default defineConfig({
             {
               label: 'Queries',
               link: '/reference/queries/',
+            },
+            {
+              label: 'Built-in plugins',
+              link: '/reference/plugins/',
             },
           ],
         },

@@ -14,7 +14,7 @@ const example = `curl -X POST http://127.0.0.1:5040/api/v1/commands \\
 <StarlightPage
   frontmatter={{
     title: 'Commands',
-    description: 'Every command catode takes, with its arguments and the role it needs.',
+    description: 'All commands with their arguments and required roles.',
     editUrl: false,
   }}
   headings={groups.flatMap(({ plugin, operations }) => [
@@ -23,15 +23,13 @@ const example = `curl -X POST http://127.0.0.1:5040/api/v1/commands \\
   ])}
 >
   <p>
-    A command asks catode to do something. It is always one object: the command’s name as the only key, its arguments as the value.
-    That is the form in which the REST API, MQTT, cron jobs, webhooks and scripts all take one.
+    A command performs an action. It is a JSON object with the name of the command as the key and its arguments as the value.
+    The REST API, MQTT, cron jobs, webhooks and scripts all use this format.
   </p>
   <Code code={example} lang="sh" />
   <p>
-    An argument the command does not declare is refused, so a misspelled name is an error.
-    Roles matter only while <a href="../config/#auth">auth</a> is on.
-    <a href="../../architecture/life-of-a-command/">The life of a command</a> follows one from start to end.
+    The gateway rejects commands with unknown arguments. The required role only applies if <a href="../../administration/remote-access/">authentication</a> is enabled.
   </p>
   <OperationList groups={groups} />
-  <p>This page describes catode {reference.version}. It is generated from the code.</p>
+  <p>This page was generated from the source code of Catode {reference.version}.</p>
 </StarlightPage>

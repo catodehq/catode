@@ -1,57 +1,56 @@
 ---
 title: Architecture overview
-description: The parts of catode, how they connect, and the one direction in which data moves.
+description: The components of Catode and how data flows between them.
 ---
 
-import Kind from '@/components/Kind.astro';
 import SystemMap from '@/components/figures/SystemMap.astro';
 
-catode has one process that decides, the gateway, and one kind of process that draws, the renderer. Everything between them moves in one direction.
+This section describes how Catode works internally. It is intended for contributors and plugin developers.
 
 <SystemMap>
-  Follow the colours: a command goes in, an event comes of it, and new state goes out.
+  Data flow in Catode. Commands are red, events are green and state is blue.
 </SystemMap>
 
-## One direction
+## Data flow
 
-A <Kind is="command">command</Kind> asks for something. The gateway checks it and runs its handler, a function that a plugin registered for it.
+Every change goes through the same steps:
 
-The handler does not change the state. It puts an <Kind is="event">event</Kind> on the event bus that says what happened.
+1. A client sends a **command**, for example over the REST API or MQTT.
+2. The gateway validates the command and calls its handler.
+3. The handler publishes an **event** on the event bus.
+4. The store updates the **state** based on the event and saves it to disk.
+5. The renderer-bridge sends the new state to all connected renderers.
+6. The renderers update the display.
 
-The store holds the <Kind is="state">state</Kind>. It computes the new state from each event, saves what has to survive a restart, and sends renderers what they need.
+Command handlers don't modify the state directly. Only events change the state.
 
-No step is ever skipped. Because of that, three things are always true:
+[Command processing](../command-processing/) describes these steps in detail.
 
-- **Every way in behaves the same.** A command from the web UI, a cron job or an MQTT message meets the same checks and has the same effect.
-- **Every change has a cause you can see.** Nothing changes the state except an event, so the events tell you what happened.
-- **A renderer can be replaced at any time.** It decides nothing and keeps nothing. When it connects, it receives the complete state and draws it.
+## Plugins
 
-[The life of a command](../life-of-a-command/) goes through the steps one by one.
+The core of the gateway provides commands, events, state, configuration and authorization. All features are implemented as [plugins](../../reference/plugins/), including channels, outputs and the REST API.
 
-## Every feature is a plugin
+A plugin can register:
 
-The core of the gateway knows about commands, events, state, config and roles. It does not know what a channel or a layout is. [Built-in plugins](../../reference/plugins/) bring all of that.
-
-Plugins do not import each other's code. A plugin registers what it offers with the core, and others use it by name:
-
-| A plugin registers | So that |
+| Item | Purpose |
 |---|---|
-| Commands | anyone can ask it to do something |
-| Slices of the state, with their reducers | the store keeps its data and saves it |
-| Queries | others can read its data by name |
-| Settings and a config schema | you can configure it, and mistakes are caught |
-| Resources | the REST API and the command line offer it without code for it |
+| Commands | Actions that clients and other plugins can run |
+| State slices | Data that the store manages, with a reducer that updates it |
+| Queries | Named, read-only access to data |
+| Configuration schema | Validation and default values for the plugin's configuration |
+| Settings | Options that can be changed while the gateway is running |
+| Resources | Data that is available through the REST API and as a `catode` subcommand |
 
-The last row is why a plugin you install gets REST routes and a `catode` sub-command like a built-in one does.
+Plugins use each other's features through these registrations and don't import each other's code.
 
-## The processes
+## Processes and ports
 
-| Process | Started with | Listens on |
+| Process | Command | Port |
 |---|---|---|
-| Gateway | `catode gateway` | `5040` REST API, `5100` renderers, `5099` developer tools |
-| Web UI | `catode webui` | `5041` |
-| Renderer | `catode renderer` | nothing, it connects to `5100` |
+| Gateway | `catode gateway` | 5040 (REST API), 5100 (renderers), 5099 (developer tools) |
+| Web UI | `catode webui` | 5041 |
+| Renderer | `catode renderer` | None. Connects to the gateway on port 5100. |
 
-The web UI process only serves files. The browser that loaded them talks to the REST API directly.
+The web UI process only serves static files. The browser communicates directly with the REST API of the gateway.
 
-All of them listen on the local machine only, until [the config](../../reference/config/) says otherwise.
+By default, all ports are only accessible from the same computer. See [Remote access](../../administration/remote-access/).

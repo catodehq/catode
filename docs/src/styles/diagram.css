@@ -1,4 +1,4 @@
-/* What every figure is drawn with. Shapes come from components/diagram. */
+/* Styles of the SVG diagrams in components/diagram. */
 .dg {
   display: block;
   width: 100%;
@@ -20,12 +20,6 @@
 .dg .note {
   fill: var(--muted);
   font-size: 12px;
-}
-
-.dg .eyebrow {
-  fill: var(--muted);
-  font-size: 11px;
-  letter-spacing: 0.08em;
 }
 
 .dg .box {
@@ -58,6 +52,10 @@
 
 .dg .ink.box {
   stroke: var(--ink);
+}
+
+.dg .plane {
+  stroke: var(--muted);
 }
 
 .dg .command.box {

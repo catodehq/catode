@@ -1,0 +1,31 @@
+---
+title: Startup and shutdown
+description: The order in which the gateway starts and stops its plugins, and how it handles errors.
+---
+
+## Startup
+
+The gateway starts in this order:
+
+1. **Validate the configuration.** Missing options are set to their default values. If a value is invalid, the gateway exits.
+2. **Register the plugins.** Each plugin registers its commands, slices, queries and settings. Plugins are registered after the plugins they depend on.
+3. **Load the state.** Persistent slices are [loaded from disk](../state-and-persistence/#loading).
+4. **Restore timers.** Timers that were active before the restart are scheduled again.
+5. **Start the plugins.** Servers start to accept connections and cron jobs are scheduled.
+6. **Write the JSON Schemas.** Schemas for the configuration and the settings are written to the data directory.
+
+All plugins are registered before the first plugin starts. When the REST API accepts its first request, all commands and slices are available.
+
+## Shutdown
+
+1. **Stop the plugins**, in reverse order. Each step of a plugin has a time limit of 5 seconds. If a step fails or exceeds the limit, the gateway logs an error and continues.
+2. **Cancel all timers.**
+3. **Save the state.** Pending changes are written to disk.
+
+## Plugin errors
+
+If a **built-in plugin** fails to start, for example because its port is already in use, the gateway exits. The error message names the plugin.
+
+If an **installed plugin** fails to start, the gateway restarts without it and without the installed plugins that depend on it. Run `catode plugins list` or `catode doctor` to see which plugins were not loaded and why. The gateway tries to load them again at the next start.
+
+Errors that occur while the gateway is running are logged. The gateway continues to run.

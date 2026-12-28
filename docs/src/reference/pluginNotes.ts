@@ -1,82 +1,81 @@
 /**
- * What the code cannot say about a plugin: what it is for, and which others it belongs with.
- * Everything else on the plugins page is generated. The build fails when a plugin is missing
- * here, or when one listed here no longer exists.
+ * The description and the group of each built-in plugin. The rest of the plugins page is
+ * generated from the code. The build fails if this list doesn't match the existing plugins.
  */
 import { reference } from './index';
 
 type Notes = {
   about: string;
-  /** Set for a plugin that does nothing with the default config: what turns it on. */
-  offUntil?: string;
+  /** How to enable a plugin that is disabled by default. Completes "To enable it, …". */
+  toEnable?: string;
 };
 
 export const pluginGroups: { label: string; plugins: Record<string, Notes> }[] = [
   {
-    label: 'What is on screen',
+    label: 'Content',
     plugins: {
-      channels: { about: 'The list of everything that can be displayed, whichever plugin provides it. Other plugins fill the list and everything else refers to a channel by name.' },
-      'managed-channels': { about: 'The channels an operator creates and edits. Deleting one that is still in use is refused unless it is forced.' },
-      outputs: { about: 'Which channel each output shows, and temporary flashes that end by themselves.' },
-      layouts: { about: 'How a display is divided into areas, and which output each area shows. A fresh install has one layout, `main`, with one area that fills the display.' },
-      layers: { about: 'What plugins draw above the layouts, such as the lock screen. Only the plugin that provides a layer controls it.' },
-      lock: { about: 'Covers the display with a lock screen, with a channel of your choice on it if you set one. It can unlock by itself after a duration or at a time.' },
-      notifications: { about: 'Messages that stack up on the display, each with a severity. One with a duration goes by itself.' },
+      channels: { about: 'Provides the list of all channels, including channels from other plugins.' },
+      'managed-channels': { about: 'Creates, edits and deletes channels. A channel that is in use can only be deleted with `force`.' },
+      outputs: { about: 'Assigns channels to outputs and shows flashes.' },
+      layouts: { about: 'Manages layouts and their areas.' },
+      layers: { about: 'Lets plugins show content on top of the layouts, for example the lock screen.' },
+      lock: { about: 'Covers the display with a lock screen. The lock screen can show a channel and can be removed automatically after a duration or at a specific time.' },
+      notifications: { about: 'Shows messages on the display. Notifications have a severity and an optional duration.' },
     },
   },
   {
     label: 'Automation',
     plugins: {
-      cron: { about: 'Runs a command on a schedule and remembers how the last run ended.' },
-      scripts: { about: 'Named sequences of commands, with pauses and steps that run side by side.' },
-      webhooks: { about: 'Runs a command when an HTTP request arrives.' },
+      cron: { about: 'Runs commands on a schedule.' },
+      scripts: { about: 'Runs sequences of commands, with delays and parallel steps.' },
+      webhooks: { about: 'Runs a command when it receives an HTTP request.' },
     },
   },
   {
-    label: 'The device',
+    label: 'Device',
     plugins: {
-      screenshots: { about: 'Asks renderers for a picture of what they show and keeps the files. It can take them at an interval and remove old ones.' },
-      'host-info': { about: 'The operating system, CPU, memory and network of the gateway’s host.' },
-      addresses: { about: 'Where each part of catode listens, with a URL that is ready to use.' },
+      screenshots: { about: 'Takes screenshots of the displays, on request or at a regular interval, and deletes old ones.' },
+      'host-info': { about: 'Provides information about the gateway computer: operating system, CPU, memory and network.' },
+      addresses: { about: 'Provides the URLs of the gateway, the web UI and other services.' },
       'host-control': {
-        about: 'Reboots or shuts down the host by running a shell command you configure.',
-        offUntil: 'its shell commands are in the config',
+        about: 'Restarts or shuts down the gateway computer.',
+        toEnable: 'configure the shell commands `host-control.reboot` and `host-control.shutdown`',
       },
-      services: { about: 'Restarts the services of an installation made by the installer.' },
+      services: { about: 'Restarts the Catode services.' },
       'connectivity-check': {
-        about: 'Checks whether the host reaches the internet, and shows a notice on the display while it does not.',
-        offUntil: '`connectivity-check.every` is set',
+        about: 'Checks the internet connection of the gateway computer and shows a message on the display when it is offline.',
+        toEnable: 'set `connectivity-check.every`, for example to `1m`',
       },
-      certs: { about: 'Self-signed certificates that renderers accept, by fingerprint.' },
+      certs: { about: 'Manages self-signed certificates that the renderers accept.' },
     },
   },
   {
-    label: 'Access',
+    label: 'Access control',
     plugins: {
       auth: {
-        about: 'Clients ask for access, an admin approves them, and each gets a token with a role.',
-        offUntil: '`auth.enabled` is `true`',
+        about: 'Manages access tokens and roles.',
+        toEnable: 'set `auth.enabled` to `true`',
       },
     },
   },
   {
     label: 'Transports',
     plugins: {
-      'rest-api': { about: 'The HTTP API that the web UI and the command line use. It contains no code for any feature: it serves what the other plugins declare.' },
-      'renderer-bridge': { about: 'The WebSocket server renderers connect to. It sends them state and receives their screenshots.' },
+      'rest-api': { about: 'Provides the HTTP API for the web UI, the CLI and other clients.' },
+      'renderer-bridge': { about: 'Provides the WebSocket server that the renderers connect to.' },
       mqtt: {
-        about: 'Takes commands from an MQTT broker and publishes chosen slices of the state to it.',
-        offUntil: '`mqtt.enabled` is `true`',
+        about: 'Receives commands from an MQTT broker and publishes selected state to it.',
+        toEnable: 'set `mqtt.enabled` to `true`',
       },
-      'dev-http': { about: 'Inspection for developers, on this machine only. `catode repl` talks to it.' },
+      'dev-http': { about: 'Provides debugging tools for developers. `catode repl` uses it.' },
     },
   },
   {
-    label: 'For testing',
+    label: 'Testing',
     plugins: {
       'mock-renderer': {
-        about: 'Connects like a renderer and records what it receives, without drawing anything.',
-        offUntil: '`mock-renderer.enabled` is `true`',
+        about: 'Simulates a renderer for tests.',
+        toEnable: 'set `mock-renderer.enabled` to `true`',
       },
     },
   },
@@ -87,5 +86,5 @@ const existing = reference.plugins.map((plugin) => plugin.name);
 const undescribed = existing.filter((name) => !described.includes(name));
 const gone = described.filter((name) => !existing.includes(name));
 if (undescribed.length > 0 || gone.length > 0) {
-  throw new Error(`src/reference/pluginNotes.ts is out of step with the code. Missing: ${undescribed.join(', ') || 'none'}. No longer a plugin: ${gone.join(', ') || 'none'}.`);
+  throw new Error(`src/reference/pluginNotes.ts doesn't match the plugins. Missing: ${undescribed.join(', ') || 'none'}. Unknown: ${gone.join(', ') || 'none'}.`);
 }

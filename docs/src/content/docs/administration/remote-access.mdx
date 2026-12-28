@@ -1,0 +1,117 @@
+---
+title: Remote access
+description: Use Catode from other computers, with authentication and roles.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+By default, the gateway, the web UI and the renderer connection only accept connections from the same computer. This page describes how to allow connections from your network.
+
+## Open the web UI from another computer
+
+<Steps>
+
+1. On the gateway computer, add these sections to the configuration file to allow remote connections and enable authentication:
+
+   ```json title="~/.catode/config.json"
+   {
+     "rest-api": { "host": "0.0.0.0" },
+     "auth": { "enabled": true }
+   }
+   ```
+
+   :::caution
+   Without `auth.enabled`, everyone on your network can control your displays.
+   :::
+
+2. Restart the gateway and the web UI:
+
+   ```sh
+   catode gateway restart
+   catode webui restart
+   ```
+
+3. Create an access token, also on the gateway computer:
+
+   ```sh
+   catode access request --name laptop --role admin --approve
+   ```
+
+   Copy the token. It is only shown once.
+
+4. On the other computer, open `http://<gateway address>:5041` and enter the token.
+
+</Steps>
+
+## Connect a renderer on another computer
+
+<Steps>
+
+1. On the gateway computer, add this section to the configuration file to allow remote renderer connections. Then restart the gateway.
+
+   ```json title="~/.catode/config.json"
+   {
+     "renderer-bridge": { "host": "0.0.0.0" }
+   }
+   ```
+
+2. If authentication is enabled, create a token for the renderer. The `viewer` role is sufficient:
+
+   ```sh
+   catode access request --name lobby-display --role viewer --approve
+   ```
+
+3. On the renderer computer, add the address of the gateway and the token to the configuration file:
+
+   ```json title="~/.catode/config.json"
+   {
+     "renderer": {
+       "bridge-url": "ws://192.168.1.20:5100/",
+       "token": "<token>"
+     }
+   }
+   ```
+
+4. Restart the renderer:
+
+   ```sh
+   catode renderer restart
+   ```
+
+</Steps>
+
+## Roles
+
+Each token has one of three roles:
+
+| Role | Permissions |
+|---|---|
+| `viewer` | Read the current state. |
+| `operator` | Everything a viewer can do, and run commands, for example to change what is displayed. |
+| `admin` | Everything an operator can do, and manage access and settings. |
+
+The [command reference](../../reference/commands/) shows the required role of each command.
+
+## Manage access
+
+```sh
+catode access list
+catode access approve <id>
+catode access reject <id>
+catode access revoke <id>
+```
+
+`request` without `--approve` creates a pending request, which an admin then approves or rejects. Revoking access makes the token invalid.
+
+Connections from the gateway computer itself have the `admin` role and don't need a token. To grant a role to other addresses without a token, set [`auth.trustedNetworks`](../../reference/config/#auth).
+
+## Ports
+
+| Port | Used for | Configuration |
+|---|---|---|
+| 5040 | REST API | `rest-api` |
+| 5041 | Web UI | `webui` |
+| 5100 | Renderer connections | `renderer-bridge` |
+| 5099 | Developer tools | `dev-http` |
+
+The browser connects to the web UI and to the REST API, so open both ports in your firewall. Keep port 5099 closed.

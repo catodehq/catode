@@ -1,7 +1,7 @@
 ---
 /**
- * Every built-in plugin. All of them are in the HTML, one after the other, and the script
- * turns that into a picker. The address names the one that is open: #outputs.
+ * All built-in plugins. The HTML contains all of them, and the script shows the one that is
+ * selected. The URL hash contains the selected plugin, for example #outputs.
  */
 import InlineCode from './InlineCode.astro';
 import { reference } from '@/reference';
@@ -19,7 +19,7 @@ const configured = new Set(Object.keys(reference.config.properties ?? {}));
           <p>{group.label}</p>
           <div class="chips">
             {Object.entries(group.plugins).map(([name, notes]) => (
-              <a href={`#${name}`} class:list={{ off: notes.offUntil !== undefined }}>
+              <a href={`#${name}`} class:list={{ off: notes.toEnable !== undefined }}>
                 {name}
               </a>
             ))}
@@ -27,7 +27,7 @@ const configured = new Set(Object.keys(reference.config.properties ?? {}));
         </div>
       ))
     }
-    <p class="key">Dashed: does nothing until you turn it on in the config.</p>
+    <p class="key">Plugins with a dashed outline are disabled by default.</p>
   </div>
   <div class="details" aria-live="polite">
     {
@@ -38,20 +38,20 @@ const configured = new Set(Object.keys(reference.config.properties ?? {}));
             <section id={name}>
               <h2>{name}</h2>
               <p>{notes.about}</p>
-              {notes.offUntil !== undefined && (
+              {notes.toEnable !== undefined && (
                 <p class="off-note">
-                  Off until <InlineCode text={notes.offUntil} />.
+                  Disabled by default. To enable it, <InlineCode text={notes.toEnable} />.
                 </p>
               )}
               <dl>
                 <dt>State</dt>
                 <dd>
-                  {plugin.slices.length === 0 && 'None of its own'}
+                  {plugin.slices.length === 0 && 'None'}
                   {plugin.slices.map((slice) => (
                     <span class="tag state">
                       {slice.name}
                       <small>
-                        {slice.persistent ? 'on disk' : 'in memory'}
+                        {slice.persistent ? 'persistent' : 'in memory'}
                         {slice.sentToRenderers && ', sent to renderers'}
                       </small>
                     </span>
@@ -80,7 +80,7 @@ const configured = new Set(Object.keys(reference.config.properties ?? {}));
                 )}
                 {plugin.methods.length > 0 && (
                   <>
-                    <dt>For plugins</dt>
+                    <dt>Methods</dt>
                     <dd>
                       {plugin.methods.map((method) => (
                         <span class="tag">
@@ -92,7 +92,7 @@ const configured = new Set(Object.keys(reference.config.properties ?? {}));
                 )}
                 {(plugin.resources.length > 0 || plugin.tools.length > 0) && (
                   <>
-                    <dt>Command line</dt>
+                    <dt>CLI</dt>
                     <dd>
                       {[...new Set([...plugin.resources, ...plugin.tools].map((tool) => tool.name))].map((tool) => (
                         <span class="tag">catode {tool}</span>
@@ -102,7 +102,7 @@ const configured = new Set(Object.keys(reference.config.properties ?? {}));
                 )}
                 {configured.has(name) && (
                   <>
-                    <dt>Config</dt>
+                    <dt>Configuration</dt>
                     <dd>
                       <a class="tag" href={`../config/#${name}`}>
                         {name}
@@ -131,7 +131,7 @@ const configured = new Set(Object.keys(reference.config.properties ?? {}));
       this.querySelector<HTMLElement>('.picker')!.hidden = false;
       this.querySelectorAll<HTMLAnchorElement>('.chips a').forEach((chip) => {
         chip.addEventListener('click', (event) => {
-          // Without the browser's jump: the opened plugin is next to the chip already.
+          // Prevents scrolling. The details are already visible.
           event.preventDefault();
           history.replaceState(null, '', chip.hash);
           this.followAddress();
@@ -247,7 +247,7 @@ const configured = new Set(Object.keys(reference.config.properties ?? {}));
 
   dl {
     display: grid;
-    grid-template-columns: 6.5rem minmax(0, 1fr);
+    grid-template-columns: 7.5rem minmax(0, 1fr);
     gap: 10px 14px;
     margin: 18px 0 0;
     font-size: 14.5px;

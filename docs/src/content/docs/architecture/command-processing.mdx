@@ -1,0 +1,69 @@
+---
+title: Command processing
+description: How the gateway processes a command, from the request to the display.
+---
+
+import Arrow from '@/components/diagram/Arrow.astro';
+import Box from '@/components/diagram/Box.astro';
+import Drawing from '@/components/diagram/Drawing.astro';
+import Figure from '@/components/diagram/Figure.astro';
+import CommandTrace from '@/components/CommandTrace.astro';
+
+This page follows one command through the gateway: `outputs:display`, which shows the channel `news` on the output `main`.
+
+<CommandTrace />
+
+## Errors
+
+A command can be rejected before its event is published. In this case, the state doesn't change.
+
+| Error | HTTP status | Cause |
+|---|---|---|
+| `InvalidCommandArgsError` | 400 | An argument is missing, unknown or invalid. |
+| `UnauthorizedError` | 401 | The request has no valid token. |
+| `AuthorizationForbiddenError` | 403 | The role of the client is not sufficient. |
+| `UnknownCommandError` | 404 | The command doesn't exist. |
+| `ChannelNotFoundError` and similar | 404 | An object that the command refers to doesn't exist. |
+| `CommandRefusedError` | 409 | Another plugin rejected the command. |
+
+Plugins can reject commands of other plugins. For example, the outputs plugin prevents you from deleting a channel that is assigned to an output:
+
+```console
+$ catode managed-channels delete news
+error: Refused: channel 'news' is on output 'main'
+```
+
+## Change notifications
+
+Clients can subscribe to changes with `GET /api/v1/changes`. The gateway sends the name of each slice that changes. The client then requests the updated data. The web UI uses this to stay up to date.
+
+<Figure label="Change notifications">
+  <Drawing width={800} height={224} label="Three steps between the web UI and the rest-api plugin. One: a client sends a command to the gateway. Two: the change stream sends the name of the slice that changed. Three: the web UI reads that resource again.">
+    <Box x={8} y={16} width={150} height={196} title="Web UI" />
+    <Box x={448} y={16} width={150} height={196} title="rest-api" />
+    <Box x={672} y={42} width={120} title="Client" notes={['sends command']} />
+    <text class="title" x="635" y="58" text-anchor="middle">1</text>
+    <Arrow points={[[672, 70], [598, 70]]} kind="command" />
+    <text class="title" x="178" y="92">2</text>
+    <text class="state" x="312" y="92" text-anchor="middle">{'{"slice":"layouts"}'}</text>
+    <Arrow points={[[448, 104], [158, 104]]} kind="state" dashed />
+    <text class="title" x="178" y="156">3</text>
+    <text x="312" y="156" text-anchor="middle">GET /api/v1/layouts</text>
+    <Arrow points={[[158, 168], [448, 168]]} />
+    <Arrow points={[[448, 182], [158, 182]]} kind="state" />
+  </Drawing>
+</Figure>
+
+1. A client sends a command that changes the state.
+2. The gateway sends the name of the changed slice to all subscribers.
+3. The web UI requests the updated data.
+
+To see the notifications, run this command and then change something in the web UI:
+
+```sh
+curl -N http://127.0.0.1:5040/api/v1/changes
+```
+
+## Automated commands
+
+Cron jobs, webhooks and scripts can only run commands that require the `operator` role or lower. The gateway checks this when you save the command and again when it runs.

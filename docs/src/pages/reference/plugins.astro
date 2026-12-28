@@ -7,18 +7,18 @@ import { reference } from '@/reference';
 <StarlightPage
   frontmatter={{
     title: 'Built-in plugins',
-    description: 'Every plugin that comes with catode: the state it owns, the commands it takes and the config it reads.',
+    description: 'All built-in plugins with their state, commands and configuration.',
     tableOfContents: false,
     editUrl: 'https://github.com/catodehq/catode/edit/main/docs/src/reference/pluginNotes.ts',
   }}
 >
   <p>
-    Every feature of catode is a plugin. {reference.plugins.length} come with it, and <a href="../../architecture/overview/">they all work the same way</a>.
-    Pick one to see what it does, the state it owns and the commands it takes.
+    Catode includes {reference.plugins.length} plugins. Select a plugin to see its state, commands and configuration.
+    For how plugins work, see the <a href="../../architecture/overview/#plugins">architecture overview</a>.
   </p>
   <PluginMap />
   <p>
-    The web UI and the renderer are plugins too. They are separate packages that you <a href="../../start/install/">install yourself</a>.
+    The web UI and the renderer are separate plugins. See <a href="../../getting-started/installation/">Installation</a>.
   </p>
-  <p>This page describes catode {reference.version}. It is generated from the code.</p>
+  <p>This page was generated from the source code of Catode {reference.version}.</p>
 </StarlightPage>

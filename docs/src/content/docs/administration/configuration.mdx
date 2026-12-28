@@ -1,0 +1,54 @@
+---
+title: Configuration
+description: Configure Catode with a file, command-line flags and settings.
+---
+
+## Configuration file
+
+Catode reads its configuration from `~/.catode/config.json`. The file is optional. Create it to change a default value:
+
+```json title="~/.catode/config.json"
+{
+  "name": "lobby",
+  "rest-api": { "port": 6000 }
+}
+```
+
+Each plugin has its own section, named after the plugin. The [configuration reference](../../reference/config/) lists all options.
+
+Restart the gateway after you change the file:
+
+```sh
+catode gateway restart
+```
+
+If a value is invalid, the gateway doesn't start and the error message names the option. An unknown section is ignored and logged as a warning. To check the file before you restart, run:
+
+```sh
+catode doctor
+```
+
+## Command-line flags
+
+You can also set options as flags of `catode gateway`. This is useful for testing:
+
+```sh
+catode gateway --rest-api.port 6000
+```
+
+Flags override the configuration file, and the configuration file overrides the default values.
+
+## Editor support
+
+The gateway generates a JSON Schema that includes the options of all installed plugins. Reference it in the configuration file to get completion and validation in your editor:
+
+```json title="~/.catode/config.json"
+{
+  "$schema": "./data/config.schema.json",
+  "name": "lobby"
+}
+```
+
+## Settings
+
+Some options can be changed while the gateway is running, for example the channel on the lock screen. These are called settings. You change them in the web UI or with the [`settings:set`](../../reference/commands/#settings:set) command, which requires the `admin` role. They are not part of the configuration file.

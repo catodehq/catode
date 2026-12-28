@@ -1,4 +1,4 @@
-# catode documentation
+# Catode documentation
 
 One build with two uses: Cloudflare hosts it as the website at https://catode.cloudflare3438.workers.dev/, and the catode plugin serves it on a host with `catode docs`.
 
@@ -30,9 +30,15 @@ A Cloudflare Worker named `catode` serves the pages. `wrangler.jsonc` describes 
 | Path | `/` |
 | Variable `ELECTRON_SKIP_BINARY_DOWNLOAD` | `1` |
 
-## Colours
+## Writing
 
-Red is for commands, green for events, blue for state, in text and in figures. Nothing else uses these colours.
+- Use standard terms and descriptive headings: "Authorization", not a question or a slogan.
+- Start with what the reader wants to do. Internals belong in the Architecture section.
+- Use short, neutral sentences without metaphors.
+
+## Diagrams
+
+Diagrams use red for commands, green for events and blue for state.
 
 ## Try the plugin
 

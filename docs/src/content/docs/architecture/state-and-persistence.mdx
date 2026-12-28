@@ -1,0 +1,79 @@
+---
+title: State and persistence
+description: How the gateway stores its state and restores it after a restart.
+---
+
+import Arrow from '@/components/diagram/Arrow.astro';
+import Box from '@/components/diagram/Box.astro';
+import Drawing from '@/components/diagram/Drawing.astro';
+import Figure from '@/components/diagram/Figure.astro';
+
+## Configuration, settings and state
+
+Catode has three types of data:
+
+| | Configuration | Settings | State |
+|---|---|---|---|
+| **Purpose** | Options for the gateway and its plugins | Options that can change while the gateway is running | Current data |
+| **Changed by** | Configuration file, flags | Web UI, `settings:set` | Events |
+| **Takes effect** | After a restart | Immediately | Immediately |
+| **Example** | Port of the REST API | Channel on the lock screen | Channel on the output `main` |
+
+See [Configuration](../../administration/configuration/) for how to change configuration and settings.
+
+## Slices
+
+The state is divided into slices. Each slice belongs to one plugin, which defines whether the slice is persistent. Persistent slices are restored after a restart. Other slices start with their default values, for example the result of the last connectivity check.
+
+The [plugin reference](../../reference/plugins/) shows the slices of each plugin.
+
+## Saving
+
+Each persistent slice is saved to its own file, `~/.catode/data/state/<slice>.json`.
+
+The gateway saves a slice 100 ms after its last change. If the slice changes continuously, it is saved at least every 2 seconds.
+
+<Figure label="Write timing">
+  <Drawing width={800} height={236} label="Two timelines. In the first, three changes come close together and the slice is written once, 100 milliseconds after the last of them. In the second, changes keep coming without a pause and the slice is written 2 seconds after the first of them.">
+    <text class="title" x="10" y="26">Single changes</text>
+    <line class="arrow" x1="10" y1="72" x2="790" y2="72"></line>
+    {[60, 100, 150].map((x) => <circle class="event box" cx={x} cy="72" r="7"></circle>)}
+    <line class="state arrow" x1="150" y1="92" x2="230" y2="92"></line>
+    <text class="note" x="190" y="110" text-anchor="middle">100 ms</text>
+    <rect class="state box" x="230" y="54" width="86" height="36" rx="6"></rect>
+    <text x="273" y="77" text-anchor="middle">write</text>
+
+    <text class="title" x="10" y="150">Continuous changes</text>
+    <line class="arrow" x1="10" y1="194" x2="790" y2="194"></line>
+    {Array.from({ length: 21 }, (_, index) => 60 + index * 34).filter((x) => x < 620 || x > 720).map((x) => <circle class="event box" cx={x} cy="194" r="7"></circle>)}
+    <line class="state arrow" x1="60" y1="214" x2="630" y2="214"></line>
+    <text class="note" x="345" y="231" text-anchor="middle">max. 2 s</text>
+    <rect class="state box" x="630" y="176" width="86" height="36" rx="6"></rect>
+    <text x="673" y="199" text-anchor="middle">write</text>
+  </Drawing>
+  <span slot="caption">Each dot is a change to the slice.</span>
+</Figure>
+
+When the gateway shuts down, it saves all pending changes. If the process is killed or the computer loses power, changes from the last 2 seconds can be lost.
+
+## Loading
+
+At startup, the gateway reads each file, migrates it if it was saved by an older version of the plugin, and validates it.
+
+<Figure label="Loading a slice">
+  <Drawing width={800} height={196} label="A file from an older version of the plugin is migrated first. Then every file is checked against the schema. A file that fits becomes the state. One that does not is renamed to end in .invalid, and that slice starts empty.">
+    <Box x={8} y={16} width={164} title="outputs.json" notes={['read from disk']} />
+    <Arrow points={[[172, 43], [222, 43]]} />
+    <Box x={222} y={16} width={164} kind="ink" title="Migrate" notes={['if version is older']} />
+    <Arrow points={[[386, 43], [436, 43]]} />
+    <Box x={436} y={16} width={164} kind="ink" title="Validate" notes={['against the schema']} />
+    <Arrow points={[[600, 43], [650, 43]]} kind="state" />
+    <text class="note" x="622" y="34" text-anchor="middle">valid</text>
+    <Box x={650} y={16} width={142} kind="state" title="Loaded" notes={['slice restored']} />
+    <Arrow points={[[518, 70], [518, 126]]} />
+    <text class="note" x="530" y="102">invalid</text>
+    <Box x={388} y={126} width={260} title="outputs.json.invalid" notes={['slice starts with defaults']} />
+  </Drawing>
+</Figure>
+
+If a file is invalid, the gateway renames it to `<slice>.json.invalid`, logs an error and starts this slice with its default values. Other slices are not affected.

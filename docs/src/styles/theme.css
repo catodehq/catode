@@ -1,7 +1,4 @@
-/*
- * Red, green and blue mean command, event and state, on every page and in every figure.
- * Nothing else on the site uses them, which is why links and the current page are ink.
- */
+/* Red, green and blue mark commands, events and state in diagrams. Other elements are neutral. */
 :root {
   --cmd: #ff7b66;
   --evt: #56d98a;
@@ -66,18 +63,16 @@ h2,
 h3,
 h4 {
   font-family: var(--display);
-  font-stretch: 108%;
   letter-spacing: -0.01em;
   text-wrap: balance;
 }
 
 h1 {
-  font-stretch: 114%;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .sl-markdown-content :is(h2, h3) {
-  font-weight: 750;
+  font-weight: 700;
 }
 
 .sl-markdown-content :is(p, ul, ol, dl) {
@@ -94,21 +89,6 @@ h1 {
   text-decoration-color: currentColor;
 }
 
-/* The phosphor stripe of a picture tube. */
-header.header::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 4px;
-  background: repeating-linear-gradient(
-    90deg,
-    var(--cmd) 0 5px,
-    var(--evt) 5px 10px,
-    var(--state) 10px 15px,
-    transparent 15px 18px
-  );
-}
-
 @media (min-width: 50rem) {
   .hero {
     grid-template-columns: minmax(0, 1fr);
@@ -117,17 +97,10 @@ header.header::before {
 }
 
 .hero h1 {
-  max-width: none;
-  font-size: clamp(2.6rem, 6.4vw, 5.2rem);
-  line-height: 1;
+  font-size: clamp(2.5rem, 5vw, 3.5rem);
 }
 
-.hero h1 .quiet {
-  display: block;
-  color: var(--muted);
-}
-
-/* Code is shown as it is typed: no ligature turns `-<` or `//` into another sign. */
+/* Ligatures change how code such as `-<` looks. */
 code,
 kbd,
 pre,
