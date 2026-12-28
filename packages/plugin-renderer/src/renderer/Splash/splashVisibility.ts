@@ -1,15 +1,18 @@
 import { createSignal } from 'solid-js';
+import { rendererConfig } from '@/renderer/env';
 
 const AFTER_FIRST_STATE_MS = 10_000;
+
+const atStart = rendererConfig?.splash !== false;
 
 // Shown from the start: a renderer that never reaches its gateway keeps saying which gateway it looks for.
 const [
   splashVisible,
   setSplashVisible,
-] = createSignal(true);
+] = createSignal(atStart);
 
 let hideTimer: ReturnType<typeof setTimeout> | undefined;
-let hadState = false;
+let hadState = !atStart;
 
 export { splashVisible };
 

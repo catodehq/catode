@@ -8,6 +8,7 @@ export type RendererSettings = {
   width: number;
   height: number;
   devtools: boolean;
+  splash: boolean;
 };
 
 export type BridgeAddress = {
@@ -51,5 +52,6 @@ export function electronArgs(
     '--height',
     String(settings.height),
     ...(settings.devtools ? ['--devtools'] : []),
+    settings.splash ? '--splash' : '--no-splash',
   ];
 }

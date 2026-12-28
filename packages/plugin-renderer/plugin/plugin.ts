@@ -54,6 +54,11 @@ const configSchema = z.object({
     title: 'DevTools',
     description: 'Open Chromium DevTools next to the window.',
   }),
+  splash: z.boolean().default(true).meta({
+    title: 'Splash at the start',
+    description: 'Show the splash (which renderer and gateway this is, and where the web UI is) when the renderer starts, '
+      + 'until 10 seconds after it reached its gateway. Off, it shows only on `renderer-bridge:identify-renderers`.',
+  }),
 });
 
 type RendererConfig = z.infer<typeof configSchema>;

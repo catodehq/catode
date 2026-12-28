@@ -11,6 +11,8 @@ export type RendererConfig = {
   width: number;
   height: number;
   devtools: boolean;
+  /** Off: no splash at the start; `renderer-bridge:identify-renderers` still shows it. */
+  splash: boolean;
 };
 
 const DEFAULTS = {
@@ -22,6 +24,7 @@ const DEFAULTS = {
   width: 1920,
   height: 1080,
   devtools: false,
+  splash: true,
 };
 
 export function loadConfig(argv: readonly string[]): RendererConfig {
@@ -40,6 +43,8 @@ export function loadConfig(argv: readonly string[]): RendererConfig {
       width: { type: 'string' },
       height: { type: 'string' },
       devtools: { type: 'boolean' },
+      splash: { type: 'boolean' },
+      'no-splash': { type: 'boolean' },
     },
     allowPositionals: true,
     strict: false,
@@ -72,6 +77,9 @@ export function loadConfig(argv: readonly string[]): RendererConfig {
       DEFAULTS.height,
     ),
     devtools: (values.devtools as boolean | undefined) ?? DEFAULTS.devtools,
+    splash: values['no-splash'] === true
+      ? false
+      : ((values.splash as boolean | undefined) ?? DEFAULTS.splash),
   };
 }
 

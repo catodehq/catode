@@ -18,6 +18,7 @@ const settings: RendererSettings = {
   width: 1280,
   height: 720,
   devtools: false,
+  splash: true,
 };
 
 // Electron's argv is [binary, script, ...flags].
@@ -45,12 +46,13 @@ describe(
           width: 1280,
           height: 720,
           devtools: false,
+          splash: true,
         });
       },
     );
 
     it(
-      'carries the token, windowed mode, kiosk and devtools when set',
+      'carries the token, windowed mode, kiosk, devtools and no splash when set',
       () => {
         expect(parsedByMain(electronArgs(
           {
@@ -59,6 +61,7 @@ describe(
             fullscreen: false,
             kiosk: true,
             devtools: true,
+            splash: false,
           },
           'ws://127.0.0.1:5100/',
         ))).toMatchObject({
@@ -66,6 +69,7 @@ describe(
           fullscreen: false,
           kiosk: true,
           devtools: true,
+          splash: false,
         });
       },
     );

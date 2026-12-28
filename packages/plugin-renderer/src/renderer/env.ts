@@ -12,6 +12,7 @@ const BROWSER_DEFAULT_CONFIG: RendererConfig = {
   width: 1920,
   height: 1080,
   devtools: false,
+  splash: true,
 };
 
 export const rendererConfig: RendererConfig | null = isElectron
