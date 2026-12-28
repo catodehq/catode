@@ -107,9 +107,6 @@
           }
         }
       },
-      "required": [
-        "targets"
-      ],
       "additionalProperties": false
     },
     "dev-http": {
