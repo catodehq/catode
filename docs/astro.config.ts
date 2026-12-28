@@ -1,17 +1,9 @@
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 
-// The same pages twice: as the website, and as what the catode plugin serves at the root of its port.
-const isForPlugin = process.env['DOCS_FOR'] === 'plugin';
-
 export default defineConfig({
-  ...(isForPlugin
-    ? { outDir: 'dist/plugin/site' }
-    : {
-        site: 'https://catodehq.github.io',
-        base: '/catode',
-        outDir: 'dist/website',
-      }),
+  // One build for both: the website, and what the catode plugin serves.
+  outDir: 'dist/plugin/site',
   trailingSlash: 'always',
   integrations: [
     starlight({

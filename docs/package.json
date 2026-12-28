@@ -4,7 +4,7 @@
   "private": true,
   "description": "The catode documentation: a website, and a catode plugin that serves it locally",
   "license": "MIT",
-  "homepage": "https://catodehq.github.io/catode/",
+  "homepage": "https://github.com/catodehq/catode/tree/main/docs#readme",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/catodehq/catode.git",
@@ -23,9 +23,8 @@
     "dev": "npm run reference && astro dev",
     "typecheck": "npm run reference && astro check && tsc -p tsconfig.node.json",
     "test": "tsx --test plugin/*.test.ts",
-    "build": "npm run build:website && npm run build:plugin",
-    "build:website": "npm run reference && astro build && tsx scripts/check-links.ts dist/website /catode/",
-    "build:plugin": "npm run reference && DOCS_FOR=plugin astro build && tsx scripts/check-links.ts dist/plugin/site / && tsup",
+    "build": "npm run build:plugin",
+    "build:plugin": "npm run reference && astro build && tsx scripts/check-links.ts dist/plugin/site && tsup",
     "preview": "astro preview"
   },
   "peerDependencies": {

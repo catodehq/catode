@@ -10,12 +10,9 @@ import {
   resolve,
 } from 'node:path';
 
-const [
-  directory,
-  base,
-] = process.argv.slice(2);
-if (directory === undefined || base === undefined) {
-  throw new Error('usage: check-links <built site> <base path>');
+const directory = process.argv[2];
+if (directory === undefined) {
+  throw new Error('usage: check-links <built site>');
 }
 
 const root = resolve(directory);
@@ -57,7 +54,7 @@ for (const page of globSync(
   if (page === '404.html') {
     continue;
   }
-  const address = `${ORIGIN}${base}${page.replace(
+  const address = `${ORIGIN}/${page.replace(
     /index\.html$/u,
     '',
   )}`;
@@ -87,8 +84,8 @@ for (const page of globSync(
     }
     checked += 1;
     const path = decodeURIComponent(target.pathname);
-    const file = path.startsWith(base) ? fileFor(path.slice(base.length)) : undefined;
-    if (file === undefined || !existsSync(file)) {
+    const file = fileFor(path);
+    if (!existsSync(file)) {
       problems.push(`${page}: ${link} does not exist`);
       continue;
     }
