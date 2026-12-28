@@ -2,7 +2,7 @@ import type { Plugin } from '@/core/plugin';
 import { plugin as authPlugin } from '@/plugins/auth';
 import { plugin as certsPlugin } from '@/plugins/certs';
 import { plugin as channelsPlugin } from '@/plugins/channels';
-import { plugin as connectivityPlugin } from '@/plugins/connectivity';
+import { plugin as connectivityCheckPlugin } from '@/plugins/connectivity-check';
 import { plugin as cronPlugin } from '@/plugins/cron';
 import { plugin as devHttpPlugin } from '@/plugins/dev-http';
 import { plugin as hostControlPlugin } from '@/plugins/host-control';
@@ -41,7 +41,7 @@ export const defaultPlugins: readonly Plugin[] = [
   hostInfoPlugin,
   hostControlPlugin,
   servicesPlugin,
-  connectivityPlugin,
+  connectivityCheckPlugin,
   restApiPlugin,
   mqttPlugin,
   devHttpPlugin,

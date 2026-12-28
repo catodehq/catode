@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import type { ZodType } from 'zod';
 import { buildJsonSchema } from '../src/core/config/buildJsonSchema.ts';
 import { authConfigSchema } from '../src/plugins/auth/configSchema.ts';
-import { connectivityConfigSchema } from '../src/plugins/connectivity/configSchema.ts';
+import { connectivityCheckConfigSchema } from '../src/plugins/connectivity-check/configSchema.ts';
 import { devHttpConfigSchema } from '../src/plugins/dev-http/configSchema.ts';
 import { hostControlConfigSchema } from '../src/plugins/host-control/configSchema.ts';
 import { hostInfoConfigSchema } from '../src/plugins/host-info/configSchema.ts';
@@ -30,8 +30,8 @@ const pluginSchemas = new Map<string, ZodType<unknown>>([
     authConfigSchema as ZodType<unknown>,
   ],
   [
-    'connectivity',
-    connectivityConfigSchema as ZodType<unknown>,
+    'connectivity-check',
+    connectivityCheckConfigSchema as ZodType<unknown>,
   ],
   [
     'dev-http',
