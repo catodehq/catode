@@ -42,7 +42,7 @@
   ],
   "scripts": {
     "build": "tsup && npm run build:pages && npm run generate:config-schema",
-    "build:pages": "vite build --config vite.pages.config.ts",
+    "build:pages": "node scripts/build-pages.ts",
     "build:types": "tsup src/index.ts src/testing.ts src/wire.ts --dts-only --no-clean",
     "generate:config-schema": "node scripts/generate-config-schema.ts",
     "start": "node dist/main.js",
