@@ -1,21 +1,20 @@
-import { writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import {
+  readdir,
+  writeFile,
+} from 'node:fs/promises';
 import {
   dirname,
+  join,
   resolve,
 } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import {
+  fileURLToPath,
+  pathToFileURL,
+} from 'node:url';
 import type { ZodType } from 'zod';
 import { buildJsonSchema } from '../src/core/config/buildJsonSchema.ts';
-import { authConfigSchema } from '../src/plugins/auth/configSchema.ts';
-import { connectivityCheckConfigSchema } from '../src/plugins/connectivity-check/configSchema.ts';
-import { devHttpConfigSchema } from '../src/plugins/dev-http/configSchema.ts';
-import { hostControlConfigSchema } from '../src/plugins/host-control/configSchema.ts';
-import { hostInfoConfigSchema } from '../src/plugins/host-info/configSchema.ts';
-import { mockRendererConfigSchema } from '../src/plugins/mock-renderer/configSchema.ts';
-import { mqttConfigSchema } from '../src/plugins/mqtt/configSchema.ts';
-import { rendererBridgeConfigSchema } from '../src/plugins/renderer-bridge/configSchema.ts';
-import { restApiConfigSchema } from '../src/plugins/rest-api/configSchema.ts';
-import { screenshotsConfigSchema } from '../src/plugins/screenshots/configSchema.ts';
+import { createError } from '../src/lib/errors/errors.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outPath = resolve(
@@ -23,49 +22,57 @@ const outPath = resolve(
   '..',
   'config.schema.json',
 );
+const pluginsDir = resolve(
+  here,
+  '..',
+  'src',
+  'plugins',
+);
 
-const pluginSchemas = new Map<string, ZodType<unknown>>([
-  [
-    'auth',
-    authConfigSchema as ZodType<unknown>,
-  ],
-  [
-    'connectivity-check',
-    connectivityCheckConfigSchema as ZodType<unknown>,
-  ],
-  [
-    'dev-http',
-    devHttpConfigSchema as ZodType<unknown>,
-  ],
-  [
-    'host-control',
-    hostControlConfigSchema as ZodType<unknown>,
-  ],
-  [
-    'host-info',
-    hostInfoConfigSchema as ZodType<unknown>,
-  ],
-  [
-    'renderer-bridge',
-    rendererBridgeConfigSchema as ZodType<unknown>,
-  ],
-  [
-    'rest-api',
-    restApiConfigSchema as ZodType<unknown>,
-  ],
-  [
-    'screenshots',
-    screenshotsConfigSchema as ZodType<unknown>,
-  ],
-  [
-    'mock-renderer',
-    mockRendererConfigSchema as ZodType<unknown>,
-  ],
-  [
-    'mqtt',
-    mqttConfigSchema as ZodType<unknown>,
-  ],
-]);
+// A plugin's folder is named after the plugin, and its config schema is the one export of `configSchema.ts` named `…ConfigSchema`.
+async function configSchemaOf(plugin: string): Promise<ZodType<unknown> | undefined> {
+  const file = join(
+    pluginsDir,
+    plugin,
+    'configSchema.ts',
+  );
+  if (!existsSync(file)) {
+    return undefined;
+  }
+  const exports = await import(pathToFileURL(file).href) as Record<string, ZodType<unknown>>;
+  const names = Object.keys(exports).filter((name) => name.endsWith('ConfigSchema'));
+  if (names.length !== 1) {
+    throw createError({
+      name: 'ConfigSchemaExportError',
+      component: 'config',
+      message: `${file} must have exactly one export named …ConfigSchema; found ${names.length}`,
+      metadata: {
+        plugin,
+        names,
+      },
+    });
+  }
+  return exports[names[0]!];
+}
+
+const plugins = (await readdir(
+  pluginsDir,
+  { withFileTypes: true },
+))
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name)
+  .sort();
+
+const pluginSchemas = new Map<string, ZodType<unknown>>();
+for (const plugin of plugins) {
+  const schema = await configSchemaOf(plugin);
+  if (schema !== undefined) {
+    pluginSchemas.set(
+      plugin,
+      schema,
+    );
+  }
+}
 
 const schema = buildJsonSchema(pluginSchemas);
 
