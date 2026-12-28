@@ -97,7 +97,11 @@ export function Splash(props: Props) {
   return (
     <Show when={splashVisible()}>
       <Container>
-        <Title>{hostInfo()?.name ?? 'unknown'}</Title>
+        <Title>
+          {props.rendererName}
+          @
+          {hostInfo()?.name ?? 'unknown'}
+        </Title>
         <Rows>
           <Label>Renderer</Label>
           <Value>{props.rendererName}</Value>
