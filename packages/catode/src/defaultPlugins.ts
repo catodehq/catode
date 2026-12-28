@@ -4,6 +4,7 @@ import { plugin as certsPlugin } from '@/plugins/certs';
 import { plugin as channelsPlugin } from '@/plugins/channels';
 import { plugin as cronPlugin } from '@/plugins/cron';
 import { plugin as devHttpPlugin } from '@/plugins/dev-http';
+import { plugin as hostControlPlugin } from '@/plugins/host-control';
 import { plugin as hostInfoPlugin } from '@/plugins/host-info';
 import { plugin as layersPlugin } from '@/plugins/layers';
 import { plugin as layoutsPlugin } from '@/plugins/layouts';
@@ -36,6 +37,7 @@ export const defaultPlugins: readonly Plugin[] = [
   scriptsPlugin,
   webhooksPlugin,
   hostInfoPlugin,
+  hostControlPlugin,
   restApiPlugin,
   mqttPlugin,
   devHttpPlugin,

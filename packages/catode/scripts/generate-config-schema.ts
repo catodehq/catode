@@ -8,6 +8,7 @@ import type { ZodType } from 'zod';
 import { buildJsonSchema } from '../src/core/config/buildJsonSchema.ts';
 import { authConfigSchema } from '../src/plugins/auth/configSchema.ts';
 import { devHttpConfigSchema } from '../src/plugins/dev-http/configSchema.ts';
+import { hostControlConfigSchema } from '../src/plugins/host-control/configSchema.ts';
 import { hostInfoConfigSchema } from '../src/plugins/host-info/configSchema.ts';
 import { mockRendererConfigSchema } from '../src/plugins/mock-renderer/configSchema.ts';
 import { mqttConfigSchema } from '../src/plugins/mqtt/configSchema.ts';
@@ -30,6 +31,10 @@ const pluginSchemas = new Map<string, ZodType<unknown>>([
   [
     'dev-http',
     devHttpConfigSchema as ZodType<unknown>,
+  ],
+  [
+    'host-control',
+    hostControlConfigSchema as ZodType<unknown>,
   ],
   [
     'host-info',
