@@ -3,11 +3,14 @@ title: Quick start
 description: Create a channel and show it on a display.
 ---
 
-import { Steps } from '@astrojs/starlight/components';
+import { Steps, TabItem, Tabs } from '@astrojs/starlight/components';
 
-This guide shows a web page on a display with the command line and the REST API. You can do the same in the web UI.
+This guide shows a web page on a display. You can use the CLI or send HTTP requests with `curl`. You can also do the same in the web UI.
 
-Before you start, [install the gateway and a renderer](../installation/).
+Before you start, [install the gateway and a renderer](../installation/). Run the commands on the gateway computer.
+
+<Tabs syncKey="client">
+<TabItem label="CLI">
 
 <Steps>
 
@@ -15,6 +18,37 @@ Before you start, [install the gateway and a renderer](../installation/).
 
    ```sh
    catode managed-channels create '{ "name": "news", "url": "https://example.com" }'
+   ```
+
+2. **Show the channel on the display.** This assigns the channel `news` to the output `main`, which fills the display by default.
+
+   ```sh
+   catode command outputs:display '{ "output": "main", "channel": "news" }'
+   ```
+
+   The command prints `ok` and the page appears on the display.
+
+3. **Show another channel for 10 seconds.** The display then returns to `news`.
+
+   ```sh
+   catode managed-channels create '{ "name": "offer", "url": "https://example.org" }'
+
+   catode command outputs:flash '{ "output": "main", "channel": "offer", "duration": "10s" }'
+   ```
+
+</Steps>
+
+</TabItem>
+<TabItem label="curl">
+
+<Steps>
+
+1. **Create a channel.** A channel is a web page with a name.
+
+   ```sh
+   curl -X POST http://127.0.0.1:5040/api/v1/managed-channels \
+     -H 'content-type: application/json' \
+     -d '{ "name": "news", "url": "https://example.com" }'
    ```
 
 2. **Show the channel on the display.** This assigns the channel `news` to the output `main`, which fills the display by default.
@@ -30,7 +64,9 @@ Before you start, [install the gateway and a renderer](../installation/).
 3. **Show another channel for 10 seconds.** The display then returns to `news`.
 
    ```sh
-   catode managed-channels create '{ "name": "offer", "url": "https://example.org" }'
+   curl -X POST http://127.0.0.1:5040/api/v1/managed-channels \
+     -H 'content-type: application/json' \
+     -d '{ "name": "offer", "url": "https://example.org" }'
 
    curl -X POST http://127.0.0.1:5040/api/v1/commands \
      -H 'content-type: application/json' \
@@ -39,16 +75,19 @@ Before you start, [install the gateway and a renderer](../installation/).
 
 </Steps>
 
+</TabItem>
+</Tabs>
+
 ## Troubleshooting
 
-If a command fails, the response contains an error message:
+If a command fails, you get an error message:
 
-| Status | Message | Solution |
+| Message | HTTP status | Solution |
 |---|---|---|
-| 400 | `Invalid args for command …` | An argument is missing, unknown or has the wrong type. The message names the argument. |
-| 401 | `Authentication required` | [Authentication](../../administration/remote-access/) is enabled. Send an access token with the request. |
-| 404 | `Channel '…' not found` | Check the channel name. `catode channels list` lists all channels. |
-| 404 | `Unknown command: '…'` | Check the command name in the [command reference](../../reference/commands/). |
+| `Invalid args for command …` | 400 | An argument is missing, unknown or has the wrong type. The message names the argument. |
+| `Authentication required` | 401 | [Authentication](../../administration/remote-access/) is enabled. Set the environment variable `CATODE_TOKEN` for the CLI, or send the header `Authorization: Bearer <token>` with `curl`. |
+| `Channel '…' not found` | 404 | Check the channel name. `catode channels list` lists all channels. |
+| `Unknown command: '…'` | 404 | Check the command name in the [command reference](../../reference/commands/). |
 
 If the command succeeds but the display does not change, check the renderer with `catode renderer status` and `catode renderer logs`.
 

@@ -1,12 +1,13 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
-import { Code } from '@astrojs/starlight/components';
+import { Code, TabItem, Tabs } from '@astrojs/starlight/components';
 import OperationList from '@/components/OperationList.astro';
 import { reference } from '@/reference';
 import { groupedByPlugin } from '@/reference/grouped';
 
 const groups = groupedByPlugin(reference.commands);
-const example = `curl -X POST http://127.0.0.1:5040/api/v1/commands \\
+const cliExample = `catode command outputs:display '{ "output": "main", "channel": "news" }'`;
+const curlExample = `curl -X POST http://127.0.0.1:5040/api/v1/commands \\
   -H 'content-type: application/json' \\
   -d '{ "outputs:display": { "output": "main", "channel": "news" } }'`;
 ---
@@ -26,7 +27,10 @@ const example = `curl -X POST http://127.0.0.1:5040/api/v1/commands \\
     A command performs an action. It is a JSON object with the name of the command as the key and its arguments as the value.
     The REST API, MQTT, cron jobs, webhooks and scripts all use this format.
   </p>
-  <Code code={example} lang="sh" />
+  <Tabs syncKey="client">
+    <TabItem label="CLI"><Code code={cliExample} lang="sh" /></TabItem>
+    <TabItem label="curl"><Code code={curlExample} lang="sh" /></TabItem>
+  </Tabs>
   <p>
     The gateway rejects commands with unknown arguments. The required role only applies if <a href="../../administration/remote-access/">authentication</a> is enabled.
   </p>
