@@ -1,0 +1,37 @@
+---
+title: Start and stop
+description: The order in which the gateway starts and stops its plugins, and what happens when one fails.
+---
+
+import Sequence from '@/components/Sequence.astro';
+
+The gateway starts in two passes over its plugins. In the first pass every plugin registers what it offers. In the second they start working. So when the REST API begins to listen, every command and every slice is already there, including those of plugins it has never heard of.
+
+## Start
+
+<Sequence steps={[
+  { name: 'Check the config', text: 'Every plugin’s section is checked against its schema, and missing options get their defaults. A wrong value ends the start here.' },
+  { name: 'Register', text: 'Each plugin registers its commands, slices, queries and settings. A plugin comes after the ones it depends on.' },
+  { name: 'Read the state', text: 'Persistent slices are read from disk and checked.', state: true },
+  { name: 'Set the timers', text: 'Timers that were saved before the restart are set again.' },
+  { name: 'Start', text: 'In the same order as before. Servers begin to listen and cron jobs are scheduled.' },
+  { name: 'Write the schemas', text: 'JSON Schemas for the config and the settings are written to the data directory. They cover exactly the plugins that are loaded.' },
+]} />
+
+## Stop
+
+<Sequence steps={[
+  { name: 'Stop the plugins', text: 'In reverse order, so nothing is stopped while something that needs it still runs. Each step of a plugin has 5 seconds. If one fails or takes longer, that is logged and the stop goes on.' },
+  { name: 'Clear the timers', text: 'Nothing runs from here on.' },
+  { name: 'Write the state', text: 'Every slice with a change that is not on disk yet is written.', state: true },
+]} />
+
+## When a plugin fails to start
+
+If a **built-in** plugin fails, for example because its port is taken, the gateway stops with an error that names the plugin.
+
+If a plugin **you installed** fails, the gateway starts again without it, and without other installed plugins that need it. Your displays keep working. `catode plugins list` and `catode doctor` show which plugin was left out and why. It is tried again at the next start of the gateway.
+
+## When something fails later
+
+An error while the gateway runs is logged, and the gateway keeps running. A display that shows something slightly old is better than one that shows nothing.

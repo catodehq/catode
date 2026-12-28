@@ -1,0 +1,24 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import PluginMap from '@/components/PluginMap.astro';
+import { reference } from '@/reference';
+---
+
+<StarlightPage
+  frontmatter={{
+    title: 'Built-in plugins',
+    description: 'Every plugin that comes with catode: the state it owns, the commands it takes and the config it reads.',
+    tableOfContents: false,
+    editUrl: 'https://github.com/catodehq/catode/edit/main/docs/src/reference/pluginNotes.ts',
+  }}
+>
+  <p>
+    Every feature of catode is a plugin. {reference.plugins.length} come with it, and <a href="../../architecture/overview/">they all work the same way</a>.
+    Pick one to see what it does, the state it owns and the commands it takes.
+  </p>
+  <PluginMap />
+  <p>
+    The web UI and the renderer are plugins too. They are separate packages that you <a href="../../start/install/">install yourself</a>.
+  </p>
+  <p>This page describes catode {reference.version}. It is generated from the code.</p>
+</StarlightPage>

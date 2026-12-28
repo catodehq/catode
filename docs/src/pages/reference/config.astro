@@ -1,0 +1,72 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import AnchorHeading from '@astrojs/starlight/components/AnchorHeading.astro';
+import { Code } from '@astrojs/starlight/components';
+import FieldTable from '@/components/FieldTable.astro';
+import { reference } from '@/reference';
+import type { JsonSchema } from '@/reference/types';
+
+const pluginNames = reference.plugins.map((plugin) => plugin.name);
+const properties = Object.entries(reference.config.properties ?? {});
+const coreSchema: JsonSchema = {
+  type: 'object',
+  properties: Object.fromEntries(properties.filter(([name]) => !pluginNames.includes(name))),
+};
+const sections = [
+  ...properties
+    .filter(([name]) => pluginNames.includes(name))
+    .map(([name, schema]) => ({ name, schema, from: undefined })),
+  ...reference.separatePlugins.map((plugin) => ({ name: plugin.name, schema: plugin.config, from: plugin.package })),
+].sort((a, b) => a.name.localeCompare(b.name));
+
+const example = `{
+  "name": "lobby",
+  "rest-api": { "host": "0.0.0.0" },
+  "auth": { "enabled": true }
+}`;
+---
+
+<StarlightPage
+  frontmatter={{
+    title: 'Config',
+    description: 'Every option of the catode config file, with its type and its default.',
+    editUrl: false,
+  }}
+  headings={[
+    { depth: 2, slug: 'top-level', text: 'Top level' },
+    ...sections.map(({ name }) => ({ depth: 2, slug: name, text: name })),
+  ]}
+>
+  <p>
+    The config is one JSON file, <code>~/.catode/config.json</code>. It is read when the gateway starts, so restart the gateway after a change.
+    Each plugin has its own section, named after the plugin.
+  </p>
+  <Code code={example} lang="json" title="~/.catode/config.json" />
+  <p>
+    Every option is also a flag of <code>catode gateway</code>: <code>--rest-api.host 0.0.0.0</code>. A flag wins over the file.
+    <a href="../../architecture/config-settings-state/">Config, settings and state</a> explains what belongs where.
+  </p>
+
+  <AnchorHeading level="2" id="top-level">Top level</AnchorHeading>
+  <div class="not-content"><FieldTable schema={coreSchema} id="top-level" /></div>
+
+  {
+    sections.map(({ name, schema, from }) => (
+      <>
+        <AnchorHeading level="2" id={name}>
+          {name}
+        </AnchorHeading>
+        {from !== undefined && (
+          <p>
+            Read by <code>{from}</code>, which is installed separately.
+          </p>
+        )}
+        <div class="not-content">
+          <FieldTable schema={schema} id={name} />
+        </div>
+      </>
+    ))
+  }
+
+  <p>This page describes catode {reference.version}. It is generated from the code.</p>
+</StarlightPage>

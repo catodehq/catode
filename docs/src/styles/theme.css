@@ -1,0 +1,137 @@
+/*
+ * Red, green and blue mean command, event and state, on every page and in every figure.
+ * Nothing else on the site uses them, which is why links and the current page are ink.
+ */
+:root {
+  --cmd: #ff7b66;
+  --evt: #56d98a;
+  --state: #74abff;
+  --ground: #0a1117;
+  --surface: #111b24;
+  --ink: #e3ecf1;
+  --muted: #8da1ae;
+  --line: #283946;
+
+  --cmd-tint: color-mix(in srgb, var(--cmd) 13%, var(--surface));
+  --evt-tint: color-mix(in srgb, var(--evt) 13%, var(--surface));
+  --state-tint: color-mix(in srgb, var(--state) 13%, var(--surface));
+  --ink-tint: color-mix(in srgb, var(--ink) 8%, var(--surface));
+
+  --display: 'Archivo Variable', 'Arial Narrow', Arial, sans-serif;
+
+  --sl-font: 'Instrument Sans Variable';
+  --sl-font-mono: 'JetBrains Mono Variable';
+  --sl-content-width: 50rem;
+  --sl-line-height: 1.65;
+
+  --sl-color-white: #f4f8fa;
+  --sl-color-gray-1: var(--ink);
+  --sl-color-gray-2: #c4d1d9;
+  --sl-color-gray-3: var(--muted);
+  --sl-color-gray-4: #4d616f;
+  --sl-color-gray-5: var(--line);
+  --sl-color-gray-6: #14202a;
+  --sl-color-black: var(--ground);
+  --sl-color-accent-low: #1d2c38;
+  --sl-color-accent: #b9c9d3;
+  --sl-color-accent-high: var(--ink);
+}
+
+:root[data-theme='light'] {
+  --cmd: #c2331f;
+  --evt: #0b7a45;
+  --state: #1f52c4;
+  --ground: #eef1f3;
+  --surface: #fafbfc;
+  --ink: #0f1f2a;
+  --muted: #52636f;
+  --line: #c3ced5;
+
+  --sl-color-white: #0b171f;
+  --sl-color-gray-1: var(--ink);
+  --sl-color-gray-2: #22343f;
+  --sl-color-gray-3: var(--muted);
+  --sl-color-gray-4: #7d8e99;
+  --sl-color-gray-5: var(--line);
+  --sl-color-gray-6: #e0e6ea;
+  --sl-color-gray-7: #e7ecef;
+  --sl-color-black: var(--ground);
+  --sl-color-accent-low: #d3dce2;
+  --sl-color-accent: #22343f;
+  --sl-color-accent-high: var(--ink);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--display);
+  font-stretch: 108%;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+h1 {
+  font-stretch: 114%;
+  font-weight: 800;
+}
+
+.sl-markdown-content :is(h2, h3) {
+  font-weight: 750;
+}
+
+.sl-markdown-content :is(p, ul, ol, dl) {
+  max-width: 68ch;
+}
+
+.sl-markdown-content a:not(:where(.not-content *)) {
+  color: var(--ink);
+  text-decoration-color: var(--muted);
+  text-underline-offset: 0.2em;
+}
+
+.sl-markdown-content a:hover:not(:where(.not-content *)) {
+  text-decoration-color: currentColor;
+}
+
+/* The phosphor stripe of a picture tube. */
+header.header::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--cmd) 0 5px,
+    var(--evt) 5px 10px,
+    var(--state) 10px 15px,
+    transparent 15px 18px
+  );
+}
+
+@media (min-width: 50rem) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: clamp(2.5rem, 8vmin, 6rem);
+  }
+}
+
+.hero h1 {
+  max-width: none;
+  font-size: clamp(2.6rem, 6.4vw, 5.2rem);
+  line-height: 1;
+}
+
+.hero h1 .quiet {
+  display: block;
+  color: var(--muted);
+}
+
+/* Code is shown as it is typed: no ligature turns `-<` or `//` into another sign. */
+code,
+kbd,
+pre,
+samp,
+svg text {
+  font-variant-ligatures: none;
+}

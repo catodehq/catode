@@ -1,0 +1,119 @@
+---
+import InlineCode from './InlineCode.astro';
+import { fieldsOf } from '@/reference/fields';
+import type { JsonSchema } from '@/reference/types';
+
+type Props = {
+  schema: JsonSchema;
+  /** Prefix for the ids of the rows, which makes each one linkable. */
+  id: string;
+  empty?: string;
+};
+
+const { schema, id, empty = 'Takes no arguments.' } = Astro.props;
+const fields = fieldsOf(schema);
+---
+
+{
+  fields.length === 0 ? (
+    <p class="empty">{empty}</p>
+  ) : (
+    <dl>
+      {fields.map((field) => (
+        <div id={`${id}.${field.path}`}>
+          <dt>
+            <code>{field.path}</code>
+            <span class="type">{field.type}</span>
+            {field.required && <span class="required">required</span>}
+          </dt>
+          <dd>
+            {field.description !== undefined && (
+              <p>
+                <InlineCode text={field.description} />
+              </p>
+            )}
+            {field.default !== undefined && (
+              <p class="default">
+                Default: <code>{field.default}</code>
+              </p>
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+<style>
+  dl {
+    margin: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+    gap: 4px 20px;
+    padding: 11px 0;
+    border-top: 1px solid var(--line);
+    scroll-margin-top: calc(var(--sl-nav-height) + 1rem);
+  }
+
+  dl > div:target {
+    background: var(--ink-tint);
+  }
+
+  dt {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+
+  dt code {
+    font: 600 13.5px/1.5 var(--__sl-font-mono);
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+
+  .type,
+  .required {
+    font: 12px/1.4 var(--__sl-font-mono);
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  .required {
+    color: var(--ink);
+  }
+
+  dd {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  dd p {
+    margin: 0;
+  }
+
+  .default,
+  .empty {
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .default code,
+  dd p :global(code) {
+    font: 0.88em var(--__sl-font-mono);
+    padding: 0.1em 0.35em;
+    background: var(--ink-tint);
+    border-radius: 4px;
+  }
+
+  @media (max-width: 40rem) {
+    dl > div {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

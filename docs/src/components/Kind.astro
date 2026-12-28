@@ -1,0 +1,21 @@
+---
+/** One of the three words the site is colour-coded by. */
+type Props = { is: 'command' | 'event' | 'state' };
+
+const { is } = Astro.props;
+---
+
+<strong class={is}><slot>{is}</slot></strong><style>
+  strong {
+    font-weight: 650;
+  }
+  .command {
+    color: var(--cmd);
+  }
+  .event {
+    color: var(--evt);
+  }
+  .state {
+    color: var(--state);
+  }
+</style>

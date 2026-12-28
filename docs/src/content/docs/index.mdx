@@ -1,0 +1,39 @@
+---
+title: catode documentation
+description: catode is managed digital signage. One service decides what every display shows.
+template: splash
+tableOfContents: false
+editUrl: false
+hero:
+  title: The service decides. <span class="quiet">The renderer paints.</span>
+  tagline: catode is managed digital signage. One service knows what every display should show. The displays draw it.
+  actions:
+    - text: Install catode
+      link: start/install/
+      icon: right-arrow
+    - text: See how it works
+      link: architecture/overview/
+      variant: minimal
+---
+
+import DisplayDemo from '@/components/DisplayDemo.astro';
+import Kind from '@/components/Kind.astro';
+
+Send this pretend display a few commands. A real one takes the same commands, from the web UI, over HTTP or over MQTT.
+
+<DisplayDemo />
+
+## Three words, three colours
+
+Everything in catode is one of three things. These pages use the same colour for each of them everywhere, in text and in figures.
+
+- A <Kind is="command" /> asks for something: `outputs:display` means "show this channel on that output". It is checked first and can be refused.
+- An <Kind is="event" /> says what happened: `outputs:displayed`. It is a fact, so nothing refuses it.
+- The <Kind is="state" /> is what is true now. Only events change it, and it is what displays are drawn from.
+
+## Where to go
+
+- **You want a display running.** [Install catode](start/install/), then put [your first page on a display](start/first-display/).
+- **You want to know what you can show, and where.** Read [what is on a display](concepts/what-is-on-a-display/).
+- **You want to know how it works inside.** Start with the [architecture overview](architecture/overview/).
+- **You are looking something up.** The reference lists every [config option](reference/config/), [command](reference/commands/), [query](reference/queries/) and [built-in plugin](reference/plugins/).

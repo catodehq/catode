@@ -1,0 +1,19 @@
+---
+import type { Kind } from './types';
+
+type Props = {
+  x: number;
+  y: number;
+  width: number;
+  height?: number;
+  kind?: Kind;
+  title: string;
+  notes?: string[];
+};
+
+const { x, y, width, height = 54, kind = 'plain', title, notes = [] } = Astro.props;
+---
+
+<rect class:list={['box', kind]} x={x} y={y} width={width} height={height} rx="8"></rect>
+<text class="title" x={x + 12} y={y + 23}>{title}</text>
+{notes.map((note, index) => <text class="note" x={x + 12} y={y + 41 + index * 16}>{note}</text>)}

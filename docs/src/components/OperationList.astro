@@ -1,0 +1,71 @@
+---
+/** Commands or queries, grouped by the plugin that registers them. */
+import AnchorHeading from '@astrojs/starlight/components/AnchorHeading.astro';
+import FieldTable from './FieldTable.astro';
+import InlineCode from './InlineCode.astro';
+import type { ReferenceCommand, ReferenceQuery } from '@/reference/types';
+
+type Props = {
+  groups: { plugin: string; operations: (ReferenceCommand | ReferenceQuery)[] }[];
+};
+
+const { groups } = Astro.props;
+---
+
+{
+  groups.map(({ plugin, operations }) => (
+    <>
+      <AnchorHeading level="2" id={`from-${plugin}`}>
+        {plugin}
+      </AnchorHeading>
+      {operations.map((operation) => (
+        <section>
+          <AnchorHeading level="3" id={operation.name}>
+            {operation.name}
+          </AnchorHeading>
+          {operation.description !== undefined && (
+            <p>
+              <InlineCode text={operation.description} />
+            </p>
+          )}
+          <p class="facts">
+            Needs the role <strong>{operation.role}</strong>
+            {'slices' in operation && (
+              <>
+                . Reads{' '}
+                {operation.slices.map((slice, index) => (
+                  <>
+                    {index > 0 && ', '}
+                    <code>{slice}</code>
+                  </>
+                ))}
+              </>
+            )}
+            .
+          </p>
+          <div class="not-content">
+            <FieldTable schema={operation.schema} id={operation.name} />
+          </div>
+        </section>
+      ))}
+    </>
+  ))
+}
+
+<style>
+  .facts {
+    margin-top: 0.4rem;
+    color: var(--muted);
+    font-size: var(--sl-text-sm);
+  }
+
+  section :global(h3) {
+    font-family: var(--__sl-font-mono);
+    font-size: 1.15rem;
+    letter-spacing: -0.02em;
+  }
+
+  section {
+    margin-top: 2rem;
+  }
+</style>

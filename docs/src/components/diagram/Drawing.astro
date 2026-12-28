@@ -1,0 +1,11 @@
+---
+type Props = {
+  width: number;
+  height: number;
+  label: string;
+};
+
+const { width, height, label } = Astro.props;
+---
+
+<svg class="dg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}><slot /></svg>

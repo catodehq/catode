@@ -1,0 +1,37 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { Code } from '@astrojs/starlight/components';
+import OperationList from '@/components/OperationList.astro';
+import { reference } from '@/reference';
+import { groupedByPlugin } from '@/reference/grouped';
+
+const groups = groupedByPlugin(reference.queries);
+const example = `catode query screenshots:latest '{ "renderer": "main" }'`;
+const exampleRest = `curl -X POST http://127.0.0.1:5040/api/v1/queries \\
+  -H 'content-type: application/json' \\
+  -d '{ "screenshots:latest": { "renderer": "main" } }'`;
+---
+
+<StarlightPage
+  frontmatter={{
+    title: 'Queries',
+    description: 'Every named read of the state, with its arguments and the role it needs.',
+    editUrl: false,
+  }}
+  headings={groups.flatMap(({ plugin, operations }) => [
+    { depth: 2, slug: `from-${plugin}`, text: plugin },
+    ...operations.map(({ name }) => ({ depth: 3, slug: name, text: name })),
+  ])}
+>
+  <p>
+    A query reads the state and changes nothing. You call it by name, from the command line or over the REST API.
+  </p>
+  <Code code={example} lang="sh" />
+  <Code code={exampleRest} lang="sh" />
+  <p>
+    The answer over REST is <code>{'{ "result": … }'}</code>, with <code>null</code> when there is nothing to return.
+    Each query lists the slices it reads. Its answer can only change when one of them does.
+  </p>
+  <OperationList groups={groups} />
+  <p>This page describes catode {reference.version}. It is generated from the code.</p>
+</StarlightPage>

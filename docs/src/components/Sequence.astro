@@ -1,0 +1,89 @@
+---
+/** Steps that happen one after the other, none of which the reader carries out. */
+type Step = {
+  name: string;
+  text: string;
+  /** Drawn as reading or writing state. */
+  state?: boolean;
+};
+
+type Props = { steps: Step[] };
+---
+
+<ol class="not-content">
+  {
+    Astro.props.steps.map((step) => (
+      <li class:list={{ state: step.state }}>
+        <strong>{step.name}</strong>
+        <span>{step.text}</span>
+      </li>
+    ))
+  }
+</ol>
+
+<style>
+  ol {
+    margin: 1.5rem 0 2rem;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+  }
+
+  li {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+    gap: 2px 20px;
+    padding: 0 0 22px 48px;
+    counter-increment: step;
+  }
+
+  li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    font: 700 14px var(--__sl-font-mono);
+    background: var(--surface);
+    border: 1.5px solid var(--ink);
+    border-radius: 50%;
+  }
+
+  li.state::before {
+    background: var(--state-tint);
+    border-color: var(--state);
+  }
+
+  li:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: 34px;
+    bottom: 4px;
+    left: 14.5px;
+    width: 1.5px;
+    background: var(--line);
+  }
+
+  strong {
+    padding-top: 3px;
+    font: 700 16px/1.5 var(--display);
+  }
+
+  span {
+    padding-top: 3px;
+    font-size: 15.5px;
+    line-height: 1.55;
+  }
+
+  @media (max-width: 40rem) {
+    li {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    span {
+      padding-top: 0;
+    }
+  }
+</style>

@@ -1,0 +1,54 @@
+{
+  "name": "@catode/plugin-docs",
+  "version": "0.5.1",
+  "private": true,
+  "description": "The catode documentation: a website, and a catode plugin that serves it locally",
+  "license": "MIT",
+  "homepage": "https://catodehq.github.io/catode/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/catodehq/catode.git",
+    "directory": "docs"
+  },
+  "type": "module",
+  "main": "./dist/plugin/plugin.js",
+  "exports": {
+    ".": "./dist/plugin/plugin.js"
+  },
+  "files": [
+    "dist/plugin"
+  ],
+  "scripts": {
+    "reference": "tsx --tsconfig tsconfig.node.json scripts/generate-reference.ts",
+    "dev": "npm run reference && astro dev",
+    "typecheck": "npm run reference && astro check && tsc -p tsconfig.node.json",
+    "test": "tsx --test plugin/*.test.ts",
+    "build": "npm run build:website && npm run build:plugin",
+    "build:website": "npm run reference && astro build && tsx scripts/check-links.ts dist/website /catode/",
+    "build:plugin": "npm run reference && DOCS_FOR=plugin astro build && tsx scripts/check-links.ts dist/plugin/site / && tsup",
+    "preview": "astro preview"
+  },
+  "peerDependencies": {
+    "@catode/catode": "~0.5.0"
+  },
+  "peerDependenciesMeta": {
+    "@catode/catode": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@astrojs/starlight": "^0.43.4",
+    "@fontsource-variable/archivo": "^6.0.1",
+    "@fontsource-variable/instrument-sans": "^6.0.0",
+    "@fontsource-variable/jetbrains-mono": "^6.0.1",
+    "@types/node": "^22.20.8",
+    "astro": "^7.5.3",
+    "sharp": "^0.35.6",
+    "sirv": "^3.0.2",
+    "tsup": "^9.0.0",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3",
+    "zod": "^4.6.7"
+  }
+}

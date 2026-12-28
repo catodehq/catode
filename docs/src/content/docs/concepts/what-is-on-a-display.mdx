@@ -1,0 +1,100 @@
+---
+title: What is on a display
+description: Channels, outputs, areas and layouts, and what can be drawn on top of them.
+---
+
+import Arrow from '@/components/diagram/Arrow.astro';
+import Box from '@/components/diagram/Box.astro';
+import Drawing from '@/components/diagram/Drawing.astro';
+import Figure from '@/components/diagram/Figure.astro';
+import DisplayDemo from '@/components/DisplayDemo.astro';
+
+What you see on a display is built from four things, one inside the other.
+
+<Figure label="How a display is composed">
+  <Drawing width={800} height={300} label="On the left, a display divided into a wide area named left and a narrow one named right, with a ticker across the bottom. On the right, the chain behind it: a layout has areas, an area shows one output, and an output shows one channel.">
+    <rect class="state box" x="18" y="34" width="256" height="202" rx="2"></rect>
+    <rect class="state box" x="280" y="34" width="104" height="202" rx="2"></rect>
+    <rect class="screen" x="10" y="26" width="382" height="218" rx="6"></rect>
+    <text class="title" x="32" y="62">area left</text>
+    <text class="note" x="32" y="84">output main</text>
+    <text class="note" x="32" y="102">channel news</text>
+    <text class="title" x="292" y="62">area right</text>
+    <text class="note" x="292" y="84">output</text>
+    <text class="note" x="292" y="102">clock</text>
+    <rect class="ink box" x="18" y="192" width="366" height="44" rx="2"></rect>
+    <text class="title" x="32" y="219">a second layout: ticker</text>
+    <text class="note" x="10" y="270">Both layouts are visible, the ticker on top.</text>
+    <Box x={450} y={8} width={342} title="Layout" notes={['covers the display, can be shown or hidden']} />
+    <Arrow points={[[480, 62], [480, 88]]} />
+    <text class="note" x="494" y="80">has areas</text>
+    <Box x={450} y={88} width={342} title="Area" notes={['a rectangle: x, y, width, height in %']} />
+    <Arrow points={[[480, 142], [480, 168]]} />
+    <text class="note" x="494" y="160">shows one</text>
+    <Box x={450} y={168} width={342} kind="state" title="Output" notes={['a name you point at a channel']} />
+    <Arrow points={[[480, 222], [480, 248]]} />
+    <text class="note" x="494" y="240">shows one</text>
+    <Box x={450} y={248} width={342} height={48} title="Channel" notes={['a web page with a name']} />
+  </Drawing>
+</Figure>
+
+A **channel** is a web page with a name. It can also have a script, CSS, and `env` values that are handed to the page.
+
+An **output** is a name, such as `main`, that shows one channel at a time. To change what a display shows, you put another channel on an output. You do not touch the layout.
+
+An **area** is a rectangle that shows one output. Two areas can show the same output, and then both change together.
+
+A **layout** is a set of areas. Several can be visible at once, stacked by their `order`. A split display is one layout with two areas. A ticker is a second layout with a higher order.
+
+A fresh install has one layout, `main`, with one area that fills the display and shows the output `main`.
+
+## Try it
+
+This pretend display has the two layouts of the figure above.
+
+<DisplayDemo />
+
+## Flashes
+
+A flash shows a channel on an output for a limited time, on top of the channel the output normally shows. When it ends, the normal channel is still there, because it never left.
+
+You say how long with `duration` (`"90s"`, `"1h"`) or until when with `until` (`"16:00"`, `"midnight"`). Flashes do not survive a restart of the gateway.
+
+## Above the layouts
+
+Plugins can draw on top of everything a layout shows. The lock screen and notifications work this way. Each such rectangle is a **layer**, and it has one of three levels.
+
+<Figure label="What is drawn on top of what" minWidth={520}>
+  <Drawing width={700} height={344} label="Planes stacked from bottom to top: layouts, flashes, layers at the level normal, layers at the level cover, layers at the level alert, and the renderer's own status and splash.">
+    {[
+      ['Layouts', 'by their order'],
+      ['Flashes', 'inside the area of the output they are on'],
+      ['Layers: normal', 'notifications'],
+      ['Layers: cover', 'the lock screen'],
+      ['Layers: alert', 'emergency notifications'],
+      ['The renderer itself', '“disconnected”, and its splash at the start'],
+    ].map(([name, note], index) => {
+      const y = 292 - index * 53;
+      return (
+        <>
+          <polygon class={name === 'Layers: cover' ? 'ink box' : 'state box'} style="fill-opacity: 0.92" points={`20,${y + 40} 250,${y + 40} 320,${y} 90,${y}`}></polygon>
+          <text class="title" x="350" y={y + 18}>{name}</text>
+          <text class="note" x="350" y={y + 36}>{note}</text>
+        </>
+      );
+    })}
+  </Drawing>
+  <span slot="caption">An emergency notification is above the lock screen. Every other notification is below it.</span>
+</Figure>
+
+You do not manage layers yourself. The plugin that provides one decides when it is there: `lock` adds the lock screen and `unlock` removes it.
+
+## Several displays
+
+Every renderer that connects to a gateway receives the same state, so displays on one gateway show the same picture.
+
+Each renderer has a name, `main` unless you change it. Screenshots are kept by that name, and you can ask a single renderer to restart or to show which one it is.
+
+## When a page fails
+
+If a new channel does not load, the page that was there before stays. The renderer tries again after 1 second, then after 2, 4, 8 and 16, then every 30 seconds, until the page loads or the output gets another channel. A display that starts before its network does recovers this way.

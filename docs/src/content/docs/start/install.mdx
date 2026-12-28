@@ -1,0 +1,130 @@
+---
+title: Install catode
+description: Install catode on a Linux host, run it at boot, and add the web UI and the renderer.
+---
+
+catode runs on Linux: x64, arm64 and 32-bit ARM, with glibc. The host needs `curl` or `wget`, `tar` and `sha256sum`.
+
+```sh
+curl -fsSL https://github.com/catodehq/catode/releases/latest/download/install.sh | sh
+```
+
+This installs catode for the current user under `~/.catode`, together with its own Node.js. It needs no root and changes nothing outside your home directory.
+
+The `catode` command is linked as `~/.local/bin/catode`. If that directory did not exist before, log out and back in once so that your shell finds it.
+
+## The three parts
+
+| Part | What it does | Where it runs |
+|---|---|---|
+| Gateway | Holds the state and takes commands. Comes with catode. | One host |
+| Web UI | The page you manage displays from. A plugin. | The same host |
+| Renderer | Draws on a display. A plugin. | Every host with a display |
+
+One machine can run all three. A machine that only drives a display needs catode and the renderer, and no gateway of its own.
+
+## Start the gateway
+
+Try it in the foreground first:
+
+```sh
+catode gateway
+```
+
+Then make it a service, which starts now and at every boot, and restarts if it fails:
+
+```sh
+catode gateway install
+catode gateway status
+catode gateway logs
+```
+
+:::note[Starting without a login]
+This is a systemd user service. It runs without anyone logged in only when lingering is on for the user. `install` and `status` tell you whether it is. catode never changes it for you:
+
+```sh
+sudo loginctl enable-linger $USER
+```
+:::
+
+## Add the web UI
+
+```sh
+catode plugins install @catode/plugin-webui
+catode gateway restart
+catode webui install
+```
+
+Open `http://127.0.0.1:5041` on that machine.
+
+### Use it from another machine
+
+Everything listens on the local machine only until you change it. Before you open it up, turn on auth. Put this in `~/.catode/config.json`:
+
+```json title="~/.catode/config.json"
+{
+  "rest-api": { "host": "0.0.0.0" },
+  "auth": { "enabled": true }
+}
+```
+
+Restart both, then create a token on the host itself:
+
+```sh
+catode gateway restart
+catode webui restart
+catode access request --name laptop --role admin --approve
+```
+
+The last command prints a token once. The web UI asks for it when you open it from the other machine.
+
+## Add a renderer
+
+On the machine with the display, which needs a running desktop session (X11 or Wayland):
+
+```sh
+catode plugins install @catode/plugin-renderer
+catode renderer install
+```
+
+Installing it downloads Electron for the machine, about 100 MB from GitHub.
+
+The renderer connects to the gateway on the same machine. To use a gateway elsewhere, name it in the config of the renderer's machine, and set `renderer-bridge.host` to `0.0.0.0` on the gateway's:
+
+```json title="~/.catode/config.json"
+{
+  "renderer": { "bridge-url": "ws://192.168.1.20:5100/" }
+}
+```
+
+[All renderer options](../../reference/config/#renderer), such as its name and its token, are in the reference.
+
+## Update
+
+```sh
+catode update
+```
+
+This updates catode and its plugins, then restarts the services that are running. A plugin you installed from a specific version, a file or a directory stays as it is, and the output says so.
+
+## Remove
+
+Uninstall the services, then delete `~/.catode` and the link `~/.local/bin/catode`.
+
+## Read these pages offline
+
+This documentation is a catode plugin too. Installed on a host, it serves the pages from that host, without internet:
+
+```sh
+catode docs
+```
+
+They are then at `http://127.0.0.1:5042`. The plugin is not published yet. Until it is, [build it from the repository](https://github.com/catodehq/catode/tree/main/docs#readme).
+
+## Check a host before you leave it
+
+```sh
+catode doctor
+```
+
+It validates the config, runs the checks of every plugin and exits with code 1 when something is wrong.

@@ -1,0 +1,407 @@
+---
+/**
+ * One `outputs:display` command, stage by stage. All stages are in the HTML, so it can be
+ * read, searched and printed without the script, which only shows one at a time.
+ */
+import { Code } from '@astrojs/starlight/components';
+import type { Kind } from './diagram/types';
+
+type Stage = {
+  kind: Kind;
+  title: string;
+  where: string;
+  text: string;
+  code: string;
+  lang: string;
+};
+
+const stages: Stage[] = [
+  {
+    kind: 'ink',
+    title: 'Request arrives',
+    where: 'rest-api',
+    text: 'The web UI posts one object: the command’s name as its only key, the arguments as the value. The rest-api plugin does not know what an output is. It notes which command the body names and passes it on.',
+    lang: 'http',
+    code: `POST /api/v1/commands
+content-type: application/json
+
+{
+  "outputs:display": {
+    "output": "main",
+    "channel": "news",
+    "env": { "region": "zh" }
+  }
+}`,
+  },
+  {
+    kind: 'ink',
+    title: 'Who, and may they?',
+    where: 'authn, authz',
+    text: 'Only when auth is on. authn turns the bearer token into a caller with a role. authz looks up the role this command needs, here operator, and answers allowed or not. The transport does what the answer says.',
+    lang: 'js',
+    code: `await authn.authenticate(request)
+// { kind: 'principal', role: 'operator', via: 'token' }
+
+authz.authorize(auth, {
+  kind: 'command',
+  name: 'outputs:display',
+})
+// { allowed: true }`,
+  },
+  {
+    kind: 'command',
+    title: 'Command runs',
+    where: 'command registry',
+    text: 'The registry checks the arguments against the command’s schema and calls the handler the outputs plugin registered. The handler makes sure the channel exists. An output only ever holds the channel’s name, never a copy of the channel.',
+    lang: 'js',
+    code: `// the handler of outputs:display, shortened
+handler: ({ output, channel, env }) => {
+  requireChannel(channel)
+  context.bus.emit('outputs:displayed', {
+    output,
+    channel,
+    env,
+  })
+}`,
+  },
+  {
+    kind: 'event',
+    title: 'A fact is stated',
+    where: 'event bus',
+    text: 'The handler has changed nothing yet. It emitted an event that says what happened. Any plugin may listen for it, and the store receives every event there is.',
+    lang: 'js',
+    code: `// on the bus
+'outputs:displayed' {
+  output: 'main',
+  channel: 'news',
+  env: { region: 'zh' },
+}`,
+  },
+  {
+    kind: 'state',
+    title: 'State changes',
+    where: 'store',
+    text: 'Each part of the state, called a slice, has a reducer that computes its next value from the event. The outputs slice now names the channel. It is a persistent slice, so it is also written to disk 100 ms later.',
+    lang: 'json',
+    code: `{
+  "main": {
+    "channel": "news",
+    "env": { "region": "zh" }
+  }
+}`,
+  },
+  {
+    kind: 'state',
+    title: 'Renderers are told',
+    where: 'renderer-bridge',
+    text: 'The renderer-bridge sends the slices that plugins marked for renderers, complete, to every connected renderer. Slices nobody marked, such as cron, never leave the gateway.',
+    lang: 'json',
+    code: `{
+  "type": "state_sync",
+  "payload": {
+    "channels": { "news": { "url": "https://example.com" } },
+    "outputs": { "main": { "channel": "news" } },
+    "layouts": {}
+  }
+}`,
+  },
+  {
+    kind: 'state',
+    title: 'The display changes',
+    where: 'renderer',
+    text: 'The renderer finds every area that shows the output main and loads the new page behind the old one. The old page goes when the new one has loaded. If the load fails, the old page stays and the renderer tries again.',
+    lang: 'js',
+    code: `// in the page, once it has loaded:
+// the channel's env with the output's on top
+window.tvinit({ lang: 'de', region: 'zh' })`,
+  },
+];
+---
+
+<command-trace class="not-content">
+  <div class="stations" role="group" aria-label="Stages" hidden>
+    {
+      stages.map((stage, index) => (
+        <button type="button" class={stage.kind} data-index={index}>
+          <span class="number">{index + 1}</span>
+          <span class="name">{stage.title}</span>
+          <span class="where">{stage.where}</span>
+        </button>
+      ))
+    }
+  </div>
+  <ol>
+    {
+      stages.map((stage, index) => (
+        <li class={stage.kind}>
+          <div class="text">
+            <p class="count">
+              {index + 1} of {stages.length} · {stage.where}
+            </p>
+            <p class="heading">{stage.title}</p>
+            <p>{stage.text}</p>
+          </div>
+          <div class="code">
+            <Code code={stage.code} lang={stage.lang} frame="none" />
+          </div>
+        </li>
+      ))
+    }
+  </ol>
+  <div class="controls" hidden>
+    <button type="button" data-step="-1">Previous</button>
+    <button type="button" data-step="1" class="primary">Next</button>
+    <button type="button" data-play>Play</button>
+  </div>
+</command-trace>
+
+<script>
+  const PLAY_INTERVAL_MS = 3500;
+
+  class CommandTrace extends HTMLElement {
+    private current = 0;
+    private timer: ReturnType<typeof setInterval> | undefined;
+
+    connectedCallback(): void {
+      this.querySelectorAll<HTMLElement>('[hidden]').forEach((element) => {
+        element.hidden = false;
+      });
+      this.querySelector('ol')?.setAttribute('aria-live', 'polite');
+      this.stations.forEach((station, index) => {
+        station.addEventListener('click', () => {
+          this.pause();
+          this.show(index);
+        });
+      });
+      this.querySelectorAll<HTMLElement>('[data-step]').forEach((button) => {
+        button.addEventListener('click', () => {
+          this.pause();
+          this.show(this.current + Number(button.dataset['step']));
+        });
+      });
+      this.playButton?.addEventListener('click', () => {
+        if (this.timer === undefined) {
+          this.play();
+        } else {
+          this.pause();
+        }
+      });
+      this.show(0);
+    }
+
+    disconnectedCallback(): void {
+      this.pause();
+    }
+
+    private get stations(): HTMLElement[] {
+      return [...this.querySelectorAll<HTMLElement>('.stations button')];
+    }
+
+    private get playButton(): HTMLElement | null {
+      return this.querySelector('[data-play]');
+    }
+
+    private show(index: number): void {
+      const stages = [...this.querySelectorAll<HTMLElement>('li')];
+      this.current = Math.min(Math.max(index, 0), stages.length - 1);
+      stages.forEach((stage, position) => {
+        stage.hidden = position !== this.current;
+      });
+      this.stations.forEach((station, position) => {
+        station.toggleAttribute('data-passed', position < this.current);
+        if (position === this.current) {
+          station.setAttribute('aria-current', 'step');
+        } else {
+          station.removeAttribute('aria-current');
+        }
+      });
+      this.querySelector<HTMLButtonElement>('[data-step="-1"]')!.disabled = this.current === 0;
+      this.querySelector<HTMLButtonElement>('[data-step="1"]')!.disabled = this.current === stages.length - 1;
+      if (this.current === stages.length - 1) {
+        this.pause();
+      }
+    }
+
+    private play(): void {
+      this.show(this.current === this.stations.length - 1 ? 0 : this.current + 1);
+      this.timer = setInterval(() => this.show(this.current + 1), PLAY_INTERVAL_MS);
+      this.playButton!.textContent = 'Pause';
+    }
+
+    private pause(): void {
+      clearInterval(this.timer);
+      this.timer = undefined;
+      this.playButton!.textContent = 'Play';
+    }
+  }
+
+  customElements.define('command-trace', CommandTrace);
+</script>
+
+<style>
+  command-trace {
+    display: block;
+    margin: 1.5rem 0 2rem;
+    padding: 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    container-type: inline-size;
+  }
+
+  .command {
+    --tone: var(--cmd);
+    --tint: var(--cmd-tint);
+  }
+  .event {
+    --tone: var(--evt);
+    --tint: var(--evt-tint);
+  }
+  .state {
+    --tone: var(--state);
+    --tint: var(--state-tint);
+  }
+  .ink {
+    --tone: var(--ink);
+    --tint: var(--ink-tint);
+  }
+
+  .stations:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 18px;
+  }
+
+  .stations button {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 9px 9px 10px;
+    text-align: left;
+    color: var(--ink);
+    background: var(--ground);
+    border: 1px solid var(--line);
+    border-top: 4px solid var(--tone);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  .stations button:hover {
+    background: var(--ink-tint);
+  }
+
+  .stations button[aria-current] {
+    background: var(--tint);
+    border-color: var(--tone);
+  }
+
+  .stations button[data-passed] {
+    opacity: 0.65;
+  }
+
+  .number,
+  .where {
+    font: 11px/1.3 var(--__sl-font-mono);
+    color: var(--muted);
+  }
+
+  .name {
+    font: 700 13.5px/1.2 var(--display);
+  }
+
+  .where {
+    margin-top: auto;
+  }
+
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  li:not([hidden]) + li:not([hidden]) {
+    margin-top: 28px;
+  }
+
+  li[hidden] {
+    display: none;
+  }
+
+  .text p {
+    margin: 0;
+    font-size: 15.5px;
+    line-height: 1.55;
+  }
+
+  .text .count {
+    font: 12px var(--__sl-font-mono);
+    color: var(--muted);
+  }
+
+  .text .heading {
+    margin: 4px 0 8px;
+    font: 750 21px/1.2 var(--display);
+    color: var(--tone);
+  }
+
+  .controls:not([hidden]) {
+    display: flex;
+    gap: 8px;
+    margin-top: 18px;
+  }
+
+  .controls button {
+    padding: 6px 14px;
+    font: 600 14px var(--__sl-font);
+    color: var(--ink);
+    background: transparent;
+    border: 1.5px solid var(--ink);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  .controls button.primary {
+    color: var(--ground);
+    background: var(--ink);
+  }
+
+  .controls button:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  @container (min-width: 641px) {
+    /* The tallest stage, so the buttons stay where they are from one to the next. */
+    ol[aria-live] {
+      min-height: 300px;
+    }
+  }
+
+  @container (max-width: 640px) {
+    .stations:not([hidden]) {
+      display: flex;
+      gap: 4px;
+    }
+    .stations button {
+      flex: 1;
+      align-items: center;
+      padding: 7px 0;
+    }
+    .stations .name,
+    .stations .where {
+      display: none;
+    }
+    li {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+    }
+  }
+</style>

@@ -1,0 +1,39 @@
+---
+import type { Kind } from './types';
+
+type Point = [number, number];
+
+type Props = {
+  /** The corners of the line. The head sits on the last one. */
+  points: Point[];
+  kind?: Kind;
+  dashed?: boolean;
+  both?: boolean;
+};
+
+const { points, kind = 'plain', dashed = false, both = false } = Astro.props;
+
+const HEAD = 9;
+
+/** A triangle whose tip is on `tip`, and the point where the line has to stop to end inside it. */
+function headAt(tip: Point, from: Point): { polygon: string; end: Point } {
+  const angle = Math.atan2(tip[1] - from[1], tip[0] - from[0]);
+  const base: Point = [tip[0] - HEAD * Math.cos(angle), tip[1] - HEAD * Math.sin(angle)];
+  const side = (direction: 1 | -1): Point => [
+    base[0] - direction * HEAD * 0.5 * Math.sin(angle),
+    base[1] + direction * HEAD * 0.5 * Math.cos(angle),
+  ];
+  return {
+    polygon: [tip, side(1), side(-1)].map((point) => point.map((value) => value.toFixed(1)).join(',')).join(' '),
+    end: base,
+  };
+}
+
+const last = headAt(points.at(-1)!, points.at(-2)!);
+const first = both ? headAt(points[0]!, points[1]!) : undefined;
+const line = [first?.end ?? points[0]!, ...points.slice(1, -1), last.end];
+---
+
+<polyline class:list={['arrow', kind, { dashed }]} points={line.map((point) => point.join(',')).join(' ')}></polyline>
+<polygon class:list={['head', kind]} points={last.polygon}></polygon>
+{first && <polygon class:list={['head', kind]} points={first.polygon}></polygon>}

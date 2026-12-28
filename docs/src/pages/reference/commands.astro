@@ -1,0 +1,37 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { Code } from '@astrojs/starlight/components';
+import OperationList from '@/components/OperationList.astro';
+import { reference } from '@/reference';
+import { groupedByPlugin } from '@/reference/grouped';
+
+const groups = groupedByPlugin(reference.commands);
+const example = `curl -X POST http://127.0.0.1:5040/api/v1/commands \\
+  -H 'content-type: application/json' \\
+  -d '{ "outputs:display": { "output": "main", "channel": "news" } }'`;
+---
+
+<StarlightPage
+  frontmatter={{
+    title: 'Commands',
+    description: 'Every command catode takes, with its arguments and the role it needs.',
+    editUrl: false,
+  }}
+  headings={groups.flatMap(({ plugin, operations }) => [
+    { depth: 2, slug: `from-${plugin}`, text: plugin },
+    ...operations.map(({ name }) => ({ depth: 3, slug: name, text: name })),
+  ])}
+>
+  <p>
+    A command asks catode to do something. It is always one object: the command’s name as the only key, its arguments as the value.
+    That is the form in which the REST API, MQTT, cron jobs, webhooks and scripts all take one.
+  </p>
+  <Code code={example} lang="sh" />
+  <p>
+    An argument the command does not declare is refused, so a misspelled name is an error.
+    Roles matter only while <a href="../config/#auth">auth</a> is on.
+    <a href="../../architecture/life-of-a-command/">The life of a command</a> follows one from start to end.
+  </p>
+  <OperationList groups={groups} />
+  <p>This page describes catode {reference.version}. It is generated from the code.</p>
+</StarlightPage>

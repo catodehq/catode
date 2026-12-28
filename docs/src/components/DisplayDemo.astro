@@ -1,0 +1,296 @@
+---
+/**
+ * A pretend display and the state behind it. Each button sends a command as catode takes it,
+ * and the picture is drawn from the state alone, the way a renderer does it.
+ */
+const commands = [
+  {
+    label: 'Show news on main',
+    command: { 'outputs:display': { output: 'main', channel: 'news' } },
+  },
+  {
+    label: 'Show menu on main',
+    command: { 'outputs:display': { output: 'main', channel: 'menu' } },
+  },
+  {
+    label: 'Flash an offer for 5 s',
+    command: { 'outputs:flash': { output: 'main', channel: 'offer', duration: '5s' } },
+  },
+  {
+    label: 'Show the ticker layout',
+    command: { 'layouts:show': { name: 'ticker' } },
+  },
+  {
+    label: 'Hide the ticker layout',
+    command: { 'layouts:hide': { name: 'ticker' } },
+  },
+  {
+    label: 'Lock',
+    command: { lock: {} },
+  },
+  {
+    label: 'Unlock',
+    command: { unlock: {} },
+  },
+];
+---
+
+<display-demo class="not-content">
+  <div class="stage">
+    <div class="screen" role="img" aria-label="The display">
+      <div class="area main"><span data-channel="main"></span><small>area left · output main</small></div>
+      <div class="area side"><span data-channel="clock"></span><small>area right · output clock</small></div>
+      <div class="ticker" hidden><span data-channel="ticker"></span></div>
+      <div class="lock" hidden>LOCKED</div>
+    </div>
+    <div class="sent">
+      <div>
+        <p class="command">Command sent</p>
+        <pre data-command>none yet</pre>
+      </div>
+      <div>
+        <p class="state">State now</p>
+        <pre data-state></pre>
+      </div>
+    </div>
+  </div>
+  <div class="buttons" role="group" aria-label="Commands to send">
+    {
+      commands.map(({ label, command }) => (
+        <button type="button" data-send={JSON.stringify(command)}>
+          {label}
+        </button>
+      ))
+    }
+  </div>
+</display-demo>
+
+<script>
+  type State = {
+    outputs: Record<string, { channel: string }>;
+    layouts: { main: { visible: boolean }; ticker: { visible: boolean } };
+    lock: { locked: boolean };
+  };
+
+  class DisplayDemo extends HTMLElement {
+    private state: State = {
+      outputs: {
+        main: { channel: 'news' },
+        clock: { channel: 'clock' },
+        ticker: { channel: 'headlines' },
+      },
+      layouts: { main: { visible: true }, ticker: { visible: false } },
+      lock: { locked: false },
+    };
+
+    private flashTimer: ReturnType<typeof setTimeout> | undefined;
+
+    private readonly commands: Record<string, (args: Record<string, string>) => void> = {
+      'outputs:display': ({ output, channel }) => {
+        this.state.outputs[output!] = { channel: channel! };
+      },
+      'outputs:flash': ({ output, channel, duration }) => {
+        this.state.outputs[`flash:${output!}`] = { channel: channel! };
+        clearTimeout(this.flashTimer);
+        this.flashTimer = setTimeout(() => {
+          delete this.state.outputs[`flash:${output!}`];
+          this.paint();
+        }, Number.parseInt(duration!, 10) * 1000);
+      },
+      'layouts:show': () => {
+        this.state.layouts.ticker.visible = true;
+      },
+      'layouts:hide': () => {
+        this.state.layouts.ticker.visible = false;
+      },
+      lock: () => {
+        this.state.lock.locked = true;
+      },
+      unlock: () => {
+        this.state.lock.locked = false;
+      },
+    };
+
+    connectedCallback(): void {
+      this.querySelectorAll<HTMLElement>('[data-send]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const command = JSON.parse(button.dataset['send']!) as Record<string, Record<string, string>>;
+          const [name, args] = Object.entries(command)[0]!;
+          this.commands[name]!(args);
+          this.querySelector('[data-command]')!.textContent = JSON.stringify(command, null, 2);
+          this.paint();
+        });
+      });
+      this.paint();
+    }
+
+    disconnectedCallback(): void {
+      clearTimeout(this.flashTimer);
+    }
+
+    private paint(): void {
+      const { outputs, layouts, lock } = this.state;
+      this.querySelectorAll<HTMLElement>('[data-channel]').forEach((element) => {
+        const output = element.dataset['channel']!;
+        const shown = outputs[`flash:${output}`] ?? outputs[output];
+        element.textContent = shown?.channel ?? '';
+        element.parentElement!.dataset['shows'] = shown?.channel ?? '';
+      });
+      this.querySelector<HTMLElement>('.ticker')!.hidden = !layouts.ticker.visible;
+      this.querySelector<HTMLElement>('.lock')!.hidden = !lock.locked;
+      this.querySelector('[data-state]')!.textContent = [
+        ...Object.entries(outputs).map(([name, { channel }]) => `${`outputs.${name}`.padEnd(20)}${channel}`),
+        ...Object.entries(layouts).map(([name, { visible }]) => `${`layouts.${name}`.padEnd(20)}${visible ? 'visible' : 'hidden'}`),
+        `${'lock'.padEnd(20)}${lock.locked ? 'locked' : 'unlocked'}`,
+      ].join('\n');
+    }
+  }
+
+  customElements.define('display-demo', DisplayDemo);
+</script>
+
+<style>
+  display-demo {
+    display: block;
+    margin: 1.5rem 0 2rem;
+    padding: 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    container-type: inline-size;
+  }
+
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+
+  .screen {
+    position: relative;
+    display: grid;
+    grid-template-columns: 70% 30%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    color: #fff;
+    background: #05090c;
+    border: 7px solid #1c262d;
+    border-radius: 8px;
+  }
+
+  .area {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    background: #24404f;
+  }
+
+  .area span {
+    font: 800 clamp(20px, 6cqi, 40px) / 1 var(--display);
+    font-stretch: 118%;
+    text-transform: capitalize;
+  }
+
+  .area small {
+    margin-top: 8px;
+    font: 11px var(--__sl-font-mono);
+    text-align: center;
+    opacity: 0.8;
+  }
+
+  .area[data-shows='menu'] {
+    background: #6a4a1c;
+  }
+  .area[data-shows='offer'] {
+    background: #7a2857;
+  }
+  .side {
+    background: #17242d;
+  }
+  .side span {
+    font-size: clamp(16px, 3.6cqi, 26px);
+  }
+
+  .ticker:not([hidden]) {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 7px 14px;
+    font: 600 14px var(--__sl-font);
+    text-transform: capitalize;
+    color: #0f1f2a;
+    background: #e9eef1;
+  }
+
+  .lock:not([hidden]) {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font: 800 34px var(--display);
+    font-stretch: 122%;
+    background: rgb(0, 122, 153);
+  }
+
+  .sent {
+    display: grid;
+    gap: 14px;
+  }
+
+  .sent p {
+    margin: 0 0 5px;
+    font: 700 14px var(--display);
+  }
+
+  .sent .command {
+    color: var(--cmd);
+  }
+  .sent .state {
+    color: var(--state);
+  }
+
+  pre {
+    margin: 0;
+    font: 12.5px/1.55 var(--__sl-font-mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  [data-command] {
+    min-height: 9.4em;
+  }
+  [data-state] {
+    min-height: 11em;
+  }
+
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .buttons button {
+    padding: 7px 12px;
+    font: 600 14px var(--__sl-font);
+    color: var(--ink);
+    background: var(--ground);
+    border: 1.5px solid var(--line);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  .buttons button:hover {
+    border-color: var(--ink);
+  }
+
+  @container (max-width: 600px) {
+    .stage {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .area small {
+      display: none;
+    }
+  }
+</style>

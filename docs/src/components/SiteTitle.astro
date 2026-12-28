@@ -1,0 +1,43 @@
+---
+const home = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+
+<a href={home} class="title">
+  <span class="stripes" aria-hidden="true"><i></i><i></i><i></i></span>
+  catode
+</a>
+
+<style>
+  .title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-family: var(--display);
+    font-stretch: 118%;
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .stripes {
+    display: inline-flex;
+    gap: 3px;
+  }
+
+  i {
+    width: 5px;
+    height: 18px;
+    border-radius: 2px;
+    background: var(--cmd);
+  }
+
+  i:nth-child(2) {
+    background: var(--evt);
+  }
+
+  i:nth-child(3) {
+    background: var(--state);
+  }
+</style>

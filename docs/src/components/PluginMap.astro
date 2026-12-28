@@ -1,0 +1,305 @@
+---
+/**
+ * Every built-in plugin. All of them are in the HTML, one after the other, and the script
+ * turns that into a picker. The address names the one that is open: #outputs.
+ */
+import InlineCode from './InlineCode.astro';
+import { reference } from '@/reference';
+import { pluginGroups } from '@/reference/pluginNotes';
+
+const pluginNamed = (name: string) => reference.plugins.find((plugin) => plugin.name === name)!;
+const configured = new Set(Object.keys(reference.config.properties ?? {}));
+---
+
+<plugin-map class="not-content">
+  <div class="picker" hidden>
+    {
+      pluginGroups.map((group) => (
+        <div role="group" aria-label={group.label}>
+          <p>{group.label}</p>
+          <div class="chips">
+            {Object.entries(group.plugins).map(([name, notes]) => (
+              <a href={`#${name}`} class:list={{ off: notes.offUntil !== undefined }}>
+                {name}
+              </a>
+            ))}
+          </div>
+        </div>
+      ))
+    }
+    <p class="key">Dashed: does nothing until you turn it on in the config.</p>
+  </div>
+  <div class="details" aria-live="polite">
+    {
+      pluginGroups.flatMap((group) =>
+        Object.entries(group.plugins).map(([name, notes]) => {
+          const plugin = pluginNamed(name);
+          return (
+            <section id={name}>
+              <h2>{name}</h2>
+              <p>{notes.about}</p>
+              {notes.offUntil !== undefined && (
+                <p class="off-note">
+                  Off until <InlineCode text={notes.offUntil} />.
+                </p>
+              )}
+              <dl>
+                <dt>State</dt>
+                <dd>
+                  {plugin.slices.length === 0 && 'None of its own'}
+                  {plugin.slices.map((slice) => (
+                    <span class="tag state">
+                      {slice.name}
+                      <small>
+                        {slice.persistent ? 'on disk' : 'in memory'}
+                        {slice.sentToRenderers && ', sent to renderers'}
+                      </small>
+                    </span>
+                  ))}
+                </dd>
+                <dt>Commands</dt>
+                <dd>
+                  {plugin.commands.length === 0 && 'None'}
+                  {plugin.commands.map((command) => (
+                    <a class="tag command" href={`../commands/#${command}`}>
+                      {command}
+                    </a>
+                  ))}
+                </dd>
+                {plugin.queries.length > 0 && (
+                  <>
+                    <dt>Queries</dt>
+                    <dd>
+                      {plugin.queries.map((query) => (
+                        <a class="tag" href={`../queries/#${query}`}>
+                          {query}
+                        </a>
+                      ))}
+                    </dd>
+                  </>
+                )}
+                {plugin.methods.length > 0 && (
+                  <>
+                    <dt>For plugins</dt>
+                    <dd>
+                      {plugin.methods.map((method) => (
+                        <span class="tag">
+                          {name}.{method}
+                        </span>
+                      ))}
+                    </dd>
+                  </>
+                )}
+                {(plugin.resources.length > 0 || plugin.tools.length > 0) && (
+                  <>
+                    <dt>Command line</dt>
+                    <dd>
+                      {[...new Set([...plugin.resources, ...plugin.tools].map((tool) => tool.name))].map((tool) => (
+                        <span class="tag">catode {tool}</span>
+                      ))}
+                    </dd>
+                  </>
+                )}
+                {configured.has(name) && (
+                  <>
+                    <dt>Config</dt>
+                    <dd>
+                      <a class="tag" href={`../config/#${name}`}>
+                        {name}
+                      </a>
+                    </dd>
+                  </>
+                )}
+              </dl>
+            </section>
+          );
+        }),
+      )
+    }
+  </div>
+</plugin-map>
+
+<script>
+  const FIRST = 'outputs';
+
+  class PluginMap extends HTMLElement {
+    private readonly followAddress = (): void => {
+      this.open(decodeURIComponent(location.hash.slice(1)));
+    };
+
+    connectedCallback(): void {
+      this.querySelector<HTMLElement>('.picker')!.hidden = false;
+      this.querySelectorAll<HTMLAnchorElement>('.chips a').forEach((chip) => {
+        chip.addEventListener('click', (event) => {
+          // Without the browser's jump: the opened plugin is next to the chip already.
+          event.preventDefault();
+          history.replaceState(null, '', chip.hash);
+          this.followAddress();
+        });
+      });
+      window.addEventListener('hashchange', this.followAddress);
+      this.followAddress();
+    }
+
+    disconnectedCallback(): void {
+      window.removeEventListener('hashchange', this.followAddress);
+    }
+
+    private open(name: string): void {
+      const sections = [...this.querySelectorAll<HTMLElement>('section')];
+      const chosen = sections.find((section) => section.id === name) ?? sections.find((section) => section.id === FIRST);
+      sections.forEach((section) => {
+        section.hidden = section !== chosen;
+      });
+      this.querySelectorAll<HTMLAnchorElement>('.chips a').forEach((chip) => {
+        if (chip.hash === `#${chosen?.id}`) {
+          chip.setAttribute('aria-current', 'true');
+        } else {
+          chip.removeAttribute('aria-current');
+        }
+      });
+    }
+  }
+
+  customElements.define('plugin-map', PluginMap);
+</script>
+
+<style>
+  plugin-map {
+    display: block;
+    margin: 1.5rem 0 2rem;
+    container-type: inline-size;
+  }
+
+  .picker p {
+    margin: 0 0 6px;
+    font: 650 14px var(--display);
+    color: var(--muted);
+  }
+
+  .picker .key {
+    font: 13px var(--__sl-font);
+  }
+
+  .picker > div {
+    margin-bottom: 16px;
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .chips a {
+    padding: 6px 11px;
+    font: 600 13px var(--__sl-font-mono);
+    color: var(--ink);
+    text-decoration: none;
+    background: var(--surface);
+    border: 1.5px solid var(--line);
+    border-radius: 8px;
+  }
+
+  .chips a:hover {
+    border-color: var(--ink);
+  }
+
+  .chips .off {
+    border-style: dashed;
+  }
+
+  .chips [aria-current] {
+    color: var(--ground);
+    background: var(--ink);
+    border-color: var(--ink);
+  }
+
+  section {
+    padding: 20px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    scroll-margin-top: calc(var(--sl-nav-height) + 1rem);
+  }
+
+  section:not([hidden]) + section:not([hidden]) {
+    margin-top: 14px;
+  }
+
+  section h2 {
+    margin: 0 0 8px;
+    font: 700 21px var(--__sl-font-mono);
+    letter-spacing: -0.02em;
+  }
+
+  section > p {
+    margin: 0;
+    font-size: 15.5px;
+    line-height: 1.55;
+  }
+
+  section > .off-note {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    gap: 10px 14px;
+    margin: 18px 0 0;
+    font-size: 14.5px;
+  }
+
+  dt {
+    padding-top: 3px;
+    color: var(--muted);
+    font-size: 13.5px;
+  }
+
+  dd {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+  }
+
+  .tag {
+    padding: 2px 8px;
+    font: 12.5px/1.6 var(--__sl-font-mono);
+    color: var(--ink);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    background: var(--ground);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+
+  a.tag:hover {
+    border-color: var(--ink);
+  }
+
+  .tag.command {
+    background: var(--cmd-tint);
+    border-color: var(--cmd);
+  }
+
+  .tag.state {
+    background: var(--state-tint);
+    border-color: var(--state);
+  }
+
+  .tag small {
+    margin-left: 6px;
+    color: var(--muted);
+    font-size: 11.5px;
+  }
+
+  @container (min-width: 640px) {
+    .details {
+      min-height: 270px;
+    }
+  }
+</style>

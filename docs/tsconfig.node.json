@@ -1,0 +1,13 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "paths": {
+      "@/*": ["../packages/catode/src/*"],
+      "@catode/catode": ["../packages/catode/src/index.ts"],
+      "@catode/catode/testing": ["../packages/catode/src/testing.ts"],
+      "@catode/catode/wire": ["../packages/catode/src/wire.ts"]
+    }
+  },
+  "include": ["plugin/**/*", "scripts/**/*", "tsup.config.ts", "../packages/catode/src/**/*.d.ts"]
+}

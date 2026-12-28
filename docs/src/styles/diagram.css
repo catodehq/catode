@@ -1,0 +1,106 @@
+/* What every figure is drawn with. Shapes come from components/diagram. */
+.dg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.dg text {
+  font-family: var(--__sl-font-mono);
+  font-size: 12.5px;
+  fill: var(--ink);
+}
+
+.dg .title {
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.dg .note {
+  fill: var(--muted);
+  font-size: 12px;
+}
+
+.dg .eyebrow {
+  fill: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.dg .box {
+  fill: var(--ground);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+
+.dg .group {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+}
+
+.dg .arrow {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.75;
+}
+
+.dg .arrow.dashed {
+  stroke-dasharray: 5 4;
+}
+
+.dg .head {
+  fill: var(--muted);
+}
+
+.dg .ink.box {
+  stroke: var(--ink);
+}
+
+.dg .command.box {
+  fill: var(--cmd-tint);
+  stroke: var(--cmd);
+}
+
+.dg .event.box {
+  fill: var(--evt-tint);
+  stroke: var(--evt);
+}
+
+.dg .state.box {
+  fill: var(--state-tint);
+  stroke: var(--state);
+}
+
+.dg .command.arrow {
+  stroke: var(--cmd);
+}
+
+.dg .event.arrow {
+  stroke: var(--evt);
+}
+
+.dg .state.arrow {
+  stroke: var(--state);
+}
+
+.dg :is(text, .head).command {
+  fill: var(--cmd);
+}
+
+.dg :is(text, .head).event {
+  fill: var(--evt);
+}
+
+.dg :is(text, .head).state {
+  fill: var(--state);
+}
+
+.dg .screen {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
