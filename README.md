@@ -33,7 +33,8 @@ catode --help       # everything else
 ```
 
 `catode update` also updates every plugin that was installed by its package
-name and restarts the services that are running. A plugin installed from a
+name, brings the packages catode depends on to the newest version their ranges
+allow, and restarts the services that are running. A plugin installed from a
 specific version, a tarball or a directory is pinned: it is left as it is and
 listed as skipped.
 
