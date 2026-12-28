@@ -164,7 +164,11 @@ export default tseslint.config(
     // Instances are injected (httpRoutes gets `app`, tool builders get yargs);
     // only `z` (value) and the types need the framework surface.
     files: ['packages/catode/src/plugins/**/*.ts'],
-    ignores: ['packages/catode/src/plugins/**/*.test.ts'],
+    // A plugin's page is browser code with its own bundle: it shares no module with the service.
+    ignores: [
+      'packages/catode/src/plugins/**/*.test.ts',
+      'packages/catode/src/plugins/*/page/**',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
