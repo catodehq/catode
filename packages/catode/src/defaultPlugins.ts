@@ -18,6 +18,7 @@ import { plugin as rendererBridgePlugin } from '@/plugins/renderer-bridge';
 import { plugin as restApiPlugin } from '@/plugins/rest-api';
 import { plugin as screenshotsPlugin } from '@/plugins/screenshots';
 import { plugin as scriptsPlugin } from '@/plugins/scripts';
+import { plugin as servicesPlugin } from '@/plugins/services';
 import { plugin as webhooksPlugin } from '@/plugins/webhooks';
 
 export const defaultPlugins: readonly Plugin[] = [
@@ -38,6 +39,7 @@ export const defaultPlugins: readonly Plugin[] = [
   webhooksPlugin,
   hostInfoPlugin,
   hostControlPlugin,
+  servicesPlugin,
   restApiPlugin,
   mqttPlugin,
   devHttpPlugin,
