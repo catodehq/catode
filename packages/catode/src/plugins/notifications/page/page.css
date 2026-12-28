@@ -1,90 +1,181 @@
+/* Sizes are in vmin: the same share of the display in landscape and in portrait. */
+
 html,
 body {
   margin: 0;
   background: transparent;
-}
-
-.stack {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-}
-
-.notification {
-  font-family: sans-serif;
-  font-size: 6.5vh;
-  margin: 0 2vh 2vh;
-  padding: 4vh 0;
-}
-
-.notification.fullscreen {
-  position: fixed;
-  inset: 0;
-  margin: 0;
-  padding: 6vh 4vh;
-  display: flex;
-  align-items: center;
+  font-family: system-ui, 'Noto Sans', 'Liberation Sans', sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 .info {
-  background-color: #0091ea;
-  color: #fff;
+  --surface: #1668dc;
+  --ink: #fff;
 }
 
 .success {
-  background-color: #00e676;
-  color: rgba(0, 0, 0, 0.87);
+  --surface: #2fd08a;
+  --ink: #04170d;
 }
 
 .warning {
-  background-color: #ffc400;
-  color: rgba(0, 0, 0, 0.87);
+  --surface: #fbbf24;
+  --ink: #1c1400;
 }
 
 .error {
-  background-color: #ff1744;
-  color: #fff;
+  --surface: #dc2638;
+  --ink: #fff;
 }
 
-.wrapper {
+.covers {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+.toasts {
+  position: fixed;
+  z-index: 2;
+  right: 0;
+  bottom: 2vmin;
+  left: 0;
+  width: calc(100vw - 4vmin);
+  margin: 0 auto;
   display: flex;
+  flex-direction: column;
+  gap: 2vmin;
 }
 
-.icon {
-  font-size: 15vh;
-  padding-left: 2vh;
+.toast,
+.cover {
+  display: flex;
+  align-items: center;
+  color: var(--ink);
+  background:
+    linear-gradient(135deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 55%),
+    var(--surface);
 }
 
-.content {
+.toast {
+  gap: 4vmin;
+  padding: 3.4vmin 4.4vmin;
+  border-radius: 3.6vmin;
+  box-shadow:
+    0 0.4vmin 1.2vmin rgb(0 0 0 / 0.25),
+    0 1.6vmin 4.8vmin rgb(0 0 0 / 0.35);
+  animation: rise 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.cover {
+  position: absolute;
+  inset: 0;
+  justify-content: center;
+  gap: 6vmin;
+  padding: 7vmin;
+  animation: appear 250ms ease-out;
+}
+
+.badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 15vmin;
+  height: 15vmin;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+
+.cover .badge {
+  width: 24vmin;
+  height: 24vmin;
+}
+
+.badge svg {
+  width: 68%;
+  height: 68%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.toast .text {
   flex: 1;
-  padding: 0 2vh 2vh;
 }
 
 .title {
-  font-weight: bold;
-  padding-bottom: 2.5vh;
+  font-size: 6.5vmin;
+  font-weight: 700;
+  line-height: 1.15;
 }
 
-.fullscreen .icon {
-  font-size: 20vh;
+.body {
+  font-size: 6.5vmin;
+  line-height: 1.3;
 }
 
-.fullscreen .content {
-  padding: 0 4vh 2vh;
+.title + .body {
+  margin-top: 1vmin;
+  opacity: 0.92;
 }
 
-.fullscreen .title {
-  font-size: 7.5vh;
+.cover .text {
+  max-width: 130vmin;
+}
+
+.cover .title {
+  font-size: 11vmin;
+}
+
+.cover .body {
+  font-size: 7vmin;
+}
+
+.cover .title + .body {
+  margin-top: 2.4vmin;
 }
 
 .image {
-  padding-right: 2vh;
+  flex: none;
+  display: block;
+  height: 17vmin;
+  max-width: 34vmin;
+  object-fit: cover;
+  border-radius: 1.6vmin;
 }
 
-.image img {
-  display: block;
-  max-width: 50vh;
+.cover .image {
+  height: auto;
+  min-height: 24vmin;
+  max-height: 56vmin;
+  max-width: 64vmin;
+  object-fit: contain;
+  border-radius: 2vmin;
+}
+
+@media (orientation: portrait) {
+  .cover {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(4vmin) scale(0.97);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }

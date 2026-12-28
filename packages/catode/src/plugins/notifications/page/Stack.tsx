@@ -57,11 +57,21 @@ export function Stack() {
     );
   });
 
+  const covers = () => shown.notifications.filter((notification) => notification.fullscreen === true);
+  const toasts = () => shown.notifications.filter((notification) => notification.fullscreen !== true);
+
   return (
-    <div class="stack">
-      <For each={shown.notifications}>
-        {(notification) => <Notification notification={notification} />}
-      </For>
-    </div>
+    <>
+      <div class="covers">
+        <For each={covers()}>
+          {(notification) => <Notification notification={notification} />}
+        </For>
+      </div>
+      <div class="toasts">
+        <For each={toasts()}>
+          {(notification) => <Notification notification={notification} />}
+        </For>
+      </div>
+    </>
   );
 }
