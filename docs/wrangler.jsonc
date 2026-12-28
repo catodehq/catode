@@ -6,6 +6,8 @@
   "workers_dev": true,
   // Each branch gets an address of its own.
   "preview_urls": true,
+  // `wrangler preview` refuses to run without this, also when a preview has no settings of its own.
+  "previews": {},
   "assets": {
     "directory": "./dist/plugin/site",
     "not_found_handling": "404-page"
