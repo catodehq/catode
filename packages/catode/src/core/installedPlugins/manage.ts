@@ -46,6 +46,7 @@ const execFileAsync = promisify(execFile);
 // Beside the final directories, so the relative links npm writes stay valid after the move.
 const STAGE_PREFIX = '.stage-';
 const ABANDONED_STAGE_MS = 3_600_000;
+const TARBALL_SUFFIX = '.tgz';
 
 const isLocalPath = (spec: string): boolean => spec.startsWith('.') || spec.startsWith('/') || existsSync(spec);
 
@@ -103,19 +104,35 @@ async function createStage(pluginsDir: string): Promise<string> {
   return stage;
 }
 
-type Packed = {
-  tarball: string;
-  packageName: string;
+// What npm and the package's scripts wrote, for the message of a run that failed.
+const outputOf = (cause: unknown): string => {
+  const {
+    stdout,
+    stderr,
+  } = (cause ?? {}) as {
+    stdout?: unknown;
+    stderr?: unknown;
+  };
+  return [
+    stdout,
+    stderr,
+  ]
+    .flatMap((text) => (typeof text === 'string' && text.trim() !== '' ? [text.trim()] : []))
+    .join('\n');
 };
 
-// A local source is kept as a tarball inside the prefix: a real copy that honours `files` and does not depend on the original.
+/**
+ * A local source is kept as a tarball inside the prefix: a real copy that honours `files` and
+ * does not depend on the original. Returns the tarball's path. What npm prints is not read:
+ * the package's `prepack` and `prepare` scripts print to the same stream.
+ */
 async function pack(
   prefix: string,
   source: string,
-): Promise<Packed> {
+): Promise<string> {
   try {
     const npm = await resolveNpm();
-    const { stdout } = await execFileAsync(
+    await execFileAsync(
       npm.command,
       [
         ...npm.prefixArgs,
@@ -123,40 +140,41 @@ async function pack(
         source,
         '--pack-destination',
         prefix,
-        '--json',
       ],
-      { env: npm.env },
+      {
+        env: npm.env,
+        maxBuffer: Infinity,
+      },
     );
-    const [packed] = JSON.parse(stdout) as {
-      name: string;
-      filename: string;
-    }[];
-    if (packed === undefined) {
-      throw new TypeError('npm pack reported no tarball');
-    }
-    return {
-      packageName: packed.name,
-      tarball: join(
-        prefix,
-        // npm reports scoped names with a slash but writes the file with a dash.
-        packed.filename.replace(
-          /^@/,
-          '',
-        ).replace(
-          '/',
-          '-',
-        ),
-      ),
-    };
   } catch (cause) {
     throw createError({
       name: 'PluginNpmFailedError',
       component: 'plugin',
-      message: `npm pack ${source} failed`,
+      message: `npm pack ${source} failed:\n${outputOf(cause) || describe(cause)}`,
       cause,
       metadata: { source },
     });
   }
+  const tarballs = (await readdir(prefix)).filter((name) => name.endsWith(TARBALL_SUFFIX));
+  const [
+    tarball,
+    ...more
+  ] = tarballs;
+  if (tarball === undefined || more.length > 0) {
+    throw createError({
+      name: 'PluginNpmFailedError',
+      component: 'plugin',
+      message: `npm pack ${source} wrote ${String(tarballs.length)} tarballs where one was expected`,
+      metadata: {
+        source,
+        tarballs,
+      },
+    });
+  }
+  return join(
+    prefix,
+    tarball,
+  );
 }
 
 async function npmInstall(
@@ -288,7 +306,7 @@ export async function installPlugin(
   try {
     // npm symlinks a directory, which is what `link` asks for.
     const linked = options.link === true && isLocalDirectory(source);
-    const packed = isLocalPath(spec) && !linked
+    const tarball = isLocalPath(spec) && !linked
       ? await pack(
           stage,
           source,
@@ -296,9 +314,9 @@ export async function installPlugin(
       : undefined;
     await npmInstall(
       stage,
-      packed?.tarball ?? source,
+      tarball ?? source,
     );
-    const packageName = packed?.packageName ?? await installedPackageName(
+    const packageName = await installedPackageName(
       stage,
       spec,
     );

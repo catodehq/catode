@@ -420,6 +420,112 @@ describe(
       60_000,
     );
 
+    const addPrepack = async (
+      source: string,
+      build: string,
+    ): Promise<void> => {
+      const manifestPath = join(
+        source,
+        'package.json',
+      );
+      const manifest = JSON.parse(await readFile(
+        manifestPath,
+        'utf8',
+      )) as Record<string, unknown>;
+      await writeFile(
+        manifestPath,
+        JSON.stringify({
+          ...manifest,
+          scripts: { prepack: 'node build.mjs' },
+        }),
+      );
+      await writeFile(
+        join(
+          source,
+          'build.mjs',
+        ),
+        build,
+      );
+    };
+
+    it(
+      'installs a directory whose prepack script builds the entry file and prints, brackets included',
+      async () => {
+        const source = await writePackage(
+          root,
+          'catode-plugin-built',
+          '',
+        );
+        await rm(join(
+          source,
+          'index.js',
+        ));
+        await addPrepack(
+          source,
+          [
+            'import { writeFileSync } from \'node:fs\';',
+            'console.log(\'building\');',
+            'console.log(\'[{"name":"not-the-package","filename":"not-the-tarball.tgz"}]\');',
+            'console.log(\'{ entries: [ \');',
+            'writeFileSync(\'index.js\', \'export const plugin = { name: "built" };\');',
+            'console.log(\'done\');',
+          ].join('\n'),
+        );
+
+        expect(await installPlugin(
+          dir,
+          source,
+        )).toBe('catode-plugin-built');
+        expect(await readFile(
+          join(
+            prefixOf('catode-plugin-built'),
+            'node_modules',
+            'catode-plugin-built',
+            'index.js',
+          ),
+          'utf8',
+        )).toContain('name: "built"');
+        const loaded = await loadInstalledPlugins({ argv });
+        expect(loaded.failures).toEqual([]);
+        expect(loaded.plugins.map((plugin) => plugin.name)).toEqual(['built']);
+      },
+      60_000,
+    );
+
+    it(
+      'reports what a failing prepack script printed, and installs nothing',
+      async () => {
+        const source = await writePackage(
+          root,
+          'catode-plugin-broken-build',
+          'export const plugin = { name: \'broken-build\' };',
+        );
+        await addPrepack(
+          source,
+          [
+            'console.log(\'compiling\');',
+            'console.error(\'src/index.ts(3,1): the build broke here\');',
+            'process.exit(2);',
+          ].join('\n'),
+        );
+
+        const failure = await installPlugin(
+          dir,
+          source,
+        ).catch((error: unknown) => error);
+        expect(failure).toMatchObject({ name: 'PluginNpmFailedError' });
+        expect((failure as Error).message).toContain(`npm pack ${source} failed:`);
+        expect((failure as Error).message).toContain('compiling');
+        expect((failure as Error).message).toContain('src/index.ts(3,1): the build broke here');
+        expect(await readRegistry(dir)).toEqual({});
+        expect(await readdir(join(
+          dir,
+          'packages',
+        ))).toEqual([]);
+      },
+      60_000,
+    );
+
     it(
       'copies a directory, so later edits to it need a reinstall, which then takes effect',
       async () => {
