@@ -34,8 +34,10 @@ export type AppError = Error & {
   [APP_ERROR]: true;
 };
 
+export type ErrorName = `${string}Error`;
+
 type CreateErrorOptions = {
-  name: string;
+  name: ErrorName;
   message: string;
   component?: ErrorComponent;
   cause?: unknown;
@@ -106,7 +108,7 @@ export function isAppError(error: unknown): error is AppError {
 export function ensureAppError(
   error: unknown,
   fallback: {
-    name: string;
+    name: ErrorName;
     component?: ErrorComponent;
     message?: string;
     metadata?: ErrorMetadata;

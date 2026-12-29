@@ -13,13 +13,16 @@ import type { SchedulerApi } from '@/core/scheduler';
 import type { PluginSettingsApi } from '@/core/settings';
 import type { Store } from '@/core/storage';
 import type { ZodType } from '@/core/zod';
-import type { AppError } from '@/lib/errors';
+import type {
+  AppError,
+  ErrorName,
+} from '@/lib/errors';
 import type { RendererStateMap } from '@catode/catode/wire';
 
 export type CleanupFunction = () => void | Promise<void>;
 
 export type PluginCreateError = (spec: {
-  name: string;
+  name: ErrorName;
   message: string;
   cause?: unknown;
   metadata?: Record<string, unknown>;

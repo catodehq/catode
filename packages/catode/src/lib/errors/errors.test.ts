@@ -44,6 +44,17 @@ describe(
     );
 
     it(
+      'takes only a name that ends in Error',
+      () => {
+        createError({
+          // @ts-expect-error the REST API finds an error's status by the end of its name
+          name: 'DeskNotFound',
+          message: 'no desk',
+        });
+      },
+    );
+
+    it(
       'omits the prefix when component is absent',
       () => {
         const err = createError({

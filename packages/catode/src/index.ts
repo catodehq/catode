@@ -231,6 +231,7 @@ export {
 export type {
   AppError,
   ErrorComponent,
+  ErrorName,
 } from './lib/errors';
 
 export {

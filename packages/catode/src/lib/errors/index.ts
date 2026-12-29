@@ -7,4 +7,5 @@ export {
 export type {
   AppError,
   ErrorComponent,
+  ErrorName,
 } from './errors';

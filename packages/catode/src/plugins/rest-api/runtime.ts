@@ -699,7 +699,7 @@ function appErrorStatusCode(
   if (name.endsWith('ForbiddenError') || name.endsWith('RoleExceededError')) {
     return 403;
   }
-  if (name.endsWith('AlreadyExistsError') || name === 'CommandRefusedError') {
+  if (name.endsWith('AlreadyExistsError') || name.endsWith('ConflictError') || name === 'CommandRefusedError') {
     return 409;
   }
   if (
