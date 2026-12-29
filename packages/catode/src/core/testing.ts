@@ -23,6 +23,7 @@ import type {
   Plugin,
   PluginContext,
 } from '@/core/plugin';
+import { bindPluginRoutes } from '@/core/plugin/pluginRoutes';
 import { QueryRegistry } from '@/core/query';
 import { Scheduler } from '@/core/scheduler';
 import { Settings } from '@/core/settings';
@@ -172,6 +173,32 @@ export async function createTestHarness(options: TestHarnessOptions = {}): Promi
     dataDir,
     deviceName: options.deviceName ?? hostname(),
   };
+  const pluginContextFor = <S = unknown>(plugin: string): PluginContext<S> => ({
+    ...managerContext,
+    pluginName: plugin,
+    plugins: options.plugins ?? [],
+    pluginRoutes: bindPluginRoutes(
+      options.plugins ?? [],
+      (owner) => pluginContextFor(owner.name),
+    ),
+    logger: logger.child({ plugin }),
+    settings: settings.forPlugin(plugin),
+    queries: queries.forPlugin(plugin),
+    content: content.forPlugin(plugin),
+    methods: methods.byPlugin,
+    provideMethods: (provided) => {
+      methods.provide(
+        plugin,
+        provided,
+      );
+    },
+    config: config.getPluginValue(plugin) as S,
+    createError: (spec) => createError({
+      ...spec,
+      component: `plugin:${plugin}`,
+    }),
+    onCleanup: () => undefined,
+  });
   return {
     dataDir,
     bus,
@@ -186,28 +213,7 @@ export async function createTestHarness(options: TestHarnessOptions = {}): Promi
     scheduler,
     config,
     managerContext,
-    pluginContextFor: <S = unknown>(plugin: string): PluginContext<S> => ({
-      ...managerContext,
-      pluginName: plugin,
-      plugins: options.plugins ?? [],
-      logger: logger.child({ plugin }),
-      settings: settings.forPlugin(plugin),
-      queries: queries.forPlugin(plugin),
-      content: content.forPlugin(plugin),
-      methods: methods.byPlugin,
-      provideMethods: (provided) => {
-        methods.provide(
-          plugin,
-          provided,
-        );
-      },
-      config: config.getPluginValue(plugin) as S,
-      createError: (spec) => createError({
-        ...spec,
-        component: `plugin:${plugin}`,
-      }),
-      onCleanup: () => undefined,
-    }),
+    pluginContextFor,
     cleanup: () => removeTestDataDir(dataDir),
   };
 }

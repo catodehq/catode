@@ -378,28 +378,21 @@ async function mountPluginRoutes(
   fastify: FastifyInstance,
   context: PluginContext,
 ): Promise<void> {
-  for (const plugin of context.plugins) {
-    const routes = plugin.httpRoutes;
-    if (routes === undefined) {
-      continue;
-    }
+  for (const routes of context.pluginRoutes) {
     try {
       await fastify.register(
         async (scope) => {
-          await routes(
-            scope.withTypeProvider<ZodTypeProvider>(),
-            context,
-          );
+          await routes.mount(scope.withTypeProvider<ZodTypeProvider>());
         },
-        { prefix: `${API_PREFIX}/${plugin.name}` },
+        { prefix: `${API_PREFIX}/${routes.plugin}` },
       );
     } catch (error) {
       throw createError({
         name: 'PluginRoutesFailedError',
-        component: `plugin:${plugin.name}`,
-        message: `Routes of plugin '${plugin.name}' cannot be served: ${plainMessage(error)}`,
+        component: `plugin:${routes.plugin}`,
+        message: `Routes of plugin '${routes.plugin}' cannot be served: ${plainMessage(error)}`,
         cause: error,
-        metadata: { plugin: plugin.name },
+        metadata: { plugin: routes.plugin },
       });
     }
   }

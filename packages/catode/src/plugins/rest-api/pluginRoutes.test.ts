@@ -7,6 +7,7 @@ import {
 import type { Plugin } from '@/core/plugin';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
+import { z } from '@/core/zod';
 import { plugin as authPlugin } from '@/plugins/auth';
 import { buildServer } from './runtime';
 
@@ -55,6 +56,27 @@ const beta: Plugin = {
   },
 };
 
+const gamma: Plugin<{ greeting: string }> = {
+  name: 'gamma',
+  configSchema: z.object({ greeting: z.string().default('hello') }),
+  httpRoutes: (
+    app,
+    context,
+  ) => {
+    app.get(
+      '/',
+      async () => ({
+        plugin: context.pluginName,
+        greeting: context.config.greeting,
+        component: context.createError({
+          name: 'GammaError',
+          message: 'x',
+        }).component,
+      }),
+    );
+  },
+};
+
 describe(
   'rest-api plugin routes',
   () => {
@@ -96,6 +118,31 @@ describe(
       api = undefined;
       harness = undefined;
     });
+
+    it(
+      'gives a plugin\'s routes that plugin\'s own context: its name, its config, its error tag',
+      async () => {
+        harness = await createTestHarness({
+          prefix: 'catode-restapi-routes-',
+          plugins: [gamma],
+          configRaw: { gamma: { greeting: 'hi' } },
+        });
+        api = await buildServer(
+          harness.pluginContextFor('rest-api'),
+          {
+            host: '127.0.0.1',
+            port: 0,
+            cors: false,
+            trustProxy: [],
+          },
+        );
+        expect((await api.inject({ url: '/api/v1/gamma' })).json()).toEqual({
+          plugin: 'gamma',
+          greeting: 'hi',
+          component: 'plugin:gamma',
+        });
+      },
+    );
 
     it(
       'serves a plugin\'s routes under /api/v1/<plugin name> and nowhere else',

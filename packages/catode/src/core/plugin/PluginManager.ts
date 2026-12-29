@@ -16,13 +16,14 @@ import {
   isValidPluginName,
   PLUGIN_NAME_RULE,
 } from './pluginName';
+import { bindPluginRoutes } from './pluginRoutes';
 import type {
   CleanupFunction,
   Plugin,
   PluginContext,
 } from './types';
 
-export type ManagerContext = Omit<PluginContext, 'pluginName' | 'onCleanup' | 'settings' | 'content' | 'queries' | 'config' | 'plugins' | 'createError' | 'methods' | 'provideMethods'> & {
+export type ManagerContext = Omit<PluginContext, 'pluginName' | 'onCleanup' | 'settings' | 'content' | 'queries' | 'config' | 'plugins' | 'pluginRoutes' | 'createError' | 'methods' | 'provideMethods'> & {
   settings: Settings;
   queries: QueryRegistry;
   methods: MethodRegistry;
@@ -323,6 +324,10 @@ export class PluginManager {
       ...this.context,
       pluginName: plugin.name,
       plugins: this.plugins,
+      pluginRoutes: bindPluginRoutes(
+        this.plugins,
+        (owner) => this.contextFor(owner),
+      ),
       logger: this.context.logger.child({ plugin: plugin.name }),
       settings: this.context.settings.forPlugin(plugin.name),
       queries: this.context.queries.forPlugin(plugin.name),

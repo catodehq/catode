@@ -8,6 +8,7 @@ import {
   vi,
 } from 'vitest';
 import { z } from 'zod';
+import type { HttpServer } from '@/core/http';
 import type { Logger } from '@/core/logger';
 import {
   createTestHarness,
@@ -16,7 +17,10 @@ import {
 import { createError } from '@/lib/errors';
 import { fakeLogger } from '@/test-fixtures/fakeLogger';
 import { PluginManager } from './PluginManager';
-import type { Plugin } from './types';
+import type {
+  Plugin,
+  PluginContext,
+} from './types';
 
 describe(
   'PluginManager',
@@ -1217,6 +1221,53 @@ describe(
             expect(onStop).not.toHaveBeenCalled();
           },
         );
+      },
+    );
+
+    it(
+      'binds a plugin\'s httpRoutes to that plugin\'s own context, whichever plugin mounts them',
+      async () => {
+        const owner: Plugin<{ greeting: string }> = {
+          name: 'owner',
+          configSchema: z.object({ greeting: z.string() }),
+          httpRoutes: vi.fn(),
+        };
+        let routes: PluginContext['pluginRoutes'] = [];
+        const transport: Plugin = {
+          name: 'transport',
+          onStart: (context) => {
+            routes = context.pluginRoutes;
+          },
+        };
+        const harness = await createTestHarness({
+          prefix: 'catode-pm-',
+          plugins: [
+            owner,
+            transport,
+          ],
+          configRaw: { owner: { greeting: 'hi' } },
+        });
+        dataDir = harness.dataDir;
+        const manager = new PluginManager(harness.managerContext);
+        manager.register(owner);
+        manager.register(transport);
+        await manager.setupAll();
+        await manager.startAll();
+
+        expect(routes.map((entry) => entry.plugin)).toEqual(['owner']);
+        const app = {} as HttpServer;
+        await routes[0]?.mount(app);
+        const [
+          mountedApp,
+          context,
+        ] = vi.mocked(owner.httpRoutes as NonNullable<typeof owner.httpRoutes>).mock.calls[0] ?? [];
+        expect(mountedApp).toBe(app);
+        expect(context?.pluginName).toBe('owner');
+        expect(context?.config).toEqual({ greeting: 'hi' });
+        expect(context?.createError({
+          name: 'OwnerError',
+          message: 'x',
+        }).component).toBe('plugin:owner');
       },
     );
   },
