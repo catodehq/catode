@@ -35,7 +35,7 @@ A directory is copied when you install it. After a change, install it again. Dur
 ## Requirements for the package
 
 - The package is an ES module (`"type": "module"`) and its entry file exports `plugin`.
-- The entry file is compiled JavaScript. Run `npm run build` before you install a directory or create a package file. With the `prepublishOnly` script from [Create a plugin](../create-a-plugin/#create-the-project), `npm publish` builds the plugin automatically.
+- The entry file is compiled JavaScript. With the `prepack` script from [Create a plugin](../create-a-plugin/#create-the-project), the plugin is built automatically when you install its directory, create a package file or publish it.
 - `files` contains everything that the plugin needs at run time, including its pages.
 - `@catode/catode` is in `peerDependencies`, not in `dependencies`. Otherwise the plugin can't be installed. It must not be bundled either, because the plugin has to use the same instance as the gateway. tsup leaves out peer dependencies automatically.
 - Other packages that the plugin uses are in `dependencies`. They are installed together with the plugin.

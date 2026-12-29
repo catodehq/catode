@@ -38,7 +38,7 @@ Create a directory with this `package.json`:
   "scripts": {
     "build": "tsup src/index.ts --format esm",
     "typecheck": "tsc --noEmit",
-    "prepublishOnly": "npm run build"
+    "prepack": "npm run build"
   },
   "peerDependencies": {
     "@catode/catode": "~0.6.0"
