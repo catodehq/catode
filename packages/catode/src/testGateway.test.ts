@@ -1,4 +1,9 @@
-import { access } from 'node:fs/promises';
+import {
+  access,
+  mkdtemp,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   afterEach,
   describe,
@@ -7,7 +12,9 @@ import {
 } from 'vitest';
 import { cmd } from '@/core/command';
 import type { Plugin } from '@/core/plugin';
+import { removeTestDataDir } from '@/core/testing';
 import { z } from '@/core/zod';
+import { plugin as managedChannelsPlugin } from '@/plugins/managed-channels';
 import { startTestGateway } from './testGateway';
 import type { TestGateway } from './testGateway';
 
@@ -126,6 +133,40 @@ describe(
         await started.stop();
         expect(seen.cleanedUp).toBe(true);
         await expect(access(started.dataDir)).rejects.toThrow();
+      },
+    );
+
+    it(
+      'starts on a data directory the test gives and leaves it there',
+      async () => {
+        const dataDir = await mkdtemp(join(
+          tmpdir(),
+          'catode-test-gateway-',
+        ));
+        try {
+          const first = await startTestGateway({
+            plugins: [managedChannelsPlugin],
+            dataDir,
+          });
+          await first.commands.execute(cmd(
+            'managed-channels:create',
+            {
+              name: 'menu',
+              url: 'https://example.com/menu',
+            },
+          ));
+          await first.stop();
+
+          gateway = await startTestGateway({
+            plugins: [managedChannelsPlugin],
+            dataDir,
+          });
+          expect(gateway.store.slice('channels').get()).toHaveProperty('menu');
+        } finally {
+          await gateway?.stop();
+          gateway = undefined;
+          await removeTestDataDir(dataDir);
+        }
       },
     );
 

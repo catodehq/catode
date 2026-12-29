@@ -1,11 +1,9 @@
-import {
-  mkdtemp,
-  rm,
-} from 'node:fs/promises';
+import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createLogger } from '@/core/logger';
 import type { Plugin } from '@/core/plugin';
+import { removeTestDataDir } from '@/core/testing';
 import { createApp } from './createApp';
 import type { App } from './createApp';
 import { defaultPlugins } from './defaultPlugins';
@@ -15,10 +13,12 @@ export type TestGatewayOptions = {
   plugins: Plugin[];
   /** The config as a config file holds it: one key per plugin. */
   config?: Record<string, unknown>;
+  /** A data directory to start on, for a test of a restart. It is then the test's to delete. */
+  dataDir?: string;
 };
 
 export type TestGateway = Omit<App, 'start' | 'stop' | 'failedStart'> & {
-  /** Stops every plugin and deletes the data directory. */
+  /** Stops every plugin and deletes the data directory, unless the test gave it. */
   stop: () => Promise<void>;
 };
 
@@ -27,43 +27,36 @@ export type TestGateway = Omit<App, 'start' | 'stop' | 'failedStart'> & {
  * every hook runs, in dependency order, and the built-in commands exist.
  */
 export async function startTestGateway(options: TestGatewayOptions): Promise<TestGateway> {
-  const dataDir = await mkdtemp(join(
+  const dataDir = options.dataDir ?? await mkdtemp(join(
     tmpdir(),
     'catode-test-',
   ));
-  const removeDataDir = (): Promise<void> => rm(
-    dataDir,
-    {
-      recursive: true,
-      force: true,
-    },
-  );
-  const {
-    start,
-    stop,
-    failedStart: _failedStart,
-    ...gateway
-  } = await createApp({
-    plugins: withBundledDependencies(options.plugins),
-    configRaw: {
-      ...options.config,
-      'data-dir': dataDir,
-    },
-    logger: createLogger({ level: 'silent' }),
-  });
+  const removeOwnDataDir = async (): Promise<void> => {
+    if (options.dataDir === undefined) {
+      await removeTestDataDir(dataDir);
+    }
+  };
   try {
-    await start();
+    const app = await createApp({
+      plugins: withBundledDependencies(options.plugins),
+      configRaw: {
+        ...options.config,
+        'data-dir': dataDir,
+      },
+      logger: createLogger({ level: 'silent' }),
+    });
+    await app.start();
+    return {
+      ...app,
+      stop: async () => {
+        await app.stop('test');
+        await removeOwnDataDir();
+      },
+    };
   } catch (error) {
-    await removeDataDir();
+    await removeOwnDataDir();
     throw error;
   }
-  return {
-    ...gateway,
-    stop: async () => {
-      await stop('test');
-      await removeDataDir();
-    },
-  };
 }
 
 function withBundledDependencies(plugins: Plugin[]): Plugin[] {

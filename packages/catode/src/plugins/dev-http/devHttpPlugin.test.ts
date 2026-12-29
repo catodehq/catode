@@ -197,11 +197,15 @@ describe(
           schema: { type: string;
             properties?: Record<string, unknown>; };
         }>;
-        expect(body).toHaveLength(1);
-        expect(body[0]?.name).toBe('devtest:bump');
-        expect(body[0]?.description).toBe('Bump the test counter');
-        expect(body[0]?.schema.type).toBe('object');
-        expect(body[0]?.schema.properties).toHaveProperty('by');
+        expect(body.map((command) => command.name)).toEqual([
+          'settings:set',
+          'scheduler:cancel',
+          'devtest:bump',
+        ]);
+        const bump = body.find((command) => command.name === 'devtest:bump');
+        expect(bump?.description).toBe('Bump the test counter');
+        expect(bump?.schema.type).toBe('object');
+        expect(bump?.schema.properties).toHaveProperty('by');
         await app.close();
       },
     );
