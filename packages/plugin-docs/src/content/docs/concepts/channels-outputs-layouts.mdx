@@ -76,7 +76,7 @@ Active flashes end when the gateway restarts.
 
 ## Layers
 
-Plugins can show content on top of the layouts, for example notifications and the lock screen. This content is called a layer. Each layer has one of three levels, `normal`, `cover` or `alert`, which determine the stacking order:
+Plugins can extend the renderer with layers, which are shown on top of the layouts. The notifications and the lock screen are layers. Unlike channels, layers aren't assigned to outputs: the plugin decides when they are visible. Each layer has one of three levels, `normal`, `cover` or `alert`, which determine the stacking order:
 
 <Figure label="Stacking order of display content" minWidth={520}>
   <Drawing width={700} height={344} label="Planes stacked from bottom to top: layouts, flashes, layers at the level normal, layers at the level cover, layers at the level alert, and the renderer's own status and splash.">
