@@ -8,12 +8,17 @@ import type {
   Plugin,
   Tool,
 } from '@catode/catode';
+import {
+  bindHost,
+  docsAddress,
+} from './address';
+import type { RestApiSettings } from './address';
 import { serveSite } from './serve';
 
 const configSchema = z.object({
-  host: z.string().default('127.0.0.1').meta({
+  host: z.string().optional().meta({
     title: 'Bind host',
-    description: 'IP address that the documentation server listens on',
+    description: 'IP address that the documentation server listens on. The default is the value of `rest-api.host`, so one setting decides whether other computers can reach this one. While the REST API is disabled the default is `127.0.0.1`.',
   }),
   port: z.number().int().min(1).max(65_535).default(5042).meta({
     title: 'Port',
@@ -40,10 +45,13 @@ const docsTool: Tool = {
   ) {
     const app = await ctx.buildApp({ logger: createLogger({ level: 'silent' }) });
     app.config.finalize(app.logger);
-    const {
-      host,
-      port,
-    } = app.config.getPluginValue('docs') as DocsConfig;
+    const config = app.config.getPluginValue('docs') as DocsConfig;
+    const restApi = app.config.getPluginValue('rest-api') as RestApiSettings;
+    const host = bindHost(
+      config,
+      restApi.enabled === false ? undefined : restApi,
+    );
+    const { port } = config;
 
     const server = createServer(serveSite(SITE_DIR));
     await new Promise<void>((
@@ -84,7 +92,10 @@ const docsTool: Tool = {
 export const plugin: Plugin<DocsConfig> = {
   name: 'docs',
   configSchema,
-  dependencies: ['addresses'],
+  dependencies: [
+    'addresses',
+    'rest-api',
+  ],
   tools: [docsTool],
 
   // Runs in the gateway, which does not serve the docs: the entry says where `catode docs` listens when it runs.
@@ -92,13 +103,13 @@ export const plugin: Plugin<DocsConfig> = {
     context.methods.addresses.provide(
       context,
       [
-        {
-          name: 'site',
-          title: 'Documentation',
-          protocol: 'http',
-          host: context.config.host,
-          port: context.config.port,
-        },
+        docsAddress(
+          context.config,
+          context.queries.read(
+            'addresses:get',
+            { name: 'rest-api:api' },
+          ),
+        ),
       ],
     );
   },

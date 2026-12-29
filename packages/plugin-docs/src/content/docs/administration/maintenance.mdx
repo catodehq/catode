@@ -60,7 +60,9 @@ This documentation is also available as a Catode plugin, which serves it without
    catode docs
    ```
 
-To run it as a service, use `catode docs install`. You can change the address with [`docs.host` and `docs.port`](../../reference/config/#docs).
+To run it as a service, use `catode docs install`.
+
+The server listens on the same address as the REST API (`rest-api.host`), so a gateway that [accepts connections from your network](../remote-access/) also serves its documentation there. You can set another address with [`docs.host` and `docs.port`](../../reference/config/#docs). `catode addresses list` shows the URL.
 
 ## Uninstall
 

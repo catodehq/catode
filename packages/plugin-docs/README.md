@@ -12,7 +12,7 @@ catode docs            # http://127.0.0.1:5042, in the foreground
 catode docs install    # or as a systemd user service that starts at boot
 ```
 
-`docs.host` and `docs.port` in `~/.catode/config.json` change the address.
+The server listens on the address in `rest-api.host` (`127.0.0.1` unless changed), so a gateway that other computers can reach also serves its documentation to them. `docs.host` and `docs.port` in `~/.catode/config.json` set another address. `catode addresses list` shows the URL.
 
 ## Development
 

@@ -16,6 +16,7 @@ import {
   whiteColor,
 } from '@/renderer/styles/color';
 import type { StateSyncPayload } from '@catode/catode/wire';
+import { splashPages } from './splashPages';
 import { splashVisible } from './splashVisibility';
 
 const Container = styled.div`
@@ -87,12 +88,7 @@ type Props = { rendererName: string };
 export function Splash(props: Props) {
   const synced = (): Partial<StateSyncPayload> => syncedState();
   const hostInfo = () => synced()['host-info'];
-  const pages = createMemo(() => Object.values(synced().addresses ?? {})
-    .filter((address) => address.ui)
-    .sort((
-      a,
-      b,
-    ) => a.name.localeCompare(b.name)));
+  const pages = createMemo(() => splashPages(synced().addresses ?? {}));
 
   return (
     <Show when={splashVisible()}>

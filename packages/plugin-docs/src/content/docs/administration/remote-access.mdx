@@ -111,7 +111,14 @@ Connections from the gateway computer itself have the `admin` role and don't nee
 |---|---|---|
 | 5040 | REST API | `rest-api` |
 | 5041 | Web UI | `webui` |
+| 5042 | [Offline documentation](../maintenance/#offline-documentation) | `docs` |
 | 5100 | Renderer connections | `renderer-bridge` |
 | 5099 | Developer tools | `dev-http` |
 
 The browser connects to the web UI and to the REST API, so open both ports in your firewall. Keep port 5099 closed.
+
+The web UI and the offline documentation listen on the address in `rest-api.host`, unless you set `webui.host` or `docs.host`. Restart each service after you change the address. To see the URL of each service, run this command on the gateway computer:
+
+```sh
+catode addresses list
+```
