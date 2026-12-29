@@ -2,12 +2,15 @@ import { cmd } from '@/core/command';
 import type { HttpServer } from '@/core/http';
 import type { PluginContext } from '@/core/plugin';
 import { z } from '@/core/zod';
-import { certNameSchema } from './schemas';
+import {
+  certNameSchema,
+  certUrlSchema,
+} from './schemas';
 import type { CertsState } from './types';
 
 const importBodySchema = z.object({
   name: certNameSchema,
-  url: z.url(),
+  url: certUrlSchema,
   replace: z.boolean().optional(),
 });
 

@@ -47,8 +47,35 @@ describe(
       'takes only a name that ends in Error',
       () => {
         createError({
-          // @ts-expect-error the REST API finds an error's status by the end of its name
+          // @ts-expect-error -- a name ends in Error
           name: 'DeskNotFound',
+          message: 'no desk',
+        });
+      },
+    );
+
+    it(
+      'carries the kind it is given and none otherwise',
+      () => {
+        expect(createError({
+          kind: 'not-found',
+          name: 'DeskNotFoundError',
+          message: 'no desk',
+        }).kind).toBe('not-found');
+        expect(createError({
+          name: 'DeskNotFoundError',
+          message: 'no desk',
+        })).not.toHaveProperty('kind');
+      },
+    );
+
+    it(
+      'takes only a known kind',
+      () => {
+        createError({
+          // @ts-expect-error -- no such kind
+          kind: 'missing',
+          name: 'DeskNotFoundError',
           message: 'no desk',
         });
       },

@@ -86,6 +86,7 @@ export class CommandRegistry {
     const definition = this.definitions.get(name);
     if (!definition) {
       throw createError({
+        kind: 'not-found',
         name: 'UnknownCommandError',
         component: 'command',
         message: `Unknown command: '${name}'`,
@@ -100,6 +101,7 @@ export class CommandRegistry {
       )
     ) {
       throw createError({
+        kind: 'forbidden',
         name: 'CommandRoleExceededError',
         component: 'command',
         message:
@@ -118,6 +120,7 @@ export class CommandRegistry {
     );
     if (!result.success) {
       throw createError({
+        kind: 'invalid',
         name: 'InvalidCommandArgsError',
         component: 'command',
         message: `Invalid args for command '${name}': ${describeIssues(result.error)}`,
@@ -144,6 +147,7 @@ export class CommandRegistry {
       .filter((reason) => reason !== undefined);
     if (reasons.length > 0) {
       throw createError({
+        kind: 'conflict',
         name: 'CommandRefusedError',
         component: 'command',
         message: `Refused: ${reasons.join('; ')}`,
@@ -232,6 +236,7 @@ function parseCommand(command: Command): {
   const keys = Object.keys(command);
   if (keys.length !== 1) {
     throw createError({
+      kind: 'invalid',
       name: 'MalformedCommandError',
       component: 'command',
       message: `Command must have exactly one top-level key; got ${keys.length}`,
@@ -242,6 +247,7 @@ function parseCommand(command: Command): {
   const value = command[name];
   if (!isPlainObject(value)) {
     throw createError({
+      kind: 'invalid',
       name: 'MalformedCommandError',
       component: 'command',
       message: `Command '${name}' value must be a plain object; got ${describeValue(value)}`,

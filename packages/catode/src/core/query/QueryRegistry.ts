@@ -112,6 +112,7 @@ export class QueryRegistry {
     const definition = this.definitions.get(name);
     if (!definition) {
       throw createError({
+        kind: 'not-found',
         name: 'UnknownQueryError',
         component: 'query',
         message: `Unknown query: '${name}'`,
@@ -124,6 +125,7 @@ export class QueryRegistry {
     );
     if (!parsed.success) {
       throw createError({
+        kind: 'invalid',
         name: 'InvalidQueryArgsError',
         component: 'query',
         message: `Invalid args for query '${name}': ${describeIssues(parsed.error)}`,
@@ -200,6 +202,7 @@ export function parseQuery(query: Record<string, unknown>): {
   const keys = Object.keys(query);
   if (keys.length !== 1) {
     throw createError({
+      kind: 'invalid',
       name: 'MalformedQueryError',
       component: 'query',
       message: `Query must have exactly one top-level key; got ${keys.length}`,
@@ -210,6 +213,7 @@ export function parseQuery(query: Record<string, unknown>): {
   const value = query[name];
   if (!isPlainObject(value)) {
     throw createError({
+      kind: 'invalid',
       name: 'MalformedQueryError',
       component: 'query',
       message: `Query '${name}' value must be a plain object; got ${describeValue(value)}`,

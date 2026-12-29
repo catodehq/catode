@@ -15,6 +15,7 @@ import type { Store } from '@/core/storage';
 import type { ZodType } from '@/core/zod';
 import type {
   AppError,
+  ErrorKind,
   ErrorName,
 } from '@/lib/errors';
 import type { RendererStateMap } from '@catode/catode/wire';
@@ -23,6 +24,7 @@ export type CleanupFunction = () => void | Promise<void>;
 
 export type PluginCreateError = (spec: {
   name: ErrorName;
+  kind?: ErrorKind;
   message: string;
   cause?: unknown;
   metadata?: Record<string, unknown>;

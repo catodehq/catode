@@ -133,6 +133,7 @@ export function resolveDelayMs(
     const parsed = parseDuration(input.duration);
     if (parsed == null || !Number.isFinite(parsed) || parsed <= 0) {
       throw createError({
+        kind: 'invalid',
         name: 'InvalidDurationError',
         component: 'schema',
         message: `Invalid duration: '${input.duration}'`,
@@ -149,6 +150,7 @@ export function resolveDelayMs(
     );
     if (parsed == null) {
       throw createError({
+        kind: 'invalid',
         name: 'InvalidUntilError',
         component: 'schema',
         message: `Invalid until: '${input.until}'`,
@@ -158,6 +160,7 @@ export function resolveDelayMs(
     const delta = parsed.getTime() - now;
     if (delta <= 0) {
       throw createError({
+        kind: 'invalid',
         name: 'UntilInPastError',
         component: 'schema',
         message: `until '${input.until}' resolves to the past`,
@@ -167,6 +170,7 @@ export function resolveDelayMs(
     return delta;
   }
   throw createError({
+    kind: 'invalid',
     name: 'MissingDelayInputError',
     component: 'schema',
     message: 'resolveDelayMs requires either `duration` or `until`',

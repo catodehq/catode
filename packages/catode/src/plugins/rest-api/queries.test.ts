@@ -44,6 +44,7 @@ describe(
         ) => {
           if (state[name] === undefined) {
             throw rooms.createError({
+              kind: 'not-found',
               name: 'RoomNotFoundError',
               message: `No room '${name}'`,
             });
@@ -196,7 +197,7 @@ describe(
         );
 
         it(
-          'a …NotFoundError thrown by select → 404',
+          'a not-found error thrown by select → 404',
           async () => {
             await start();
             const response = await read({ 'rooms:require': { name: 'roof' } });

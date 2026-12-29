@@ -152,5 +152,37 @@ describe(
         });
       },
     );
+
+    it(
+      'answers 409 for a run, an update and a delete while the script runs',
+      async () => {
+        await create([{ 'scripts:sleep': { duration: '1h' } }]);
+        const run = () => api!.inject({
+          method: 'POST',
+          url: '/api/v1/scripts/greet/run',
+        });
+        expect((await run()).statusCode).toBe(200);
+
+        const again = await run();
+        expect(again.statusCode).toBe(409);
+        expect(again.json().error.code).toBe('script_already_running');
+        const updated = await api!.inject({
+          method: 'PATCH',
+          url: '/api/v1/scripts/greet',
+          payload: { description: 'later' },
+        });
+        expect(updated.statusCode).toBe(409);
+        expect(updated.json().error.code).toBe('script_running');
+        expect((await api!.inject({
+          method: 'DELETE',
+          url: '/api/v1/scripts/greet',
+        })).statusCode).toBe(409);
+
+        expect((await api!.inject({
+          method: 'POST',
+          url: '/api/v1/scripts/greet/stop',
+        })).statusCode).toBe(200);
+      },
+    );
   },
 );

@@ -91,6 +91,7 @@ export function mountResource(
       const entity = record()[id];
       if (entity === undefined) {
         throw context.createError({
+          kind: 'not-found',
           name: 'NotFoundError',
           message: `No ${descriptor.name} found for '${id}'`,
           metadata: {

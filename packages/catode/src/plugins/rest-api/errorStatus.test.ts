@@ -8,10 +8,21 @@ import {
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { z } from '@/core/zod';
-import type { ErrorName } from '@/lib/errors';
+import type {
+  ErrorKind,
+  ErrorName,
+} from '@/lib/errors';
 import { buildServer } from './runtime';
 
 type Api = Awaited<ReturnType<typeof buildServer>>;
+
+const STATUS: Record<ErrorKind, number> = {
+  'not-found': 404,
+  conflict: 409,
+  invalid: 400,
+  forbidden: 403,
+  unauthorized: 401,
+};
 
 describe(
   'rest-api, the status of an error a command throws',
@@ -24,10 +35,17 @@ describe(
       const context = harness.pluginContextFor('desks');
       context.commands.register({
         name: 'desks:fail',
-        schema: z.object({ name: z.string() }),
-        handler: ({ name }) => {
+        schema: z.object({
+          name: z.string(),
+          kind: z.custom<ErrorKind>().optional(),
+        }),
+        handler: ({
+          name,
+          kind,
+        }) => {
           throw context.createError({
             name: name as ErrorName,
+            ...(kind === undefined ? {} : { kind }),
             message: 'no',
           });
         },
@@ -48,63 +66,42 @@ describe(
       await harness.cleanup();
     });
 
-    it.each([
-      [
-        'DeskNotFoundError',
-        404,
-        'desk_not_found',
-      ],
-      [
-        'DeskUnauthorizedError',
-        401,
-        'desk_unauthorized',
-      ],
-      [
-        'DeskForbiddenError',
-        403,
-        'desk_forbidden',
-      ],
-      [
-        'DeskAlreadyExistsError',
-        409,
-        'desk_already_exists',
-      ],
-      [
-        'DeskConflictError',
-        409,
-        'desk_conflict',
-      ],
-      [
-        'DeskInvalidError',
-        400,
-        'desk_invalid',
-      ],
-      [
-        'DeskClosedError',
-        500,
-        'desk_closed',
-      ],
-    ])(
-      '%s answers %i',
+    const fail = (args: {
+      name: string;
+      kind?: ErrorKind;
+    }) => api.inject({
+      method: 'POST',
+      url: '/api/v1/commands',
+      payload: { 'desks:fail': args },
+    });
+
+    it.each(Object.entries(STATUS) as [ErrorKind, number][])(
+      'answers a %s error with %i, and takes the code from the name',
       async (
-        name,
-        statusCode,
-        code,
+        kind,
+        status,
       ) => {
-        const response = await api.inject({
-          method: 'POST',
-          url: '/api/v1/commands',
-          payload: { 'desks:fail': { name } },
+        const response = await fail({
+          name: 'DeskTakenError',
+          kind,
         });
-        expect(response.statusCode).toBe(statusCode);
-        expect(response.json()).toEqual({
+        expect(response.statusCode).toBe(status);
+        expect(response.json()).toMatchObject({
           error: {
-            name,
-            code,
-            message: 'no',
-            statusCode,
+            name: 'DeskTakenError',
+            code: 'desk_taken',
+            statusCode: status,
           },
         });
+      },
+    );
+
+    it(
+      'answers 500 for an error without a kind, whatever its name says',
+      async () => {
+        const response = await fail({ name: 'DeskNotFoundError' });
+        expect(response.statusCode).toBe(500);
+        expect(response.json()).toMatchObject({ error: { code: 'desk_not_found' } });
       },
     );
   },

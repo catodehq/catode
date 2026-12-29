@@ -6,7 +6,10 @@ import { certsTool } from './certsTool';
 import { certsConfigSchema } from './configSchema';
 import { fetchCertificate } from './fetchCertificate';
 import { registerCertsRestRoutes } from './restRoutes';
-import { certNameSchema } from './schemas';
+import {
+  certNameSchema,
+  certUrlSchema,
+} from './schemas';
 import type {
   CertsConfig,
   CertsState,
@@ -32,7 +35,7 @@ export const certificateSchema = z.object({
 
 export const certificateImportSchema = z.object({
   name: certNameSchema,
-  url: z.url(),
+  url: certUrlSchema,
   replace: z.boolean().default(false),
 });
 
@@ -97,6 +100,7 @@ export const certsPlugin: Plugin<CertsConfig> = {
       handler: (input) => {
         if (slice.get()[input.name] !== undefined) {
           throw context.createError({
+            kind: 'conflict',
             name: 'CertAlreadyExistsError',
             message: `Cert '${input.name}' already exists`,
             metadata: { name: input.name },
@@ -120,6 +124,7 @@ export const certsPlugin: Plugin<CertsConfig> = {
       handler: ({ name }) => {
         if (slice.get()[name] === undefined) {
           throw context.createError({
+            kind: 'not-found',
             name: 'CertNotFoundError',
             message: `Cert '${name}' not found`,
             metadata: { name },
@@ -144,6 +149,7 @@ export const certsPlugin: Plugin<CertsConfig> = {
         const existing = slice.get()[name];
         if (existing !== undefined && !replace) {
           throw context.createError({
+            kind: 'conflict',
             name: 'CertAlreadyExistsError',
             message: `Cert '${name}' already exists (pass replace: true to overwrite)`,
             metadata: { name },

@@ -268,6 +268,7 @@ export const cronPlugin: Plugin = {
         required,
       )) {
         throw context.createError({
+          kind: 'forbidden',
           name: 'CronCommandRoleExceededError',
           message: `Cron command '${key}' requires role '${required}', above the '${ceiling}' ceiling — admin-only commands can't run from a cron.`,
           metadata: {
@@ -285,6 +286,7 @@ export const cronPlugin: Plugin = {
       const result = z.object({ command: context.commands.envelopeSchema() }).safeParse({ command });
       if (!result.success) {
         throw context.createError({
+          kind: 'invalid',
           name: 'CronCommandInvalidError',
           message: `Invalid command for cron '${name}': ${describeIssues(result.error)}`,
           cause: result.error,
@@ -300,6 +302,7 @@ export const cronPlugin: Plugin = {
       handler: (cron) => {
         if (slice.get()[cron.name] !== undefined) {
           throw context.createError({
+            kind: 'conflict',
             name: 'CronAlreadyExistsError',
             message: `Cron '${cron.name}' already exists`,
             metadata: { name: cron.name },
@@ -334,6 +337,7 @@ export const cronPlugin: Plugin = {
         const existing = slice.get()[name];
         if (!existing) {
           throw context.createError({
+            kind: 'not-found',
             name: 'CronNotFoundError',
             message: `Cron '${name}' not found`,
             metadata: { name },
@@ -367,6 +371,7 @@ export const cronPlugin: Plugin = {
       handler: ({ name }) => {
         if (slice.get()[name] === undefined) {
           throw context.createError({
+            kind: 'not-found',
             name: 'CronNotFoundError',
             message: `Cron '${name}' not found`,
             metadata: { name },
@@ -387,6 +392,7 @@ export const cronPlugin: Plugin = {
         const existing = slice.get()[name];
         if (!existing) {
           throw context.createError({
+            kind: 'not-found',
             name: 'CronNotFoundError',
             message: `Cron '${name}' not found`,
             metadata: { name },
@@ -413,6 +419,7 @@ export const cronPlugin: Plugin = {
         const existing = slice.get()[name];
         if (!existing) {
           throw context.createError({
+            kind: 'not-found',
             name: 'CronNotFoundError',
             message: `Cron '${name}' not found`,
             metadata: { name },

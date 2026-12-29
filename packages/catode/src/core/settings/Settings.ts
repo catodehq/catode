@@ -38,6 +38,7 @@ function invalidSettings(
   cause: z.ZodError,
 ): Error {
   return createError({
+    kind: 'invalid',
     name: 'SettingsInvalidError',
     component: 'settings',
     message: `Invalid settings for '${plugin}': ${describeIssues(cause)}`,
@@ -48,6 +49,7 @@ function invalidSettings(
 
 function unknownSettings(plugin: string): Error {
   return createError({
+    kind: 'not-found',
     name: 'UnknownSettingsError',
     component: 'settings',
     message: `No settings registered for '${plugin}'`,

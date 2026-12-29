@@ -44,7 +44,10 @@ import {
   isAppError,
   plainMessage,
 } from '@/lib/errors';
-import type { AppError } from '@/lib/errors';
+import type {
+  AppError,
+  ErrorKind,
+} from '@/lib/errors';
 import { version } from '../../../package.json';
 import { API_PREFIX } from './apiPrefix';
 import { registerChangeStream } from './changeStream';
@@ -508,6 +511,7 @@ async function authorizeRequest(
   }
   throw decision.reason === 'unauthenticated'
     ? context.createError({
+        kind: 'unauthorized',
         name: 'UnauthorizedError',
         message: 'Authentication required',
         metadata: {
@@ -516,6 +520,7 @@ async function authorizeRequest(
         },
       })
     : context.createError({
+        kind: 'forbidden',
         name: 'AuthorizationForbiddenError',
         message: 'Insufficient role for this operation',
         metadata: {
@@ -639,12 +644,8 @@ function formatError(
   error: FastifyError | Error,
   reply: FastifyReply,
 ): unknown {
-  const fastifyStatus = (error as FastifyError).statusCode;
   if (isAppError(error)) {
-    const statusCode = appErrorStatusCode(
-      error,
-      fastifyStatus,
-    );
+    const statusCode = error.kind === undefined ? 500 : STATUS_OF_KIND[error.kind];
     const issues = causeIssues(error);
     reply.code(statusCode);
     return {
@@ -670,7 +671,7 @@ function formatError(
       },
     };
   }
-  const statusCode = fastifyStatus ?? 500;
+  const statusCode = (error as FastifyError).statusCode ?? 500;
   reply.code(statusCode);
   return {
     error: {
@@ -682,42 +683,13 @@ function formatError(
   };
 }
 
-function appErrorStatusCode(
-  error: AppError,
-  fastifyStatus: number | undefined,
-): number {
-  if (fastifyStatus !== undefined) {
-    return fastifyStatus;
-  }
-  const name = error.name;
-  if (name.endsWith('NotFoundError') || name.startsWith('Unknown')) {
-    return 404;
-  }
-  if (name.endsWith('UnauthorizedError')) {
-    return 401;
-  }
-  if (name.endsWith('ForbiddenError') || name.endsWith('RoleExceededError')) {
-    return 403;
-  }
-  if (
-    name.endsWith('AlreadyExistsError')
-    || name.endsWith('ConflictError')
-    || name === 'CommandRefusedError'
-  ) {
-    return 409;
-  }
-  if (
-    name.endsWith('InvalidError')
-    || name.endsWith('ArgsError')
-    || name.startsWith('Invalid')
-    || name.startsWith('Malformed')
-    || name === 'MissingDelayInputError'
-    || name === 'UntilInPastError'
-  ) {
-    return 400;
-  }
-  return 500;
-}
+const STATUS_OF_KIND: Record<ErrorKind, number> = {
+  'not-found': 404,
+  conflict: 409,
+  invalid: 400,
+  forbidden: 403,
+  unauthorized: 401,
+};
 
 function errorNameToCode(name: string): string {
   return name

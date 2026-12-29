@@ -25,6 +25,7 @@ export function registerScreenshotsRestRoutes(
     context.store.slice<ScreenshotsState>('screenshots').get() as ScreenshotsState;
 
   const notFound = (message: string) => context.createError({
+    kind: 'not-found',
     name: 'ScreenshotNotFoundError',
     message,
   });

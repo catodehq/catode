@@ -73,6 +73,7 @@ export function registerAuthRestRoutes(
       const client = accessSlice(context)[request.params.id];
       if (client === undefined) {
         throw context.createError({
+          kind: 'not-found',
           name: 'AccessClientNotFoundError',
           message: `Access client '${request.params.id}' not found`,
           metadata: { id: request.params.id },

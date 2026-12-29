@@ -99,6 +99,7 @@ export const managedChannelsPlugin: Plugin = {
       handler: (channel) => {
         if (slice.get()[channel.name] !== undefined) {
           throw context.createError({
+            kind: 'conflict',
             name: 'ChannelAlreadyExistsError',
             message: `Channel '${channel.name}' already exists`,
             metadata: { name: channel.name },
@@ -126,6 +127,7 @@ export const managedChannelsPlugin: Plugin = {
         const existing = slice.get()[name];
         if (!existing) {
           throw context.createError({
+            kind: 'not-found',
             name: 'ChannelNotFoundError',
             message: `Channel '${name}' not found`,
             metadata: { name },
@@ -154,6 +156,7 @@ export const managedChannelsPlugin: Plugin = {
       handler: ({ name }) => {
         if (slice.get()[name] === undefined) {
           throw context.createError({
+            kind: 'not-found',
             name: 'ChannelNotFoundError',
             message: `Channel '${name}' not found`,
             metadata: { name },
