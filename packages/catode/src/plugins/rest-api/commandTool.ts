@@ -35,10 +35,12 @@ export const commandTool: Tool = {
       ),
     (argv) => runOperation(
       ctx,
-      '/commands',
-      argv['name'],
       argv['args'],
       asJson(argv),
+      (
+        gateway,
+        args,
+      ) => gateway.commands.execute({ [argv['name']]: args }),
     ),
   ),
 };

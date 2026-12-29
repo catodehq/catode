@@ -9,7 +9,10 @@ import {
 } from '@/core/utils';
 import type { ZodType } from '@/core/zod';
 import { createError } from '@/lib/errors';
-import type { QueryMap } from '@catode/catode/wire';
+import type {
+  QueryArgsParameter,
+  QueryMap,
+} from '@catode/catode/wire';
 import type {
   QueryDefinition,
   QueryDescription,
@@ -18,10 +21,6 @@ import type {
 export type QueryRegistryOptions = {
   store: Store;
 };
-
-type QueryArgsParameter<K extends keyof QueryMap> = Record<string, never> extends QueryMap[K]['args']
-  ? [args?: QueryMap[K]['args']]
-  : [args: QueryMap[K]['args']];
 
 export type PluginQueryApi = Pick<QueryRegistry, 'register' | 'read' | 'describe' | 'getReadRole'>;
 

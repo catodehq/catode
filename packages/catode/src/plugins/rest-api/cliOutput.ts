@@ -8,6 +8,7 @@ import type {
 } from '@/cli';
 import { isPlainObject } from '@/core/utils';
 import type {
+  GatewayClient,
   GatewayRequest,
   GatewayResult,
 } from './client';
@@ -44,13 +45,12 @@ export async function runRequest(
   );
 }
 
-/** Sends one command or query to its RPC endpoint and prints the `result` of the response. */
+/** Runs one command or query with args given as JSON text and prints what it returned. */
 export async function runOperation(
   ctx: ToolContext,
-  path: '/commands' | '/queries',
-  name: string,
   rawArgs: string,
   json: boolean,
+  run: (gateway: GatewayClient, args: Record<string, unknown>) => Promise<GatewayResult>,
 ): Promise<void> {
   const args = parseJsonObject(
     rawArgs,
@@ -59,21 +59,11 @@ export async function runOperation(
   if (args === undefined) {
     return;
   }
-  const gateway = await gatewayClient(ctx.argv);
-  const response = await gateway.request(
-    path,
-    {
-      method: 'POST',
-      body: { [name]: args },
-    },
-  );
   await emit(
-    response.ok
-      ? {
-          ok: true,
-          data: (response.data as { result?: unknown }).result,
-        }
-      : response,
+    await run(
+      await gatewayClient(ctx.argv),
+      args,
+    ),
     json,
   );
 }
