@@ -1,0 +1,79 @@
+---
+title: Install and publish
+description: Install a plugin on a gateway, publish it on npm and update it.
+---
+
+## Install a plugin
+
+`catode plugins install` accepts a directory, a package file or the name of a package on npm:
+
+```sh
+catode plugins install ./catode-plugin-queue
+catode plugins install ./catode-plugin-queue-0.1.0.tgz
+catode plugins install catode-plugin-queue
+catode plugins install catode-plugin-queue@0.1.0
+```
+
+Restart the gateway to load the plugin:
+
+```sh
+catode gateway restart
+```
+
+You don't have to publish a plugin to use it. To install it on another computer, create a package file with `npm pack` and copy it there.
+
+A directory is copied when you install it. After a change, install it again. During development, use [`--link`](../create-a-plugin/#run-the-plugin) instead.
+
+| Command | Description |
+|---|---|
+| `catode plugins list` | Show the installed plugins, and why a plugin was not loaded |
+| `catode plugins update [package]` | Update plugins to the latest version |
+| `catode plugins disable <package>` | Keep the plugin installed, but don't load it |
+| `catode plugins enable <package>` | Load the plugin again |
+| `catode plugins remove <package>` | Uninstall the plugin |
+
+## Requirements for the package
+
+- The package is an ES module (`"type": "module"`) and its entry file exports `plugin`.
+- The entry file is JavaScript. [Compile TypeScript](../typescript-and-tests/#set-up-the-project) before you publish.
+- `files` contains everything that the plugin needs at run time, including its pages.
+- `@catode/catode` is in `peerDependencies`, not in `dependencies`. Otherwise the plugin can't be installed.
+- Other packages that the plugin uses are in `dependencies`. They are installed together with the plugin.
+
+To see which files the package contains, run:
+
+```sh
+npm pack --dry-run
+```
+
+## Supported versions of Catode
+
+The gateway checks the peer dependency when the plugin is installed and at every start. If its version isn't in the range, the plugin is not loaded.
+
+While the version of Catode is below 1.0, each minor release can change the plugin API. Use a range such as `~0.6.0`, which allows 0.6.0 and all later patch releases. After you have tested the plugin with a new minor release, extend the range:
+
+```json
+"peerDependencies": {
+  "@catode/catode": "~0.6.0 || ~0.7.0"
+}
+```
+
+## Publish on npm
+
+```sh
+npm publish
+```
+
+Users can then install the plugin by its package name. `catode update` and `catode plugins update` install new versions. Plugins that were installed with a version, from a file or from a directory are not updated.
+
+If you change the structure of a persistent slice in a new version, add a [migration](../state-and-commands/#change-the-structure-of-the-state).
+
+## Name conflicts
+
+A plugin can't be installed if one of these names is already in use:
+
+- the name of the plugin
+- the name of a tool or a resource
+- a path in the REST API. The paths `changes`, `commands`, `queries`, `resources` and `settings` are reserved.
+
+The names of commands, slices, events and content include the name of your plugin by convention. This prevents conflicts with other plugins.

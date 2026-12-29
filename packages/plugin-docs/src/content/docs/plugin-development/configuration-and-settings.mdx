@@ -1,0 +1,119 @@
+---
+title: Configuration and settings
+description: Add options to a plugin, and checks for catode doctor.
+---
+
+A plugin can have two kinds of options:
+
+| | Configuration | Settings |
+|---|---|---|
+| Changed in | The configuration file or with flags | The web UI or with a command |
+| Takes effect | After a restart of the gateway | Immediately |
+| Use it for | Addresses, ports, credentials, intervals | Preferences, for example a title or a channel |
+
+## Configuration
+
+Define the options as a [Zod](https://zod.dev/) object:
+
+```js
+const configSchema = z.object({
+  first: z.number().int().positive().default(1).meta({
+    title: 'First number',
+    description: 'Number that the queue starts with',
+  }),
+  last: z.number().int().positive().default(999).meta({
+    title: 'Last number',
+    description: 'Number after which the queue starts again',
+  }),
+});
+
+export const plugin = {
+  name: 'queue',
+  configSchema,
+  // …
+};
+```
+
+The options are in the section with the name of the plugin. Users set them in the configuration file or as flags:
+
+```json title="config.json"
+{
+  "queue": { "first": 100, "last": 199 }
+}
+```
+
+```sh
+npx catode gateway --queue.first 100 --queue.last 199
+```
+
+`context.config` contains the validated values, including defaults:
+
+```js
+handler: () => {
+  const { first, last } = context.config;
+  const current = queue.get().number;
+  const number = current < first || current >= last ? first : current + 1;
+  context.bus.emit('queue:called', { number });
+  return { number };
+},
+```
+
+Give every option a default value or make it optional, so that the plugin also starts without configuration. With an invalid value, the gateway doesn't start.
+
+The gateway adds the title and the description of each option to the [JSON Schema](../../administration/configuration/#editor-support) of the configuration file.
+
+## Checks
+
+`catode doctor` validates the configuration. For problems that the schema cannot find, add checks:
+
+```js
+checks: [
+  {
+    name: 'numbers',
+    run: ({ config }) => (config.first < config.last
+      ? { status: 'pass', message: `${config.first} to ${config.last}` }
+      : { status: 'fail', message: '`queue.first` must be lower than `queue.last`' }),
+  },
+],
+```
+
+```console
+$ npx catode doctor
+…
+  ✓ queue               numbers    1 to 999
+```
+
+The status is `pass`, `warn` or `fail`. With `fail`, the exit code of `catode doctor` is 1.
+
+A check can be asynchronous and has a time limit of 5 seconds. It receives `config`, `dataDir`, `deviceName` and `logger`. The gateway isn't started for the checks, so there are no commands and no state.
+
+## Settings
+
+Register the settings in `onRegister`. Every setting needs a default value or must be optional.
+
+```js
+const settings = context.settings.register(z.object({
+  title: z.string().default('Now serving').meta({
+    title: 'Title',
+    description: 'Text above the number',
+  }),
+}));
+
+settings.get().title; // 'Now serving'
+```
+
+The web UI shows a form for the settings of each plugin. Clients can also use the command [`settings:set`](../../reference/commands/#settings:set):
+
+```sh
+npx catode command settings:set '{"plugin":"queue","patch":{"title":"Next, please"}}'
+```
+
+To react to a change, subscribe to it. This updates the channel when the title changes:
+
+```js
+context.onCleanup(settings.subscribe((values) => values.title, provideChannels));
+```
+
+`onRegister` creates `settings`, and `onStart` uses it. Declare the variable outside of both functions, or create the plugin object in a function.
+
+For a setting that contains the name of a channel, use `channelRefSchema` from `@catode/catode`. The web UI then shows a list of channels.

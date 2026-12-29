@@ -53,6 +53,19 @@ export default defineConfig({
           ],
         },
         {
+          label: 'Plugin development',
+          items: [
+            'plugin-development/create-a-plugin',
+            'plugin-development/plugin-structure',
+            'plugin-development/state-and-commands',
+            'plugin-development/configuration-and-settings',
+            'plugin-development/display-content',
+            'plugin-development/api-cli-and-web-ui',
+            'plugin-development/typescript-and-tests',
+            'plugin-development/publishing',
+          ],
+        },
+        {
           label: 'Architecture',
           items: [
             'architecture/overview',

@@ -1,0 +1,136 @@
+---
+title: Display content
+description: Serve web pages from a plugin, provide channels and show layers on top of the layouts.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+A plugin can display content in two ways:
+
+- A **channel** is assigned to an output by a user or a command, like every other channel. Use it for content that users choose.
+- A **layer** is shown on top of the layouts on all displays, for as long as the plugin provides it. Use it for content that must be visible regardless of what is displayed, for example a warning.
+
+## Serve files
+
+If the plugin contains its own pages, serve them in `onRegister`:
+
+```js
+import { fileURLToPath } from 'node:url';
+import { serveDirectory } from '@catode/catode';
+
+const PAGE = fileURLToPath(new URL('./page/', import.meta.url));
+
+context.content.mount((app) => serveDirectory(app, PAGE));
+```
+
+The gateway serves the files under `/content/<plugin>/`, on the address that the renderers connect to. While you work on a page, you can open it in a browser, for example at `http://127.0.0.1:5100/content/queue/`.
+
+Pages load their own scripts, styles and images with relative URLs. Files whose names start with a dot are not served.
+
+<Aside type="caution">
+  Anyone who can reach this address can read these files without a token. Don't put secrets in them.
+</Aside>
+
+For content that is generated, define routes instead. `app` is a [Fastify](https://fastify.dev/) instance:
+
+```js
+context.content.mount(async (app) => {
+  await serveDirectory(app, PAGE);
+  app.get('/today.json', async () => ({ date: new Date().toDateString() }));
+});
+```
+
+## Provide channels
+
+Add `channels` to `dependencies`, and provide the channels in `onStart`:
+
+```js
+context.methods.channels.provide(context, [
+  { name: 'board', url: 'index.html', env: { number: 8 } },
+  { name: 'website', url: 'https://example.com' },
+]);
+```
+
+A channel is available as `<plugin>:<name>`, here `queue:board` and `queue:website`. `url` is either a complete URL or relative to the files that the plugin serves.
+
+The other options are the same as for channels that users create, for example `env`, `css`, `script` and `interactive`. See [Customizing channels](../../concepts/customizing-channels/).
+
+### Update a channel
+
+The list always contains all channels of the plugin. To change a channel, call `provide` again with the complete list. Channels that are missing from the new list are removed.
+
+If only `env` has changed, the page isn't reloaded. It receives the new values through `onChannelUpdate`. This is the simplest way to send data to a page: subscribe to the state and call `provide` on each change, as in [Create a plugin](../create-a-plugin/#write-the-plugin).
+
+## Show a layer
+
+Add `layers` to `dependencies`. This example shows a banner at the bottom of the display while the queue is active, and removes it when the queue is reset:
+
+```js
+const provideLayers = () => {
+  context.methods.layers.provide(context, queue.get().number === 0 ? [] : [
+    { name: 'banner', page: 'banner.html', y: 85, height: 15, slices: ['queue'] },
+  ]);
+};
+```
+
+| Property | Description |
+|---|---|
+| `name` | Name of the layer. It is shown as `<plugin>:<name>`. |
+| `page` or `channel` | A page of the plugin, or the name of a channel |
+| `level` | Position in the [stacking order](../../concepts/channels-outputs-layouts/#layers): `normal` (default), `cover` or `alert` |
+| `order` | Position among the layers of the same level |
+| `x`, `y`, `width`, `height` | Position and size in percent of the display. By default, the layer covers the whole display. |
+| `background` | CSS color behind the content. By default, the layer is transparent. |
+| `interactive` | `true` lets the layer receive mouse and touch input |
+| `env` | Values for the page |
+| `slices` | Slices that the page can read |
+
+As with channels, each call replaces all layers of the plugin.
+
+### Read the state in a layer
+
+The page of a layer receives its data as a message, when it is loaded and after every change:
+
+```html title="page/banner.html"
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  body {
+    margin: 0;
+    padding: 0 4vw;
+    background: #b3261e;
+    color: white;
+    font: bold 60vh/100vh sans-serif;
+  }
+</style>
+<div id="text"></div>
+<script>
+  window.addEventListener('message', (event) => {
+    if (event.source !== window.parent) {
+      return;
+    }
+    const { env, state } = event.data;
+    document.getElementById('text').textContent = `Number ${state.queue.number}`;
+  });
+</script>
+```
+
+- `env` contains the values of the layer.
+- `state` contains the slices that are listed in `slices`.
+
+The gateway only sends slices to the renderers if a plugin allows it. List your own slices in `rendererSlices`:
+
+```js
+export const plugin = {
+  name: 'queue',
+  dependencies: ['channels', 'layers'],
+  rendererSlices: ['queue'],
+  // …
+};
+```
+
+This also makes the slice available to every renderer, so don't list slices that contain secrets.
+
+<Aside type="note">
+  This only applies to `page`. A layer that shows a `channel` uses `onChannelUpdate`, like the channel does on an output.
+</Aside>

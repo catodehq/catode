@@ -1,0 +1,206 @@
+---
+title: Create a plugin
+description: Write a plugin that shows a queue number on the display, and run it on your computer.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Arrow from '@/components/diagram/Arrow.astro';
+import Box from '@/components/diagram/Box.astro';
+import Drawing from '@/components/diagram/Drawing.astro';
+import Figure from '@/components/diagram/Figure.astro';
+
+A plugin is an npm package that runs inside the gateway. It can add commands, store data, provide channels and extend the REST API, the CLI and the web UI. The [built-in plugins](../../reference/plugins/) use the same API.
+
+You don't need a plugin to show a web page. [Create a channel](../../getting-started/quick-start/) for it instead. A plugin is useful if you want to add your own logic, for example to connect Catode to another system.
+
+On this page, you create a plugin for a waiting room. It shows the number that is served now, and the command `queue:next` calls the next number.
+
+## Requirements
+
+- Node.js 22 or later and npm
+- Optional: a [renderer](../../getting-started/installation/#install-the-renderer) on the same computer, to see the result on a display
+
+If a gateway is already running on this computer, stop it with `catode gateway stop`. The development gateway uses the same ports.
+
+## Create the package
+
+Create a directory with this `package.json`:
+
+```json title="package.json"
+{
+  "name": "catode-plugin-queue",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": "./index.js",
+  "files": ["index.js", "page"],
+  "peerDependencies": {
+    "@catode/catode": "~0.6.0"
+  },
+  "devDependencies": {
+    "@catode/catode": "~0.6.0"
+  }
+}
+```
+
+The peer dependency states which versions of Catode the plugin works with. The development dependency installs Catode in the plugin's directory, so that you can run a gateway for testing.
+
+```sh
+npm install
+```
+
+## Write the plugin
+
+The package exports an object named `plugin`:
+
+```js title="index.js"
+import { fileURLToPath } from 'node:url';
+import { createReducer, serveDirectory, z } from '@catode/catode';
+
+const PAGE = fileURLToPath(new URL('./page/', import.meta.url));
+
+export const plugin = {
+  name: 'queue',
+  dependencies: ['channels'],
+
+  onRegister(context) {
+    // Serve the files in page/ to the renderers.
+    context.content.mount((app) => serveDirectory(app, PAGE));
+
+    // Store the current number. It is kept when the gateway restarts.
+    const queue = context.store.register({
+      name: 'queue',
+      initialState: { number: 0 },
+      persistent: true,
+      stateSchema: z.object({ number: z.number() }),
+      reducer: createReducer({
+        'queue:called': (state, { number }) => {
+          state.number = number;
+        },
+      }),
+    });
+
+    context.commands.register({
+      name: 'queue:next',
+      description: 'Call the next number',
+      schema: z.object({}),
+      handler: () => {
+        const number = queue.get().number + 1;
+        context.bus.emit('queue:called', { number });
+        return { number };
+      },
+    });
+  },
+
+  onStart(context) {
+    const queue = context.store.slice('queue');
+
+    // Provide the channel queue:board, with the current number in its env.
+    const provideChannels = () => {
+      context.methods.channels.provide(context, [
+        { name: 'board', url: 'index.html', env: { number: queue.get().number } },
+      ]);
+    };
+
+    provideChannels();
+    context.onCleanup(queue.subscribe((state) => state.number, provideChannels));
+  },
+};
+```
+
+## Write the page
+
+The channel shows this page. It receives the number through [`onChannelUpdate`](../../concepts/customizing-channels/#pass-values-to-a-page), like the page of any other channel:
+
+```html title="page/index.html"
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  body {
+    display: grid;
+    height: 100vh;
+    margin: 0;
+    place-content: center;
+    background: #10243e;
+    color: white;
+    font-family: sans-serif;
+    text-align: center;
+  }
+  #title { font-size: 8vh; }
+  #number { font-size: 40vh; font-weight: bold; line-height: 1; }
+</style>
+<div id="title">Now serving</div>
+<div id="number"></div>
+<script>
+  window.onChannelUpdate = ({ env }) => {
+    document.getElementById('number').textContent = env.number;
+  };
+</script>
+```
+
+## Run the plugin
+
+1. Install the plugin in the development gateway and start it. `npx catode` uses the Catode version from `node_modules`, and stores its data in the directory `data`.
+
+   ```sh
+   npx catode plugins install --link .
+   npx catode gateway
+   ```
+
+2. In a second terminal, run the command of the plugin:
+
+   ```console
+   $ npx catode command queue:next '{}'
+   number: 1
+   ```
+
+3. Show the channel. If the renderer isn't running yet, start it with `catode renderer`.
+
+   ```sh
+   npx catode command outputs:display '{"output":"main","channel":"queue:board"}'
+   ```
+
+Run `queue:next` again. The number on the display changes without reloading the page.
+
+Without a renderer, `npx catode channels list` shows the channel and its current `env`.
+
+## How it works
+
+<Figure label="From the command to the display">
+  <Drawing width={800} height={230} label="The command queue:next runs its handler. The handler emits the event queue:called. The reducer stores the number in the slice queue. The subscription provides the channel queue:board with the new number, and the renderer passes it to the page.">
+    <Box x={8} y={16} width={150} kind="command" title="queue:next" notes={['command']} />
+    <Arrow points={[[158, 43], [218, 43]]} kind="command" />
+    <Box x={218} y={16} width={150} title="Handler" notes={['number + 1']} />
+    <Arrow points={[[368, 43], [428, 43]]} kind="event" />
+    <Box x={428} y={16} width={150} kind="event" title="queue:called" notes={['event']} />
+    <Arrow points={[[578, 43], [638, 43]]} kind="event" />
+    <Box x={638} y={16} width={154} title="Reducer" notes={['state.number = …']} />
+    <Arrow points={[[715, 70], [715, 156]]} kind="state" />
+    <Box x={638} y={156} width={154} kind="state" title="Slice queue" notes={['{ number: 1 }']} />
+    <Arrow points={[[638, 183], [578, 183]]} kind="state" />
+    <Box x={428} y={156} width={150} title="Subscription" notes={['provideChannels']} />
+    <Arrow points={[[428, 183], [368, 183]]} kind="state" />
+    <Box x={218} y={156} width={150} kind="state" title="queue:board" notes={['channel with env']} />
+    <Arrow points={[[218, 183], [158, 183]]} kind="state" />
+    <Box x={8} y={156} width={150} title="Page" notes={['onChannelUpdate']} />
+  </Drawing>
+</Figure>
+
+The command handler doesn't change the state itself. It emits an event, and the reducer updates the state. The plugin subscribes to its own state and updates the channel whenever the number changes.
+
+## Change the plugin
+
+With `--link`, the gateway loads the plugin directly from your directory:
+
+- After a change to `index.js`, restart the gateway.
+- After a change to a file in `page/`, reload the page, for example by displaying another channel and then `queue:board` again.
+
+<Aside type="note">
+  `--link` only works with `npx catode` in the plugin's directory. To use the plugin in a normal installation, [install it](../publishing/) without `--link`.
+</Aside>
+
+## Next steps
+
+- [Plugin structure](../plugin-structure/): the parts of a plugin and when they run.
+- [State and commands](../state-and-commands/): slices, commands, events, queries and timers.
+- [Display content](../display-content/): channels and layers.
+- [TypeScript and tests](../typescript-and-tests/): set up a project with type checking and tests.

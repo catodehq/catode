@@ -1,0 +1,246 @@
+---
+title: State and commands
+description: Store data, and add commands, events, queries and timers to a plugin.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+The examples on this page extend the plugin from [Create a plugin](../create-a-plugin/).
+
+## State
+
+A plugin stores its data in slices. Register each slice in `onRegister`:
+
+```js
+const queue = context.store.register({
+  name: 'queue',
+  initialState: { number: 0 },
+  persistent: true,
+  stateSchema: z.object({ number: z.number() }),
+  reducer: createReducer({
+    'queue:called': (state, { number }) => {
+      state.number = number;
+    },
+  }),
+});
+```
+
+| Property | Description |
+|---|---|
+| `name` | Name of the slice. Use the plugin name, or a name that starts with it. |
+| `initialState` | State before the first event |
+| `persistent` | `true` saves the slice to disk. `false` resets it at each start, for example for the status of a connection. |
+| `stateSchema` | Schema of the state. It is required for persistent slices and used to check the saved file. |
+| `reducer` | Functions that change the state, one for each event |
+
+Import `z` from `@catode/catode`. It is [Zod](https://zod.dev/), in the version that the gateway uses.
+
+A reducer function receives the state and the payload of the event. You can modify `state` directly. The store creates a new state from your changes.
+
+### Read and subscribe
+
+`register` returns a handle. `context.store.slice('queue')` returns the same handle in other functions, and also gives access to the slices of other plugins.
+
+```js
+queue.get();                  // { number: 7 }
+queue.select((s) => s.number); // 7
+
+const unsubscribe = queue.subscribe(
+  (state) => state.number,
+  (next, previous) => context.logger.info({ next, previous }, 'number changed'),
+);
+context.onCleanup(unsubscribe);
+```
+
+The second function runs when the value that the first function returns has changed.
+
+### Change the structure of the state
+
+If a new version of your plugin stores its data differently, increase `version` and add a migration. This example renames `current` to `number`:
+
+```js
+context.store.register({
+  name: 'queue',
+  version: 2,
+  migrations: {
+    1: (state) => ({ number: state.current }),
+  },
+  // …
+});
+```
+
+The key is the version that the migration starts from. The first version is `1`. Keep the old migrations, because users can skip releases of your plugin.
+
+## Commands
+
+Commands are the actions of a plugin. Every command is available in the REST API, the CLI, over MQTT, and in schedules, scripts and webhooks.
+
+```js
+context.commands.register({
+  name: 'queue:set',
+  description: 'Call a specific number',
+  schema: z.object({
+    number: z.number().int().positive(),
+  }),
+  handler: ({ number }) => {
+    context.bus.emit('queue:called', { number });
+  },
+});
+```
+
+| Property | Description |
+|---|---|
+| `name` | `<plugin>:<verb>` |
+| `description` | Help text |
+| `schema` | Schema of the arguments. Unknown arguments are rejected. |
+| `handler` | Function that runs the command. It can be asynchronous. |
+| `requiredRole` | [Role](../../administration/remote-access/#roles) that a client needs: `viewer`, `operator` (default) or `admin` |
+
+The handler can return a result, which must be valid JSON. The client receives the result:
+
+```console
+$ npx catode command queue:next '{}'
+number: 8
+```
+
+### Run a command
+
+Use `cmd` to create a command and `execute` to run it. This example shows a [notification](../../reference/commands/#notifications:show):
+
+```js
+import { cmd } from '@catode/catode';
+
+await context.commands.execute(cmd('notifications:show', {
+  title: 'The queue is closed',
+  duration: '30s',
+}));
+```
+
+Add the plugin that owns the command to `dependencies`. Roles don't apply to commands that a plugin runs.
+
+### Reject a command of another plugin
+
+A guard can prevent a command from running. It returns the reason, or `undefined` to allow the command:
+
+```js
+context.commands.guard('managed-channels:delete', ({ name }) => (
+  name === 'waiting-room' ? 'the queue plugin uses this channel' : undefined
+));
+```
+
+```console
+$ npx catode managed-channels delete waiting-room
+error: Refused: the queue plugin uses this channel
+```
+
+## Events
+
+Events report that something has happened. They are the only way to change the state. Name them `<plugin>:<past participle>`, for example `queue:called`.
+
+```js
+context.bus.emit('queue:called', { number: 8 });
+```
+
+You can listen to the events of any plugin:
+
+```js
+const onDisplayed = ({ output, channel }) => {
+  context.logger.info({ output, channel }, 'channel displayed');
+};
+context.bus.on('outputs:displayed', onDisplayed);
+context.onCleanup(() => context.bus.off('outputs:displayed', onDisplayed));
+```
+
+<Aside type="note">
+  Event handlers run before the reducers. In a handler, the state doesn't contain the change yet. To react to new data, [subscribe to the slice](#read-and-subscribe) instead.
+</Aside>
+
+Clients don't receive events. The REST API notifies them of [changed slices](../../architecture/command-processing/#change-notifications).
+
+## Queries
+
+A query gives clients read access to data that is calculated from the state:
+
+```js
+context.queries.register({
+  name: 'queue:recent',
+  description: 'The numbers that were called last',
+  slices: ['queue'],
+  schema: z.object({ count: z.number().int().positive().default(3) }),
+  select: ({ queue }, { count }) => (
+    Array.from({ length: Math.min(count, queue.number) }, (_, index) => queue.number - index)
+  ),
+});
+```
+
+`select` receives only the slices that are listed in `slices`, and the arguments. It must not be asynchronous. `readRole` sets the required role, with `viewer` as the default.
+
+```console
+$ npx catode query queue:recent '{"count":2}'
+- 8
+- 7
+```
+
+To make a slice available as it is, use a [resource](../api-cli-and-web-ui/#resources) instead.
+
+## Timers
+
+The scheduler runs a command after a delay. Unlike `setTimeout`, a timer can continue after a restart of the gateway. This command resets the queue immediately, or later if `duration` or `until` is set:
+
+```js
+import { cmd, resolveDelayMs, withOptionalDelay, z } from '@catode/catode';
+
+context.commands.register({
+  name: 'queue:reset',
+  description: 'Reset the queue. Set `duration` or `until` to reset it later.',
+  requiredRole: 'admin',
+  schema: withOptionalDelay({}),
+  handler: ({ duration, until }) => {
+    if (duration === undefined && until === undefined) {
+      context.bus.emit('queue:called', { number: 0 });
+      return;
+    }
+    context.scheduler.scheduleOnce({
+      id: 'queue:reset',
+      delayMs: resolveDelayMs({ duration, until }),
+      command: cmd('queue:reset', {}),
+      persistence: 'catchup',
+    });
+  },
+});
+```
+
+```sh
+npx catode command queue:reset '{"until":"18:00"}'
+```
+
+`persistence` controls what happens when the gateway restarts:
+
+| Value | Description |
+|---|---|
+| `memory` | The timer is discarded. |
+| `persistent` | The timer continues. If its time has passed while the gateway was stopped, it is discarded. |
+| `catchup` | The timer continues. If its time has passed, the command runs at startup. |
+
+A new timer replaces the timer with the same `id`. `context.scheduler.cancel(id)` cancels it.
+
+For repeated actions, use `setInterval` with a [cleanup function](../plugin-structure/#clean-up), or let users create a [schedule](../../reference/plugins/) for your command.
+
+## Errors
+
+Throw errors with `context.createError`. The client receives the message, and the end of the name determines the HTTP status:
+
+```js
+throw context.createError({
+  name: 'DeskNotFoundError',
+  message: `Desk '${name}' not found`,
+});
+```
+
+| Name | HTTP status |
+|---|---|
+| `…InvalidError`, `Invalid…` | 400 |
+| `…ForbiddenError` | 403 |
+| `…NotFoundError` | 404 |
+| `…AlreadyExistsError` | 409 |
+| Other names | 500 |

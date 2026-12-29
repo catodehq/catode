@@ -1,0 +1,160 @@
+---
+title: TypeScript and tests
+description: Set up a plugin project with TypeScript, declare the types of commands and events, and write tests.
+---
+
+`@catode/catode` includes type declarations. With TypeScript, the arguments of commands and the payloads of events are checked, including those of the built-in plugins.
+
+## Set up the project
+
+Install the tools:
+
+```sh
+npm install --save-dev typescript tsup vitest @types/node
+```
+
+Move the code to `src/index.ts` and change `package.json`, so that the package contains the compiled files:
+
+```json title="package.json (changes)"
+{
+  "exports": "./dist/index.js",
+  "files": ["dist", "page"],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prepack": "npm run build"
+  }
+}
+```
+
+```ts title="tsup.config.ts"
+import { defineConfig } from 'tsup';
+
+export default defineConfig({
+  entry: ['src/index.ts'],
+  format: 'esm',
+  external: ['@catode/catode'],
+});
+```
+
+```json title="tsconfig.json"
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": ["src"]
+}
+```
+
+`@catode/catode` must be external. The plugin has to use the same instance as the gateway, not a copy of its own.
+
+The path to the page directory is now relative to `dist/index.js`:
+
+```ts
+const PAGE = fileURLToPath(new URL('../page/', import.meta.url));
+```
+
+During development, run `npm run dev` and restart the gateway after a change.
+
+## Type the plugin
+
+The type parameter of `Plugin` is the type of the configuration, and the type parameter of `register` is the type of the state:
+
+```ts
+import type { Plugin } from '@catode/catode';
+
+type QueueConfig = z.infer<typeof configSchema>;
+type QueueState = { number: number };
+
+export const plugin: Plugin<QueueConfig> = {
+  name: 'queue',
+  configSchema,
+
+  onRegister(context) {
+    const queue = context.store.register<QueueState>({
+      // …
+      reducer: createReducer<QueueState>({ /* … */ }),
+    });
+  },
+};
+```
+
+## Declare commands and events
+
+Add your commands, events, queries and methods to the types of Catode. Without these declarations, the compiler doesn't know their names and reports an error.
+
+```ts
+declare module '@catode/catode' {
+  interface EventMap {
+    'queue:called': { number: number };
+  }
+  interface MethodMap {
+    queue: { currentNumber: () => number };
+  }
+}
+
+declare module '@catode/catode/wire' {
+  interface CommandMap {
+    'queue:next': { args: Record<string, never>; result: { number: number } };
+    'queue:set': { args: { number: number } };
+  }
+  interface QueryMap {
+    'queue:recent': { args: { count?: number }; result: number[] };
+  }
+  interface RendererStateMap {
+    queue: QueueState;
+  }
+}
+```
+
+| Interface | Content |
+|---|---|
+| `EventMap` | Payload of each event |
+| `MethodMap` | Methods from `provideMethods`, by plugin name |
+| `CommandMap` | Arguments and result of each command |
+| `QueryMap` | Arguments and result of each query |
+| `RendererStateMap` | Slices in `rendererSlices` |
+
+Use `interface`, not `type`. Only interfaces can be extended.
+
+## Write tests
+
+`@catode/catode/testing` provides a test environment with a store, commands and events. It doesn't open ports, and uses a temporary data directory.
+
+```ts title="src/index.test.ts"
+import { afterEach, expect, it } from 'vitest';
+import { cmd } from '@catode/catode';
+import { createTestHarness } from '@catode/catode/testing';
+import type { TestHarness } from '@catode/catode/testing';
+import { plugin } from './index';
+
+let harness: TestHarness;
+
+afterEach(() => harness.cleanup());
+
+it('calls the next number', async () => {
+  harness = await createTestHarness({
+    plugins: [plugin],
+    configRaw: { queue: { first: 100 } },
+  });
+  await plugin.onRegister?.(harness.pluginContextFor('queue'));
+
+  const result = await harness.commands.execute(cmd('queue:next', {}));
+
+  expect(result).toEqual({ number: 100 });
+  expect(harness.store.slice('queue').get()).toEqual({ number: 100 });
+});
+```
+
+- `plugins` validates the configuration in `configRaw` against the schema of each plugin.
+- The test environment doesn't call the functions of the plugin. Call `onRegister` yourself, and `onStart` if the test needs it.
+- `cleanup` stops all timers and deletes the data directory.
+
+The harness also has `bus`, `queries`, `methods`, `settings` and `scheduler`.
