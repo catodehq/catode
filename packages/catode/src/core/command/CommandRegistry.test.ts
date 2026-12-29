@@ -20,8 +20,20 @@ declare module '@catode/catode/wire' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface CommandMap {
     'test:entry-without-args-key': { name: string };
+    'test:show': {
+      args: {
+        id: string;
+        note?: string;
+      };
+      result: { id: string };
+    };
   }
 }
+
+const showSchema = z.object({
+  id: z.string(),
+  note: z.string().optional(),
+});
 
 describe(
   'CommandRegistry',
@@ -160,18 +172,51 @@ describe(
         const registry = new CommandRegistry();
         registry.register({
           name: 'outputs:refresh',
-          schema: z.object({}),
+          schema: z.object({ output: z.string() }),
           // @ts-expect-error -- the entry declares no result
           handler: () => ({ refreshed: true }),
         });
         registry.register({
-          name: 'notifications:show',
-          schema: z.object({}),
+          name: 'test:show',
+          schema: showSchema,
           // @ts-expect-error -- the entry declares `{ id: string }`
           handler: () => ({ id: 5 }),
         });
-        await expect(registry.execute({ 'outputs:refresh': {} })).resolves.toEqual({ refreshed: true });
-        await expect(registry.execute({ 'notifications:show': {} })).resolves.toEqual({ id: 5 });
+        await expect(registry.execute({ 'outputs:refresh': { output: 'main' } })).resolves.toEqual({ refreshed: true });
+        await expect(registry.execute({ 'test:show': { id: 'drill' } })).resolves.toEqual({ id: 5 });
+      },
+    );
+
+    it(
+      'checks at compile time that the schema of a command in CommandMap takes what the entry declares',
+      () => {
+        const handler = () => ({ id: 'drill' });
+        new CommandRegistry().register({
+          name: 'test:show',
+          // @ts-expect-error -- the entry declares `id`, this schema takes `di`
+          schema: z.object({
+            di: z.string(),
+            note: z.string().optional(),
+          }),
+          handler,
+        });
+        new CommandRegistry().register({
+          name: 'test:show',
+          // @ts-expect-error -- this schema requires `desk`, which the entry does not declare
+          schema: showSchema.extend({ desk: z.string() }),
+          handler,
+        });
+        new CommandRegistry().register({
+          name: 'test:show',
+          // @ts-expect-error -- the entry declares `note`, which this schema does not take
+          schema: z.object({ id: z.string() }),
+          handler,
+        });
+        new CommandRegistry().register({
+          name: 'test:show',
+          schema: showSchema.extend({ desk: z.string().default('front') }),
+          handler,
+        });
       },
     );
 
@@ -200,8 +245,8 @@ describe(
       async () => {
         const registry = new CommandRegistry();
         registry.register({
-          name: 'notifications:show',
-          schema: z.object({ id: z.string() }),
+          name: 'test:show',
+          schema: showSchema,
           handler: ({ id }) => ({ id }),
         });
         registry.register({
@@ -210,7 +255,7 @@ describe(
           handler: () => undefined,
         });
         const shown = await registry.execute(cmd(
-          'notifications:show',
+          'test:show',
           { id: 'drill' },
         ));
         expectTypeOf(shown).toEqualTypeOf<{ id: string }>();
@@ -224,7 +269,7 @@ describe(
         expectTypeOf<CommandResult<'notifications:show' | 'outputs:refresh'>>().toEqualTypeOf<{ id: string } | void>();
         expectTypeOf<CommandArgs<'outputs:refresh' | 'outputs:cancel-flash'>>().toEqualTypeOf<{ output: string }>();
 
-        const name: string = 'notifications:'.concat('show');
+        const name: string = 'test:'.concat('show');
         const dynamic = await registry.execute(cmd(
           name,
           { id: 'drill' },
@@ -316,7 +361,10 @@ describe(
         const registry = new CommandRegistry();
         registry.register({
           name: 'lock',
-          schema: z.object({}),
+          schema: z.object({
+            duration: z.string().optional(),
+            until: z.string().optional(),
+          }),
           handler: () => undefined,
         });
         await expect(registry.execute({ lock: '5m' } as unknown as Record<string, unknown>)).rejects.toThrow(/must be a plain object/);

@@ -9,7 +9,10 @@ import { z } from 'zod';
 import { createReducer } from '@/core/storage';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
-import { parseQuery } from './QueryRegistry';
+import {
+  parseQuery,
+  QueryRegistry,
+} from './QueryRegistry';
 
 type Room = {
   name: string;
@@ -453,6 +456,54 @@ describe(
         expect(harness.queries.getReadRole('vault:secret')).toBe('admin');
         expect(harness.queries.getReadRole('rooms:free')).toBe('viewer');
         expect(harness.queries.getReadRole('rooms:nope')).toBe('viewer');
+      },
+    );
+
+    it(
+      'checks at compile time that the schema of a query in QueryMap takes what the entry declares',
+      () => {
+        new QueryRegistry({ store: harness.store }).register({
+          name: 'channels:get',
+          slices: ['rooms'],
+          // @ts-expect-error -- the entry declares `name`, this schema takes `nmae`
+          schema: z.object({ nmae: z.string() }),
+          select: (_state: { rooms: RoomsState }) => undefined,
+        });
+        new QueryRegistry({ store: harness.store }).register({
+          name: 'channels:get',
+          slices: ['rooms'],
+          // @ts-expect-error -- this schema requires `provider`, which the entry does not declare
+          schema: z.object({
+            name: z.string(),
+            provider: z.string(),
+          }),
+          select: (_state: { rooms: RoomsState }) => undefined,
+        });
+      },
+    );
+
+    it(
+      'checks at compile time what select returns for a query in QueryMap',
+      () => {
+        new QueryRegistry({ store: harness.store }).register({
+          name: 'channels:get',
+          slices: ['rooms'],
+          schema: z.object({ name: z.string() }),
+          // @ts-expect-error -- the entry declares a channel or nothing, not a number
+          select: (
+            { rooms }: { rooms: RoomsState },
+            { name },
+          ) => rooms[name]?.floor,
+        });
+        new QueryRegistry({ store: harness.store }).register({
+          name: 'rooms:floor-of',
+          slices: ['rooms'],
+          schema: z.object({ name: z.string() }),
+          select: (
+            { rooms }: { rooms: RoomsState },
+            { name },
+          ) => rooms[name],
+        });
       },
     );
 

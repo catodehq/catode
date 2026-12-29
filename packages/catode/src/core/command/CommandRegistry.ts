@@ -17,6 +17,7 @@ import type {
   Command,
   CommandDefinition,
   CommandGuard,
+  CommandSchemaCheck,
   ExecuteOptions,
 } from './types';
 
@@ -39,7 +40,7 @@ export class CommandRegistry {
   private readonly definitions = new Map<string, CommandDefinition>();
   private readonly guards = new Map<string, CommandGuard[]>();
 
-  register<S extends z.ZodType, N extends string>(definition: CommandDefinition<S, N>): void {
+  register<S extends z.ZodType, N extends string>(definition: CommandDefinition<S, N> & { schema: CommandSchemaCheck<S, N> }): void {
     if (this.definitions.has(definition.name)) {
       throw createError({
         name: 'CommandAlreadyRegisteredError',

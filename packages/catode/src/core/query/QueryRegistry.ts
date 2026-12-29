@@ -13,6 +13,7 @@ import type { QueryMap } from '@catode/catode/wire';
 import type {
   QueryDefinition,
   QueryDescription,
+  QuerySchemaCheck,
 } from './types';
 
 export type QueryRegistryOptions = {
@@ -35,7 +36,7 @@ export class QueryRegistry {
     this.store = options.store;
   }
 
-  register<State extends Record<string, unknown>, S extends ZodType>(definition: QueryDefinition<State, S>): void {
+  register<State extends Record<string, unknown>, S extends ZodType, N extends string>(definition: QueryDefinition<State, S, N> & { schema: QuerySchemaCheck<S, N> }): void {
     this.add(definition);
   }
 
@@ -52,8 +53,8 @@ export class QueryRegistry {
     };
   }
 
-  private add<State extends Record<string, unknown>, S extends ZodType>(
-    definition: QueryDefinition<State, S>,
+  private add<State extends Record<string, unknown>, S extends ZodType, N extends string>(
+    definition: QueryDefinition<State, S, N>,
     owner?: string,
   ): void {
     if (this.definitions.has(definition.name)) {
