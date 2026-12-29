@@ -177,11 +177,7 @@ httpRoutes: (app, context) => {
     return String(context.store.slice<QueueState>('queue').get().number);
   });
 
-  app.post(
-    '/next',
-    { config: { command: 'queue:next' } },
-    async () => context.commands.execute(cmd('queue:next', {})),
-  );
+  app.post('/next', async (request) => request.commands.execute(cmd('queue:next', {})));
 },
 ```
 
@@ -190,7 +186,9 @@ $ curl http://127.0.0.1:5040/api/v1/queue/number.txt
 8
 ```
 
-`config` sets who can use a route:
+Run commands with `request.commands.execute`. It checks whether the client is allowed to run the command, and responds with an error if it isn't. `context.commands.execute` doesn't check this. In a route, it would let clients run commands that their role doesn't allow.
+
+The option `config` sets who can use the route itself, for example `app.get('/number.txt', { config: { public: true } }, …)`:
 
 | `config` | Required role |
 |---|---|

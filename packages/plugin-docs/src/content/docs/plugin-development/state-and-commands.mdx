@@ -236,7 +236,7 @@ context.commands.register({
       return;
     }
     context.scheduler.scheduleOnce({
-      id: 'queue:reset',
+      id: 'reset',
       delayMs: resolveDelayMs({ duration, until }),
       command: cmd('queue:reset', {}),
       persistence: 'catchup',
@@ -257,7 +257,7 @@ npx catode command queue:reset '{"until":"18:00"}'
 | `persistent` | The timer continues. If its time has passed while the gateway was stopped, it is discarded. |
 | `catchup` | The timer continues. If its time has passed, the command runs at startup. |
 
-A new timer replaces the timer with the same `id`. `context.scheduler.cancel(id)` cancels it.
+A new timer replaces the timer with the same `id`. `context.scheduler.cancel(id)` cancels it. The IDs belong to your plugin, so they can't conflict with the timers of other plugins.
 
 For repeated actions, use `setInterval` with a [cleanup function](../plugin-structure/#clean-up), or let users create a [schedule](../../reference/plugins/) for your command.
 
