@@ -38,10 +38,65 @@ const commands = [
 <display-demo class="not-content">
   <div class="stage">
     <div class="screen" role="img" aria-label="Simulated display">
-      <div class="area main"><span data-channel="main"></span><small>output: main</small></div>
-      <div class="area side"><span data-channel="clock"></span><small>output: clock</small></div>
-      <div class="ticker" hidden><span data-channel="ticker"></span></div>
-      <div class="lock" hidden>Locked</div>
+      <div class="area main">
+        <svg data-page="news" viewBox="0 0 280 225" preserveAspectRatio="xMidYMid slice">
+          <rect class="mid" x="18" y="50" width="150" height="92" rx="4"></rect>
+          <path class="low" d="M18 142 62 92 96 126 118 106 168 142Z"></path>
+          <circle class="strong" cx="140" cy="72" r="9"></circle>
+          <rect class="strong" x="18" y="154" width="140" height="11" rx="2"></rect>
+          <rect class="strong" x="18" y="171" width="96" height="11" rx="2"></rect>
+          {[50, 85, 120].map((y) => (
+            <>
+              <rect class="mid" x="184" y={y} width="26" height="26" rx="3"></rect>
+              <rect class="strong" x="216" y={y + 3} width="46" height="6" rx="2"></rect>
+              <rect class="mid" x="216" y={y + 14} width="34" height="5" rx="2"></rect>
+            </>
+          ))}
+          <rect class="mid" x="184" y="157" width="78" height="5" rx="2"></rect>
+          <rect class="mid" x="184" y="168" width="62" height="5" rx="2"></rect>
+        </svg>
+        <svg data-page="menu" viewBox="0 0 280 225" preserveAspectRatio="xMidYMid slice">
+          <rect class="strong" x="95" y="46" width="90" height="13" rx="2"></rect>
+          <rect class="mid" x="120" y="66" width="40" height="3"></rect>
+          {[24, 150].flatMap((x) => [84, 108, 132, 156].map((y, row) => (
+            <>
+              <rect class="strong" x={x} y={y} width={[58, 44, 66, 50][row]} height="7" rx="2"></rect>
+              <rect class="mid" x={x} y={y + 10} width={[40, 56, 36, 48][row]} height="4" rx="2"></rect>
+              <rect class="price" x={x + 86} y={y} width="20" height="7" rx="2"></rect>
+            </>
+          )))}
+        </svg>
+        <svg data-page="offer" viewBox="0 0 280 225" preserveAspectRatio="xMidYMid slice">
+          <circle class="price" cx="94" cy="118" r="56"></circle>
+          <text x="94" y="138">%</text>
+          <rect class="strong" x="168" y="78" width="88" height="15" rx="2"></rect>
+          <rect class="strong" x="168" y="99" width="64" height="15" rx="2"></rect>
+          <rect class="mid" x="168" y="124" width="82" height="5" rx="2"></rect>
+          <rect class="mid" x="168" y="134" width="70" height="5" rx="2"></rect>
+          <rect class="strong" x="168" y="150" width="56" height="18" rx="9"></rect>
+        </svg>
+        <p><b data-channel="main"></b><small>output: main</small></p>
+      </div>
+      <div class="area side">
+        <svg data-page="clock" viewBox="0 0 120 225" preserveAspectRatio="xMidYMid slice">
+          <circle class="ring" cx="60" cy="104" r="40"></circle>
+          {Array.from({ length: 12 }, (_, hour) => (
+            <path class="tick" d="M60 68v5" transform={`rotate(${hour * 30} 60 104)`}></path>
+          ))}
+          <path class="hand" d="M60 104 44 88M60 104 82 86"></path>
+          <rect class="strong" x="32" y="158" width="56" height="8" rx="2"></rect>
+          <rect class="mid" x="40" y="172" width="40" height="5" rx="2"></rect>
+        </svg>
+        <p><b data-channel="clock"></b><small>output: clock</small></p>
+      </div>
+      <div class="ticker" hidden>
+        <b data-channel="ticker"></b>
+        <i style="width: 24%"></i><i style="width: 15%"></i><i style="width: 28%"></i>
+      </div>
+      <div class="lock" hidden>
+        <svg viewBox="0 0 40 46"><path d="M11 20v-7a9 9 0 0 1 18 0v7"></path><rect x="4" y="20" width="32" height="24" rx="4"></rect></svg>
+        Locked
+      </div>
     </div>
     <div class="sent">
       <div>
@@ -134,7 +189,10 @@ const commands = [
         const output = element.dataset['channel']!;
         const shown = outputs[`flash:${output}`] ?? outputs[output];
         element.textContent = shown?.channel ?? '';
-        element.parentElement!.dataset['shows'] = shown?.channel ?? '';
+        const area = element.closest<HTMLElement>('.area');
+        area?.querySelectorAll<SVGElement>('[data-page]').forEach((page) => {
+          page.classList.toggle('shown', page.dataset['page'] === shown?.channel);
+        });
       });
       this.querySelector<HTMLElement>('.ticker')!.hidden = !layouts.ticker.visible;
       this.querySelector<HTMLElement>('.lock')!.hidden = !lock.locked;
@@ -180,55 +238,140 @@ const commands = [
   }
 
   .area {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    background: #24404f;
+    position: relative;
+    overflow: hidden;
   }
 
-  .area span {
-    font: 700 clamp(20px, 5cqi, 34px) / 1 var(--display);
+  .side {
+    border-left: 2px solid #05090c;
+  }
+
+  /* The pages are placeholders: shapes that suggest what a page like this looks like. */
+  [data-page] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 0.25s, visibility 0.25s;
+    fill: #fff;
+  }
+  [data-page].shown {
+    visibility: visible;
+    opacity: 1;
+  }
+
+  [data-page='news'] {
+    background: #24404f;
+  }
+  [data-page='menu'] {
+    background: #5b3d14;
+  }
+  [data-page='offer'] {
+    background: #7a2857;
+  }
+  [data-page='clock'] {
+    background: #17242d;
+  }
+
+  .strong {
+    opacity: 0.75;
+  }
+  .mid {
+    opacity: 0.3;
+  }
+  .low {
+    opacity: 0.25;
+  }
+  .price {
+    fill: #ffc95c;
+  }
+  .ring,
+  .tick,
+  .hand {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  .ring,
+  .tick {
+    opacity: 0.45;
+  }
+  .hand {
+    stroke-width: 3.5;
+  }
+
+  [data-page] text {
+    font: 700 58px var(--display);
+    text-anchor: middle;
+    fill: #7a2857;
+  }
+
+  .area p {
+    position: absolute;
+    top: 8px;
+    left: 10px;
+    margin: 0;
+    line-height: 1.25;
+  }
+
+  .area b {
+    display: block;
+    font: 700 16px/1.2 var(--display);
     text-transform: capitalize;
   }
 
   .area small {
-    margin-top: 8px;
     font: 11px var(--__sl-font-mono);
-    text-align: center;
-    opacity: 0.8;
-  }
-
-  .area[data-shows='menu'] {
-    background: #6a4a1c;
-  }
-  .area[data-shows='offer'] {
-    background: #7a2857;
-  }
-  .side {
-    background: #17242d;
-  }
-  .side span {
-    font-size: clamp(16px, 3.6cqi, 26px);
+    opacity: 0.85;
   }
 
   .ticker:not([hidden]) {
     position: absolute;
     inset: auto 0 0;
-    padding: 7px 14px;
-    font: 600 14px var(--__sl-font);
-    text-transform: capitalize;
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    padding: 6px 12px;
+    overflow: hidden;
     color: #0f1f2a;
     background: #e9eef1;
+  }
+
+  .ticker b {
+    font: 700 13px var(--display);
+    text-transform: capitalize;
+  }
+
+  .ticker i {
+    flex: none;
+    height: 7px;
+    background: #0f1f2a;
+    border-radius: 2px;
+    opacity: 0.35;
   }
 
   .lock:not([hidden]) {
     position: absolute;
     inset: 0;
     display: grid;
-    place-items: center;
-    font: 700 30px var(--display);
+    gap: 8px;
+    place-content: center;
+    justify-items: center;
+    font: 700 26px var(--display);
     background: rgb(0, 122, 153);
+  }
+
+  .lock svg {
+    width: 34px;
+    fill: #fff;
+  }
+  .lock path {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 5;
   }
 
   .sent {
@@ -280,8 +423,17 @@ const commands = [
     .stage {
       grid-template-columns: minmax(0, 1fr);
     }
+  }
+
+  @container (max-width: 480px) {
     .area small {
       display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-page] {
+      transition: none;
     }
   }
 </style>
