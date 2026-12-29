@@ -73,6 +73,10 @@ export function provideLayers(
   )) {
     return;
   }
+  warnOfSlicesKeptFromRenderers(
+    context,
+    provided,
+  );
   context.bus.emit(
     'layers:provided',
     {
@@ -80,4 +84,25 @@ export function provideLayers(
       layers: provided,
     },
   );
+}
+
+function warnOfSlicesKeptFromRenderers(
+  context: PluginContext,
+  layers: LayersState,
+): void {
+  const registered = new Set(context.store.getSliceNames());
+  const sent = new Set<string>(context.plugins.flatMap((plugin) => plugin.rendererSlices ?? []));
+  for (const layer of Object.values(layers)) {
+    for (const slice of layer.slices ?? []) {
+      if (registered.has(slice) && !sent.has(slice)) {
+        context.logger.warn(
+          {
+            layer: layer.name,
+            slice,
+          },
+          'layer names a slice that renderers do not receive, so its page gets no such state; the plugin that owns the slice lists it in `rendererSlices`',
+        );
+      }
+    }
+  }
 }
