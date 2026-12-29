@@ -10,6 +10,7 @@ tableOfContents: false
 | **Channel** | A web page that can be displayed. It has a name and a URL. |
 | **Command** | A request to perform an action, for example `outputs:display`. |
 | **Configuration** | Options that are read when the gateway starts. |
+| **Env** | Values that a channel or a command passes to the page, for example the color of a clock. See [Customizing channels](../customizing-channels/). |
 | **Event** | A message inside the gateway that reports a change, for example `outputs:displayed`. |
 | **Flash** | A channel that is shown on an output for a limited time. |
 | **Gateway** | The central service. It stores the state and processes commands. |

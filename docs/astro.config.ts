@@ -40,6 +40,7 @@ export default defineConfig({
           label: 'Concepts',
           items: [
             'concepts/channels-outputs-layouts',
+            'concepts/customizing-channels',
             'concepts/glossary',
           ],
         },

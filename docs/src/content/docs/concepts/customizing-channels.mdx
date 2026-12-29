@@ -1,0 +1,241 @@
+---
+title: Customizing channels
+description: Pass values to the page of a channel, and change pages with CSS and JavaScript.
+---
+
+import { Aside, TabItem, Tabs } from '@astrojs/starlight/components';
+import EnvDemo from '../../../components/EnvDemo.astro';
+
+A channel has three options that change what its page shows:
+
+| Option | Purpose | Examples |
+|---|---|---|
+| `env` | Pass values to a page that supports it | Colors of a clock, duration of a countdown |
+| `css` | Change the appearance of any page | Hide the toolbar of a dashboard |
+| `script` | Run JavaScript in any page | Log in automatically, select a theme |
+
+You can set them in the web UI, with the CLI or with the REST API. The web UI is the easiest way to edit longer CSS and scripts.
+
+## Pass values to a page
+
+With `env`, you can use one page with different settings. A clock can have a different size and color on each display, and a countdown can run for a different time whenever you show it.
+
+The page has to support this. It defines the function `window.onChannelUpdate`, and Catode calls the function with the values. This is a complete page for a clock:
+
+```html title="clock.html"
+<!doctype html>
+<div id="clock"></div>
+<script>
+  const clock = document.getElementById('clock');
+
+  setInterval(() => {
+    clock.textContent = new Date().toLocaleTimeString();
+  }, 1000);
+
+  window.onChannelUpdate = ({ env }) => {
+    clock.style.fontSize = env.size ?? '10vw';
+    document.body.style.color = env.color ?? 'white';
+    document.body.style.background = env.background ?? 'black';
+  };
+</script>
+```
+
+You choose the names of the values. A value can be any JSON value, for example a string, a number, `true` or a list.
+
+Put the page on a web server and create a channel for it. The `env` of the channel contains the default values:
+
+<Tabs syncKey="client">
+<TabItem label="CLI">
+
+```sh
+catode managed-channels create '{
+  "name": "clock",
+  "url": "http://192.168.1.20/clock.html",
+  "env": { "size": "10vw", "color": "white", "background": "navy" }
+}'
+```
+
+</TabItem>
+<TabItem label="curl">
+
+```sh
+curl -X POST http://127.0.0.1:5040/api/v1/managed-channels \
+  -H 'content-type: application/json' \
+  -d '{
+    "name": "clock",
+    "url": "http://192.168.1.20/clock.html",
+    "env": { "size": "10vw", "color": "white", "background": "navy" }
+  }'
+```
+
+</TabItem>
+</Tabs>
+
+### Override values
+
+You can also pass `env` when you show a channel. This changes the values for that output only, and the channel itself stays the same:
+
+<Tabs syncKey="client">
+<TabItem label="CLI">
+
+```sh
+catode command outputs:display '{
+  "output": "main",
+  "channel": "clock",
+  "env": { "background": "darkred" }
+}'
+```
+
+</TabItem>
+<TabItem label="curl">
+
+```sh
+curl -X POST http://127.0.0.1:5040/api/v1/commands \
+  -H 'content-type: application/json' \
+  -d '{
+    "outputs:display": {
+      "output": "main",
+      "channel": "clock",
+      "env": { "background": "darkred" }
+    }
+  }'
+```
+
+</TabItem>
+</Tabs>
+
+The page receives the values of the channel together with the overrides. If both contain the same name, the override is used. In this example, the clock keeps its size and color and gets a red background.
+
+An override applies until you send the next `outputs:display` command for the output. [`outputs:flash`](../../reference/commands/#outputs:flash) accepts `env` too, and its overrides end with the flash.
+
+Select a button to see which values the page receives:
+
+<EnvDemo />
+
+### When the function is called
+
+Catode calls `onChannelUpdate` in two situations:
+
+- **After the page has loaded.**
+- **When the values change while the page is shown.** The page is not reloaded.
+
+The function always receives all values, not only the changed ones. It can be called several times, so it should replace what an earlier call did. For example, a countdown has to stop its previous timer:
+
+```html title="countdown.html"
+<!doctype html>
+<div id="countdown"></div>
+<script>
+  const countdown = document.getElementById('countdown');
+  let timer;
+
+  window.onChannelUpdate = ({ env }) => {
+    clearInterval(timer);
+    const end = Date.now() + (env.seconds ?? 60) * 1000;
+
+    const update = () => {
+      const seconds = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      countdown.textContent = `We continue in ${seconds} seconds`;
+    };
+
+    update();
+    timer = setInterval(update, 1000);
+  };
+</script>
+```
+
+This command shows a countdown of five minutes, using a channel named `countdown`:
+
+<Tabs syncKey="client">
+<TabItem label="CLI">
+
+```sh
+catode command outputs:flash '{
+  "output": "main",
+  "channel": "countdown",
+  "duration": "5m",
+  "env": { "seconds": 300 }
+}'
+```
+
+</TabItem>
+<TabItem label="curl">
+
+```sh
+curl -X POST http://127.0.0.1:5040/api/v1/commands \
+  -H 'content-type: application/json' \
+  -d '{
+    "outputs:flash": {
+      "output": "main",
+      "channel": "countdown",
+      "duration": "5m",
+      "env": { "seconds": 300 }
+    }
+  }'
+```
+
+</TabItem>
+</Tabs>
+
+If you send `outputs:display` again with the same channel and the same values, nothing changes and the function is not called. To start again, reload the page with [`outputs:refresh`](../../reference/commands/#outputs:refresh).
+
+## Change the appearance with CSS
+
+The `css` of a channel is added to its page. Use it for pages that you cannot edit, for example to hide the header and the toolbar of a dashboard:
+
+```css
+header,
+.toolbar {
+  display: none !important;
+}
+```
+
+The selectors depend on the page. You can find them with the developer tools of your browser. Styles of the page can take precedence over yours, and `!important` prevents that.
+
+## Run a script
+
+The `script` of a channel runs in its page after the page has loaded. It can do what a script of the page itself can do.
+
+For example, this script selects the dark theme on a page that stores its theme in a `data-theme` attribute:
+
+```js
+document.documentElement.dataset.theme = 'dark';
+```
+
+Many pages add their content only after they have loaded. In this case, the script has to wait for the element. This script waits for a login form and then submits it:
+
+```js
+const timer = setInterval(() => {
+  const form = document.querySelector('form#login');
+  if (form === null) {
+    return;
+  }
+  clearInterval(timer);
+  form.elements.username.value = 'display';
+  form.elements.password.value = 'your-password';
+  form.requestSubmit();
+}, 500);
+```
+
+<Aside type="caution">
+Catode stores the script as plain text, including the password. Use a separate account that can only view the dashboard.
+</Aside>
+
+### Pages that open another page
+
+Catode applies the CSS and the script to the page that the channel loads. If this page then opens another page, for example after a login, they are not applied to the new page, and `onChannelUpdate` is not called there.
+
+The renderer keeps the cookies of the page. After the login, reload the page with [`outputs:refresh`](../../reference/commands/#outputs:refresh). The dashboard then opens directly, with your CSS and script.
+
+### Use `env` on pages that you cannot edit
+
+A script can define `onChannelUpdate` for the page. You can then control the page with `env`, for example to select the theme for each output:
+
+```js
+window.onChannelUpdate = ({ env }) => {
+  document.documentElement.dataset.theme = env.theme ?? 'light';
+};
+```
+
+## Apply changes
+
+If you edit the `env` of a channel, a page that is already shown receives the new values immediately. Changes to `css` and `script` apply the next time the page loads. To apply them now, reload the page with `outputs:refresh`.

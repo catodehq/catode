@@ -1,0 +1,210 @@
+---
+/** A simulated clock channel. Shows how the env of a channel and an override are combined. */
+const channelEnv = { size: 'medium', color: 'white', background: 'navy' };
+const buttons = [
+  { label: 'No override', env: undefined },
+  { label: 'Red background', env: { background: 'darkred' } },
+  { label: 'Large and yellow', env: { size: 'large', color: 'gold' } },
+];
+---
+
+<env-demo class="not-content" data-env={JSON.stringify(channelEnv)}>
+  <div class="stage">
+    <div class="screen" role="img" aria-label="Simulated display with a clock"><span>10:42</span></div>
+    <div class="values">
+      <table>
+        <caption>Values that the page receives</caption>
+        <thead><tr><th>Name</th><th>Value</th><th>From</th></tr></thead>
+        <tbody>
+          {
+            Object.entries(channelEnv).map(([name, value]) => (
+              <tr data-name={name}>
+                <td>{name}</td>
+                <td data-value>{value}</td>
+                <td data-from>channel</td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+      <p role="status">Page loaded: onChannelUpdate was called.</p>
+    </div>
+  </div>
+  <div class="buttons" role="group" aria-label="Show the channel clock">
+    {
+      buttons.map(({ label, env }, index) => (
+        <button type="button" data-override={JSON.stringify(env ?? {})} aria-pressed={index === 0 ? 'true' : 'false'}>
+          {label}
+        </button>
+      ))
+    }
+  </div>
+  <div class="sent">
+    <p>Command</p>
+    <pre data-command></pre>
+  </div>
+</env-demo>
+
+<script>
+  type Env = Record<string, string>;
+
+  const SIZES: Env = { medium: '1', large: '1.7' };
+
+  class EnvDemo extends HTMLElement {
+    private received = '';
+
+    connectedCallback(): void {
+      const channelEnv = JSON.parse(this.dataset['env']!) as Env;
+      const buttons = this.querySelectorAll<HTMLElement>('[data-override]');
+      const show = (override: Env): void => {
+        const env = { ...channelEnv, ...override };
+        this.paint(env, override);
+        const status = this.querySelector('[role="status"]')!;
+        if (this.received !== '') {
+          status.textContent = this.received === JSON.stringify(env)
+            ? 'Same values: onChannelUpdate was not called.'
+            : 'Values changed: onChannelUpdate was called.';
+        }
+        this.received = JSON.stringify(env);
+      };
+      buttons.forEach((button) => {
+        button.addEventListener('click', () => {
+          buttons.forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
+          show(JSON.parse(button.dataset['override']!) as Env);
+        });
+      });
+      show({});
+    }
+
+    private paint(env: Env, override: Env): void {
+      const screen = this.querySelector<HTMLElement>('.screen')!;
+      screen.style.color = env['color']!;
+      screen.style.background = env['background']!;
+      screen.style.setProperty('--scale', SIZES[env['size']!]!);
+      this.querySelectorAll<HTMLElement>('[data-name]').forEach((row) => {
+        const name = row.dataset['name']!;
+        row.querySelector('[data-value]')!.textContent = env[name]!;
+        row.querySelector('[data-from]')!.textContent = name in override ? 'override' : 'channel';
+        row.classList.toggle('overridden', name in override);
+      });
+      const args = {
+        output: 'main',
+        channel: 'clock',
+        ...(Object.keys(override).length > 0 ? { env: override } : {}),
+      };
+      this.querySelector('[data-command]')!.textContent
+        = `catode command outputs:display '${JSON.stringify(args)}'`;
+    }
+  }
+
+  customElements.define('env-demo', EnvDemo);
+</script>
+
+<style>
+  env-demo {
+    display: block;
+    margin: 1.5rem 0 2rem;
+    padding: 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    container-type: inline-size;
+  }
+
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: center;
+  }
+
+  .screen {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    color: white;
+    background: navy;
+    border: 7px solid #1c262d;
+    border-radius: 8px;
+  }
+
+  .screen span {
+    font: 700 calc(clamp(34px, 8cqi, 56px) * var(--scale, 1)) / 1 var(--display);
+  }
+
+  table {
+    width: 100%;
+    font-size: 14px;
+    border-collapse: collapse;
+  }
+
+  caption,
+  .sent p {
+    margin: 0 0 5px;
+    font: 700 14px var(--display);
+    text-align: left;
+  }
+
+  th {
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  th,
+  td {
+    padding: 5px 10px 5px 0;
+    text-align: left;
+    border-bottom: 1px solid var(--line);
+  }
+
+  td {
+    font: 13px var(--__sl-font-mono);
+  }
+
+  .overridden td {
+    font-weight: 700;
+  }
+
+  [role='status'] {
+    margin: 10px 0 0;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 16px 0;
+  }
+
+  .buttons button {
+    padding: 7px 12px;
+    font: 600 14px var(--__sl-font);
+    color: var(--ink);
+    background: var(--ground);
+    border: 1.5px solid var(--line);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  .buttons button:hover,
+  .buttons button[aria-pressed='true'] {
+    border-color: var(--ink);
+  }
+
+  pre {
+    min-height: 3.1em;
+    margin: 0;
+    font: 12.5px/1.55 var(--__sl-font-mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  @container (max-width: 600px) {
+    .stage {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
