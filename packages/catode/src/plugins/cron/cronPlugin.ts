@@ -94,8 +94,6 @@ export const cronResource: ResourceDescriptor = {
   },
 };
 
-const timerId = (name: string): string => `cron:${name}`;
-
 function nextDelayMs(schedule: string): number | null {
   const next = new CronExpression(schedule).nextRun();
   if (next === null) {
@@ -205,7 +203,7 @@ export const cronPlugin: Plugin = {
         return;
       }
       scheduler.scheduleOnce({
-        id: timerId(cron.name),
+        id: cron.name,
         delayMs: delay,
         command: cmd(
           'cron:fire',
@@ -223,7 +221,7 @@ export const cronPlugin: Plugin = {
       if (next === prev) {
         return;
       }
-      context.scheduler.cancel(timerId(name));
+      context.scheduler.cancel(name);
       if (next?.enabled) {
         armNextFire(
           context.scheduler,
@@ -503,7 +501,7 @@ export const cronPlugin: Plugin = {
         continue;
       }
       context.scheduler.scheduleOnce({
-        id: timerId(cron.name),
+        id: cron.name,
         delayMs: delay,
         command: cmd(
           'cron:fire',

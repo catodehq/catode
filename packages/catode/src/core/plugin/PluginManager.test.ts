@@ -1270,5 +1270,31 @@ describe(
         }).component).toBe('plugin:owner');
       },
     );
+
+    it(
+      'gives each plugin timer ids of its own',
+      async () => {
+        const schedulesReset = (name: string): Plugin => ({
+          name,
+          onStart: (context) => {
+            context.scheduler.scheduleOnce({
+              id: 'reset',
+              delayMs: 60_000,
+              command: { 'nothing:here': {} },
+            });
+          },
+        });
+        const harness = await createTestHarness({ prefix: 'catode-pm-' });
+        dataDir = harness.dataDir;
+        const manager = new PluginManager(harness.managerContext);
+        manager.register(schedulesReset('queue'));
+        manager.register(schedulesReset('tickets'));
+        await manager.setupAll();
+        await manager.startAll();
+
+        expect(harness.scheduler.has('queue:reset')).toBe(true);
+        expect(harness.scheduler.has('tickets:reset')).toBe(true);
+      },
+    );
   },
 );

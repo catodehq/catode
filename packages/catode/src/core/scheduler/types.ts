@@ -10,6 +10,7 @@ export type ScheduledCommand = Command;
 export type PersistenceMode = 'memory' | 'persistent' | 'catchup';
 
 export type ScheduleOnceOptions = {
+  /** A timer with this id that is still waiting is replaced. On `context.scheduler` the id belongs to the plugin: another plugin's timer with the same id is a different timer. */
   id: string;
   delayMs: number;
   command: ScheduledCommand;

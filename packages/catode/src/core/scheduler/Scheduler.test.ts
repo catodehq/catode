@@ -470,5 +470,101 @@ describe(
         );
       },
     );
+
+    describe(
+      'as one plugin sees it',
+      () => {
+        it(
+          'keeps two plugins\' timers with one id apart',
+          async () => {
+            vi.useFakeTimers();
+            const harness = await setup();
+            dataDir = harness.dataDir;
+            const fired = vi.fn();
+            registerSinkCommand(
+              harness,
+              'sink:run',
+              fired,
+            );
+            const queue = harness.pluginContextFor('queue').scheduler;
+            const tickets = harness.pluginContextFor('tickets').scheduler;
+
+            queue.scheduleOnce({
+              id: 'reset',
+              delayMs: 100,
+              command: { 'sink:run': { from: 'queue' } },
+            });
+            tickets.scheduleOnce({
+              id: 'reset',
+              delayMs: 100,
+              command: { 'sink:run': { from: 'tickets' } },
+            });
+
+            expect(Object.keys(harness.store.slice<SchedulerState>(SLICE_NAME).get())).toEqual([
+              'queue:reset',
+              'tickets:reset',
+            ]);
+
+            tickets.cancel('reset');
+            expect(queue.has('reset')).toBe(true);
+            expect(tickets.has('reset')).toBe(false);
+
+            await vi.advanceTimersByTimeAsync(100);
+            expect(fired.mock.calls).toEqual([[{ from: 'queue' }]]);
+          },
+        );
+
+        it(
+          'replaces the plugin\'s own timer with the same id',
+          async () => {
+            vi.useFakeTimers();
+            const harness = await setup();
+            dataDir = harness.dataDir;
+            const fired = vi.fn();
+            registerSinkCommand(
+              harness,
+              'sink:run',
+              fired,
+            );
+            const queue = harness.pluginContextFor('queue').scheduler;
+
+            queue.scheduleOnce({
+              id: 'reset',
+              delayMs: 100,
+              command: { 'sink:run': { attempt: 1 } },
+            });
+            queue.scheduleOnce({
+              id: 'reset',
+              delayMs: 200,
+              command: { 'sink:run': { attempt: 2 } },
+            });
+
+            await vi.advanceTimersByTimeAsync(200);
+            expect(fired.mock.calls).toEqual([[{ attempt: 2 }]]);
+          },
+        );
+
+        it(
+          'is the timer scheduler:cancel and the whole scheduler know as <plugin>:<id>',
+          async () => {
+            vi.useFakeTimers();
+            const harness = await setup();
+            dataDir = harness.dataDir;
+            harness.scheduler.registerCommands(harness.commands);
+            const queue = harness.pluginContextFor('queue').scheduler;
+
+            queue.scheduleOnce({
+              id: 'reset',
+              delayMs: 100,
+              command: { 'sink:run': {} },
+            });
+            expect(harness.scheduler.has('queue:reset')).toBe(true);
+
+            await harness.commands.execute({ 'scheduler:cancel': { id: 'queue:reset' } });
+            expect(queue.has('reset')).toBe(false);
+          },
+        );
+      },
+    );
   },
 );

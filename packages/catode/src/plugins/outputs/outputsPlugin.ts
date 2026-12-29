@@ -123,7 +123,7 @@ export const outputsPlugin: Plugin = {
       },
     );
 
-    const flashTimerId = (flashOutput: string): string => `outputs:flash:${flashOutput}`;
+    const flashTimerId = (flashOutput: string): string => `flash:${flashOutput}`;
 
     context.commands.register({
       name: 'outputs:display',

@@ -39,7 +39,7 @@ export const notificationSchema = z.object({
   emergency: z.boolean().optional(),
 });
 
-const autoCancelTimerId = (id: string): string => `notifications:auto-cancel:${id}`;
+const autoCancelTimerId = (id: string): string => `auto-cancel:${id}`;
 
 export const notificationsResource: ResourceDescriptor = {
   name: 'notifications',

@@ -127,6 +127,23 @@ export class Scheduler implements SchedulerApi {
     return this.timers.has(id);
   }
 
+  /** The scheduler as one plugin sees it: its timer ids are its own, stored as `<plugin>:<id>`. */
+  forPlugin(plugin: string): SchedulerApi {
+    const timerId = (id: string): string => `${plugin}:${id}`;
+    return {
+      scheduleOnce: (options) => {
+        this.scheduleOnce({
+          ...options,
+          id: timerId(options.id),
+        });
+      },
+      cancel: (id) => {
+        this.cancel(timerId(id));
+      },
+      has: (id) => this.has(timerId(id)),
+    };
+  }
+
   stop(): void {
     for (const handle of this.timers.values()) {
       clearTimeout(handle);

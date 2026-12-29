@@ -181,7 +181,7 @@ export const lockPlugin: Plugin = {
       forgetChannel,
     ));
 
-    const AUTO_UNLOCK_ID = 'lock:auto-unlock';
+    const AUTO_UNLOCK_ID = 'auto-unlock';
 
     context.commands.register({
       name: 'lock',

@@ -3,6 +3,7 @@ import type { Config } from '@/core/config';
 import type { Content } from '@/core/content';
 import type { MethodRegistry } from '@/core/method';
 import type { QueryRegistry } from '@/core/query';
+import type { Scheduler } from '@/core/scheduler';
 import type { Settings } from '@/core/settings';
 import {
   isTimeoutError,
@@ -23,11 +24,12 @@ import type {
   PluginContext,
 } from './types';
 
-export type ManagerContext = Omit<PluginContext, 'pluginName' | 'onCleanup' | 'settings' | 'content' | 'queries' | 'config' | 'plugins' | 'pluginRoutes' | 'createError' | 'methods' | 'provideMethods'> & {
+export type ManagerContext = Omit<PluginContext, 'pluginName' | 'onCleanup' | 'settings' | 'content' | 'queries' | 'config' | 'plugins' | 'pluginRoutes' | 'createError' | 'methods' | 'provideMethods' | 'scheduler'> & {
   settings: Settings;
   queries: QueryRegistry;
   methods: MethodRegistry;
   content: Content;
+  scheduler: Scheduler;
   config: Config;
 };
 
@@ -332,6 +334,7 @@ export class PluginManager {
       settings: this.context.settings.forPlugin(plugin.name),
       queries: this.context.queries.forPlugin(plugin.name),
       content: this.context.content.forPlugin(plugin.name),
+      scheduler: this.context.scheduler.forPlugin(plugin.name),
       methods: this.context.methods.byPlugin,
       provideMethods: (methods) => {
         this.context.methods.provide(

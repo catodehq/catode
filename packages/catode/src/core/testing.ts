@@ -185,6 +185,7 @@ export async function createTestHarness(options: TestHarnessOptions = {}): Promi
     settings: settings.forPlugin(plugin),
     queries: queries.forPlugin(plugin),
     content: content.forPlugin(plugin),
+    scheduler: scheduler.forPlugin(plugin),
     methods: methods.byPlugin,
     provideMethods: (provided) => {
       methods.provide(
