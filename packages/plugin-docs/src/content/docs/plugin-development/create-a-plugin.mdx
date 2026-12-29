@@ -15,6 +15,8 @@ You don't need a plugin to show a web page. [Create a channel](../../getting-sta
 
 On this page, you create a plugin for a waiting room. It shows the number that is served now, and the command `queue:next` calls the next number.
 
+A [complete version of this plugin](https://github.com/catodehq/plugin-example-queue) is on GitHub. It also has desks, a list of previous numbers, a banner, settings and tests.
+
 ## Requirements
 
 - Node.js 22 or later and npm
@@ -36,7 +38,7 @@ Create a directory with this `package.json`:
   "scripts": {
     "build": "tsup src/index.ts --format esm",
     "typecheck": "tsc --noEmit",
-    "prepack": "npm run build"
+    "prepublishOnly": "npm run build"
   },
   "peerDependencies": {
     "@catode/catode": "~0.6.0"
@@ -236,3 +238,4 @@ With `--link`, the gateway loads the plugin directly from your directory:
 - [State and commands](../state-and-commands/): slices, commands, events, queries and timers.
 - [Display content](../display-content/): channels and layers.
 - [Testing](../testing/): write tests for a plugin.
+- [Example plugin](https://github.com/catodehq/plugin-example-queue): a complete plugin with tests, for reference or as a starting point.

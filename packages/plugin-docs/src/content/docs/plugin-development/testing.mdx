@@ -47,3 +47,34 @@ npx vitest run
 - `cleanup` stops all timers and deletes the data directory.
 
 The harness also has `bus`, `queries`, `methods`, `settings` and `scheduler`.
+
+## Test channels and layers
+
+`onStart` often needs other plugins, for example to provide a channel. In this case, let a `PluginManager` start your plugin together with its dependencies. `defaultPlugins` contains the built-in plugins:
+
+```ts
+import { defaultPlugins, PluginManager } from '@catode/catode';
+
+const plugins = [
+  ...defaultPlugins.filter(({ name }) => plugin.dependencies?.includes(name)),
+  plugin,
+];
+const harness = await createTestHarness({ plugins });
+const manager = new PluginManager(harness.managerContext);
+for (const entry of plugins) {
+  manager.register(entry);
+}
+await manager.setupAll();
+await manager.startAll();
+
+await harness.commands.execute(cmd('queue:next', {}));
+
+expect(harness.store.slice('channels').get()).toMatchObject({
+  'queue:board': { env: { number: 1 } },
+});
+
+await manager.stopAll();
+await harness.cleanup();
+```
+
+The [example plugin](https://github.com/catodehq/plugin-example-queue/blob/main/src/startGateway.ts) uses this for its tests.
