@@ -9,6 +9,7 @@ import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { z } from '@/core/zod';
 import { plugin as authPlugin } from '@/plugins/auth';
+import { pairAccessClient } from '@/test-fixtures/pairAccessClient';
 import { buildServer } from './runtime';
 
 const REMOTE = '203.0.113.5';
@@ -73,6 +74,36 @@ const gamma: Plugin<{ greeting: string }> = {
           message: 'x',
         }).component,
       }),
+    );
+  },
+};
+
+const vault: Plugin = {
+  name: 'vault',
+  onRegister: (context) => {
+    context.commands.register({
+      name: 'vault:reset',
+      schema: z.object({}),
+      requiredRole: 'admin',
+      handler: () => ({ reset: true }),
+    });
+  },
+  httpRoutes: (
+    app,
+    context,
+  ) => {
+    app.post(
+      '/reset',
+      async (request) => request.execute({ 'vault:reset': {} }),
+    );
+    app.post(
+      '/open-reset',
+      { config: { public: true } },
+      async (request) => request.execute({ 'vault:reset': {} }),
+    );
+    app.post(
+      '/reset-for-everybody',
+      async () => context.commands.execute({ 'vault:reset': {} }),
     );
   },
 };
@@ -185,6 +216,111 @@ describe(
           url: '/api/v1/alpha/open',
           remoteAddress: REMOTE,
         })).statusCode).toBe(200);
+      },
+    );
+
+    describe(
+      'a command a route runs with request.execute',
+      () => {
+        const startVault = async (authEnabled: boolean): Promise<Api> => {
+          const server = await start(
+            [vault],
+            authEnabled,
+          );
+          await vault.onRegister?.(harness!.pluginContextFor('vault'));
+          return server;
+        };
+
+        const post = (
+          server: Api,
+          url: string,
+          secret?: string,
+        ) => server.inject({
+          method: 'POST',
+          url,
+          remoteAddress: REMOTE,
+          ...(secret === undefined ? {} : { headers: { authorization: `Bearer ${secret}` } }),
+        });
+
+        it(
+          'is refused for a caller whose role is below the command\'s, on a route that declares nothing',
+          async () => {
+            const server = await startVault(true);
+            const response = await post(
+              server,
+              '/api/v1/vault/reset',
+              await pairAccessClient(
+                harness!,
+                'operator',
+              ),
+            );
+            expect(response.statusCode).toBe(403);
+            expect(response.json()).toMatchObject({ error: { code: 'authorization_forbidden' } });
+          },
+        );
+
+        it(
+          'runs for a caller whose role allows the command and answers with its result',
+          async () => {
+            const server = await startVault(true);
+            const response = await post(
+              server,
+              '/api/v1/vault/reset',
+              await pairAccessClient(
+                harness!,
+                'admin',
+              ),
+            );
+            expect(response.statusCode).toBe(200);
+            expect(response.json()).toEqual({ reset: true });
+          },
+        );
+
+        it(
+          'asks for a credential on a public route',
+          async () => {
+            const server = await startVault(true);
+            expect((await post(
+              server,
+              '/api/v1/vault/open-reset',
+            )).statusCode).toBe(401);
+            expect((await post(
+              server,
+              '/api/v1/vault/open-reset',
+              await pairAccessClient(
+                harness!,
+                'admin',
+              ),
+            )).statusCode).toBe(200);
+          },
+        );
+
+        it(
+          'runs for everybody while auth is off',
+          async () => {
+            const server = await startVault(false);
+            expect((await post(
+              server,
+              '/api/v1/vault/reset',
+            )).json()).toEqual({ reset: true });
+          },
+        );
+
+        it(
+          'is not what context.commands.execute does: that runs the command whoever calls the route',
+          async () => {
+            const server = await startVault(true);
+            const response = await post(
+              server,
+              '/api/v1/vault/reset-for-everybody',
+              await pairAccessClient(
+                harness!,
+                'operator',
+              ),
+            );
+            expect(response.statusCode).toBe(200);
+          },
+        );
       },
     );
 

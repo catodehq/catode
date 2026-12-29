@@ -9,6 +9,7 @@ import type {
   FastifyError,
   FastifyInstance,
   FastifyReply,
+  FastifyRequest,
   FastifySchemaCompiler,
   FastifySchemaValidationError,
 } from 'fastify';
@@ -22,6 +23,7 @@ import type { Command } from '@/core/command';
 import type {
   HttpRequest,
   HttpServer,
+  RequestExecute,
 } from '@/core/http';
 import { parseStrictly } from '@/core/parseStrictly';
 import type { PluginContext } from '@/core/plugin';
@@ -95,13 +97,30 @@ export async function buildServer(
 
   const app = fastify.withTypeProvider<ZodTypeProvider>();
 
-  const authenticate = (request: unknown): Promise<AuthResult> => context.authn.authenticate(httpAuthnRequest(
-    request as HttpRequest,
-    trustProxy,
-  ));
+  const authenticated = new WeakMap<object, Promise<AuthResult>>();
+  const authenticate = (request: unknown): Promise<AuthResult> => {
+    const known = authenticated.get(request as object);
+    if (known !== undefined) {
+      return known;
+    }
+    const auth = context.authn.authenticate(httpAuthnRequest(
+      request as HttpRequest,
+      trustProxy,
+    ));
+    authenticated.set(
+      request as object,
+      auth,
+    );
+    return auth;
+  };
 
   installAuthHook(
     app,
+    context,
+    authenticate,
+  );
+  installRequestExecute(
+    fastify,
     context,
     authenticate,
   );
@@ -426,45 +445,81 @@ function installAuthHook(
       if (operation === null) {
         return;
       }
-      const auth = await authenticate(request);
-      const decision = context.authz.authorize(
-        auth,
+      await authorizeRequest(
+        context,
+        authenticate,
+        request as HttpRequest,
         operation,
       );
-      if (decision.allowed) {
-        if (auth.kind === 'principal' && (operation.kind === 'command' || operation.kind === 'write')) {
-          context.logger.info(
-            {
-              clientId: auth.clientId,
-              role: auth.role,
-              operation: operation.kind === 'command' ? operation.name : operation.kind,
-              method: request.method,
-              url: request.url,
-            },
-            'authorized operation',
-          );
-        }
-        return;
-      }
-      throw decision.reason === 'unauthenticated'
-        ? context.createError({
-            name: 'UnauthorizedError',
-            message: 'Authentication required',
-            metadata: {
-              method: request.method,
-              url: request.url,
-            },
-          })
-        : context.createError({
-            name: 'AuthorizationForbiddenError',
-            message: 'Insufficient role for this operation',
-            metadata: {
-              method: request.method,
-              url: request.url,
-            },
-          });
     },
   );
+}
+
+function installRequestExecute(
+  fastify: FastifyInstance,
+  context: PluginContext,
+  authenticate: (request: unknown) => Promise<AuthResult>,
+): void {
+  fastify.decorateRequest(
+    'execute',
+    async function execute(
+      this: FastifyRequest,
+      command: Command,
+    ) {
+      await authorizeRequest(
+        context,
+        authenticate,
+        this,
+        commandOperation(command),
+      );
+      return context.commands.execute(command);
+    } as RequestExecute,
+  );
+}
+
+async function authorizeRequest(
+  context: PluginContext,
+  authenticate: (request: unknown) => Promise<AuthResult>,
+  request: HttpRequest,
+  operation: Operation,
+): Promise<void> {
+  const auth = await authenticate(request);
+  const decision = context.authz.authorize(
+    auth,
+    operation,
+  );
+  if (decision.allowed) {
+    if (auth.kind === 'principal' && (operation.kind === 'command' || operation.kind === 'write')) {
+      context.logger.info(
+        {
+          clientId: auth.clientId,
+          role: auth.role,
+          operation: operation.kind === 'command' ? operation.name : operation.kind,
+          method: request.method,
+          url: request.url,
+        },
+        'authorized operation',
+      );
+    }
+    return;
+  }
+  throw decision.reason === 'unauthenticated'
+    ? context.createError({
+        name: 'UnauthorizedError',
+        message: 'Authentication required',
+        metadata: {
+          method: request.method,
+          url: request.url,
+        },
+      })
+    : context.createError({
+        name: 'AuthorizationForbiddenError',
+        message: 'Insufficient role for this operation',
+        metadata: {
+          method: request.method,
+          url: request.url,
+        },
+      });
 }
 
 function buildOperation(request: HttpRequest): Operation | null {
@@ -479,13 +534,7 @@ function buildOperation(request: HttpRequest): Operation | null {
     };
   }
   if (config?.commandInBody === true) {
-    const name = firstKey(request.body);
-    return name === undefined
-      ? { kind: 'write' }
-      : {
-          kind: 'command',
-          name,
-        };
+    return commandOperation(request.body);
   }
   if (config?.queryInBody === true) {
     const name = firstKey(request.body);
@@ -505,6 +554,16 @@ function buildOperation(request: HttpRequest): Operation | null {
   return request.method === 'GET' || request.method === 'HEAD'
     ? { kind: 'read' }
     : { kind: 'write' };
+}
+
+function commandOperation(envelope: unknown): Operation {
+  const name = firstKey(envelope);
+  return name === undefined
+    ? { kind: 'write' }
+    : {
+        kind: 'command',
+        name,
+      };
 }
 
 function firstKey(body: unknown): string | undefined {

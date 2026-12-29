@@ -3,6 +3,8 @@ title: REST API, CLI and web UI
 description: Make the data of a plugin available to clients, and add routes and catode subcommands.
 ---
 
+import { Aside } from '@astrojs/starlight/components';
+
 The commands and queries of a plugin are available to all clients without additional code. This page describes how to add more:
 
 - A [resource](#resources) adds REST endpoints, a `catode` subcommand and a page in the web UI for a collection of objects.
@@ -179,8 +181,7 @@ httpRoutes: (app, context) => {
 
   app.post(
     '/next',
-    { config: { command: 'queue:next' } },
-    async () => context.commands.execute(cmd('queue:next', {})),
+    async (request) => request.execute(cmd('queue:next', {})),
   );
 },
 ```
@@ -195,8 +196,21 @@ $ curl http://127.0.0.1:5040/api/v1/queue/number.txt
 | `config` | Required role |
 |---|---|
 | Not set | `viewer` for `GET`, `operator` for other methods |
-| `{ command: '<name>' }` | The role of this command |
 | `{ public: true }` | None. The route is available without a token. |
+
+### Run a command in a route
+
+`request.execute` runs a command as the client that sent the request. The client needs the role of the command, in addition to the role of the route. Otherwise, the answer is 403 and the command doesn't run:
+
+```ts
+app.post('/reset', async (request) => request.execute(cmd('queue:reset', {})));
+```
+
+If `queue:reset` requires `admin`, a client with the role `operator` can use other routes of the plugin, but not this one.
+
+<Aside type="caution">
+  `context.commands.execute` doesn't check a role. In a route, it runs the command for every client that can use the route, whatever the command's `requiredRole` is. Use it only if that is what you want, for example in a public route.
+</Aside>
 
 Paths of a resource and routes can't overlap: with a resource named `queue`, don't add a route for `/`.
 

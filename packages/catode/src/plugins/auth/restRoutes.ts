@@ -89,11 +89,10 @@ export function registerAuthRestRoutes(
         params: idParamsSchema,
         body: approveBodySchema,
       },
-      config: { command: 'auth:approve' },
     },
     async (request) => {
       const { id } = request.params;
-      await context.commands.execute(cmd(
+      await request.execute(cmd(
         'auth:approve',
         {
           id,
@@ -108,13 +107,12 @@ export function registerAuthRestRoutes(
     '/access/:id/reject',
     {
       schema: { params: idParamsSchema },
-      config: { command: 'auth:reject' },
     },
     async (
       request,
       reply,
     ) => {
-      await context.commands.execute(cmd(
+      await request.execute(cmd(
         'auth:reject',
         { id: request.params.id },
       ));
@@ -126,11 +124,10 @@ export function registerAuthRestRoutes(
     '/access/:id/revoke',
     {
       schema: { params: idParamsSchema },
-      config: { command: 'auth:revoke' },
     },
     async (request) => {
       const { id } = request.params;
-      await context.commands.execute(cmd(
+      await request.execute(cmd(
         'auth:revoke',
         { id },
       ));

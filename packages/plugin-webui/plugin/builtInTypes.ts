@@ -1,6 +1,7 @@
 import type {
   CommandMap,
   CommandResult,
+  HttpRequest,
   LayerDefinition,
   MethodMap,
   Plugin,
@@ -17,3 +18,9 @@ export const builtInLayer: LayerDefinition = {
   name: 'a',
   page: 'index.html',
 };
+export const routeCommand = (request: HttpRequest): Promise<CommandResult<'notifications:show'>> => request.execute({
+  'notifications:show': {
+    id: 'a',
+    title: 'a',
+  },
+});

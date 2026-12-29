@@ -193,6 +193,32 @@ describe(
     );
 
     it(
+      'has no caller to run a command as: request.execute says so',
+      async () => {
+        let refusal: unknown;
+        await mount({
+          acme: (scope) => {
+            scope.post(
+              '/reset',
+              async (request) => {
+                refusal = await request.execute({ 'acme:reset': {} }).catch((error: unknown) => error);
+                return {};
+              },
+            );
+          },
+        });
+        await app.inject({
+          method: 'POST',
+          url: '/content/acme/reset',
+        });
+        expect(refusal).toMatchObject({
+          name: 'ContentCommandUnavailableError',
+          component: 'plugin:renderer-bridge',
+        });
+      },
+    );
+
+    it(
       'blames the plugin whose content cannot be mounted',
       async () => {
         await expect(mount({
