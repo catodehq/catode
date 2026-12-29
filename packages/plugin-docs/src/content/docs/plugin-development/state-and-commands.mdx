@@ -181,7 +181,7 @@ context.onCleanup(() => context.bus.off('outputs:displayed', onDisplayed));
 ```
 
 <Aside type="note">
-  Event handlers run before the reducers. In a handler, the state doesn't contain the change yet. To react to new data, [subscribe to the slice](#read-and-subscribe) instead.
+  Use an event handler if you only need the event and its payload. If you need the new state, [subscribe to the slice](#read-and-subscribe) instead, because event handlers run before the state is updated.
 </Aside>
 
 Clients don't receive events. The REST API notifies them of [changed slices](../../architecture/command-processing/#change-notifications).

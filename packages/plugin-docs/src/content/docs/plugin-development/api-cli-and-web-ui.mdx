@@ -3,8 +3,6 @@ title: REST API, CLI and web UI
 description: Make the data of a plugin available to clients, and add routes and catode subcommands.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
-
 The commands and queries of a plugin are available to all clients without additional code. This page describes how to add more:
 
 - A [resource](#resources) adds REST endpoints, a `catode` subcommand and a page in the web UI for a collection of objects.
@@ -201,10 +199,6 @@ $ curl http://127.0.0.1:5040/api/v1/queue/number.txt
 | `{ public: true }` | None. The route is available without a token. |
 
 Paths of a resource and routes can't overlap: with a resource named `queue`, don't add a route for `/`.
-
-<Aside type="note">
-  The `context` of `httpRoutes` belongs to the REST API. `context.config` contains the configuration of the REST API, not of your plugin.
-</Aside>
 
 ## CLI commands
 
