@@ -1,6 +1,6 @@
 {
   "name": "@catode/plugin-docs",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "The documentation of catode, as a plugin that serves it without an internet connection",
   "license": "MIT",
   "homepage": "https://catode.cloudflare3438.workers.dev/",
@@ -32,7 +32,7 @@
     "preview": "astro preview"
   },
   "peerDependencies": {
-    "@catode/catode": "~0.5.0"
+    "@catode/catode": "~0.6.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
