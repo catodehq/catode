@@ -19,7 +19,7 @@ This example adds desks to the queue plugin. Users can create, change and delete
 
 Store the objects in a slice, with the name of each object as the key:
 
-```js
+```ts
 import { applyPatch, cmd, createReducer, nameSchema, patchSchema, z } from '@catode/catode';
 
 const deskSchema = z.object({
@@ -27,15 +27,25 @@ const deskSchema = z.object({
   title: z.string().meta({ title: 'Title', description: 'Text on the display' }),
   open: z.boolean().default(true).meta({ title: 'Open' }),
 });
+
+type Desk = z.infer<typeof deskSchema>;
+type DesksState = Record<string, Desk>;
+
+declare module '@catode/catode' {
+  interface EventMap {
+    'queue:desk-saved': Desk;
+    'queue:desk-deleted': { name: string };
+  }
+}
 ```
 
-```js
-const desks = context.store.register({
+```ts
+const desks = context.store.register<DesksState>({
   name: 'desks',
   initialState: {},
   persistent: true,
   stateSchema: z.record(z.string(), deskSchema),
-  reducer: createReducer({
+  reducer: createReducer<DesksState>({
     'queue:desk-saved': (state, desk) => {
       state[desk.name] = desk;
     },
@@ -48,8 +58,8 @@ const desks = context.store.register({
 
 ### Add the commands
 
-```js
-const requireDesk = (name) => {
+```ts
+const requireDesk = (name: string) => {
   const desk = desks.get()[name];
   if (desk === undefined) {
     throw context.createError({ name: 'DeskNotFoundError', message: `Desk '${name}' not found` });
@@ -104,8 +114,8 @@ An update command takes the name of the object and a `patch` with the changes. `
 
 ### Declare the resource
 
-```js
-export const plugin = {
+```ts
+export const plugin: Plugin = {
   name: 'queue',
   resources: [
     {
@@ -154,7 +164,7 @@ With `page`, the web UI also shows a page with a list and a form. The form is cr
 
 For a slice that is not a collection, use `kind: 'singleton'`. It adds `GET /api/v1/queue` and `catode queue`:
 
-```js
+```ts
 { kind: 'singleton', name: 'queue', slice: 'queue', description: 'Current number of the queue' }
 ```
 
@@ -162,11 +172,11 @@ For a slice that is not a collection, use `kind: 'singleton'`. It adds `GET /api
 
 With `httpRoutes`, you add your own routes under `/api/v1/<plugin>`. `app` is a [Fastify](https://fastify.dev/) instance.
 
-```js
+```ts
 httpRoutes: (app, context) => {
   app.get('/number.txt', async (request, reply) => {
     reply.type('text/plain');
-    return String(context.store.slice('queue').get().number);
+    return String(context.store.slice<QueueState>('queue').get().number);
   });
 
   app.post(
@@ -200,10 +210,11 @@ Paths of a resource and routes can't overlap: with a resource named `queue`, don
 
 A resource already adds a `catode` subcommand. For anything else, add a tool. A tool runs in its own process, not in the gateway. Use `gatewayClient` to send requests to the gateway:
 
-```js
+```ts
 import { gatewayClient } from '@catode/catode';
+import type { Tool } from '@catode/catode';
 
-const queueNext = {
+const queueNext: Tool = {
   name: 'queue-next',
   description: 'Call the next number',
   async run(argv, ctx) {
@@ -216,11 +227,12 @@ const queueNext = {
       console.error(`error: ${response.error}`);
       return 1;
     }
-    console.log(response.data.result.number);
+    const { result } = response.data as { result: { number: number } };
+    console.log(result.number);
   },
 };
 
-export const plugin = {
+export const plugin: Plugin = {
   name: 'queue',
   tools: [queueNext],
   // …
@@ -234,7 +246,7 @@ $ npx catode queue-next
 
 `run` returns the exit code. `builder` defines arguments and options with [yargs](https://yargs.js.org/):
 
-```js
+```ts
 builder: (yargs) => yargs.option('desk', { type: 'string', describe: 'Name of the desk' }),
 ```
 
@@ -242,8 +254,8 @@ builder: (yargs) => yargs.option('desk', { type: 'string', describe: 'Name of th
 
 A tool can also be a program that keeps running, for example a web server. Add `service` so that users can install it as a systemd service:
 
-```js
-const queueServer = {
+```ts
+const queueServer: Tool = {
   name: 'queue-server',
   description: 'Serve the ticket page',
   service: { description: 'Catode ticket page' },
@@ -257,10 +269,10 @@ This adds the subcommands `install`, `uninstall`, `start`, `stop`, `restart`, `s
 
 To read the configuration in a tool, build the app without starting it:
 
-```js
+```ts
 import { createLogger } from '@catode/catode';
 
 const app = await ctx.buildApp({ logger: createLogger({ level: 'silent' }) });
 app.config.finalize(app.logger);
-const config = app.config.getPluginValue('queue');
+const config = app.config.getPluginValue('queue') as QueueConfig;
 ```

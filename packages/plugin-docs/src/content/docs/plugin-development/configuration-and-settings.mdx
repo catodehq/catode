@@ -15,7 +15,7 @@ A plugin can have two kinds of options:
 
 Define the options as a [Zod](https://zod.dev/) object:
 
-```js
+```ts
 const configSchema = z.object({
   first: z.number().int().positive().default(1).meta({
     title: 'First number',
@@ -27,7 +27,9 @@ const configSchema = z.object({
   }),
 });
 
-export const plugin = {
+type QueueConfig = z.infer<typeof configSchema>;
+
+export const plugin: Plugin<QueueConfig> = {
   name: 'queue',
   configSchema,
   // …
@@ -48,7 +50,7 @@ npx catode gateway --queue.first 100 --queue.last 199
 
 `context.config` contains the validated values, including defaults:
 
-```js
+```ts
 handler: () => {
   const { first, last } = context.config;
   const current = queue.get().number;
@@ -66,7 +68,7 @@ The gateway adds the title and the description of each option to the [JSON Schem
 
 `catode doctor` validates the configuration. For problems that the schema cannot find, add checks:
 
-```js
+```ts
 checks: [
   {
     name: 'numbers',
@@ -89,18 +91,30 @@ A check can be asynchronous and has a time limit of 5 seconds. It receives `conf
 
 ## Settings
 
-Register the settings in `onRegister`. Every setting needs a default value or must be optional.
+Define a schema and register it in `onRegister`. Every setting needs a default value or must be optional.
 
-```js
-const settings = context.settings.register(z.object({
+```ts
+import type { SettingsHandle } from '@catode/catode';
+
+const settingsSchema = z.object({
   title: z.string().default('Now serving').meta({
     title: 'Title',
     description: 'Text above the number',
   }),
-}));
+});
 
-settings.get().title; // 'Now serving'
+let settings: SettingsHandle<z.infer<typeof settingsSchema>>;
+
+export const plugin: Plugin = {
+  name: 'queue',
+  onRegister(context) {
+    settings = context.settings.register(settingsSchema);
+  },
+  // …
+};
 ```
+
+`settings.get().title` returns the current value.
 
 The web UI shows a form for the settings of each plugin. Clients can also use the command [`settings:set`](../../reference/commands/#settings:set):
 
@@ -110,10 +124,8 @@ npx catode command settings:set '{"plugin":"queue","patch":{"title":"Next, pleas
 
 To react to a change, subscribe to it. This updates the channel when the title changes:
 
-```js
+```ts
 context.onCleanup(settings.subscribe((values) => values.title, provideChannels));
 ```
-
-`onRegister` creates `settings`, and `onStart` uses it. Declare the variable outside of both functions, or create the plugin object in a function.
 
 For a setting that contains the name of a channel, use `channelRefSchema` from `@catode/catode`. The web UI then shows a list of channels.

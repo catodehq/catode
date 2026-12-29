@@ -61,7 +61,7 @@ export default defineConfig({
             'plugin-development/configuration-and-settings',
             'plugin-development/display-content',
             'plugin-development/api-cli-and-web-ui',
-            'plugin-development/typescript-and-tests',
+            'plugin-development/testing',
             'plugin-development/publishing',
           ],
         },

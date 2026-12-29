@@ -22,7 +22,7 @@ On this page, you create a plugin for a waiting room. It shows the number that i
 
 If a gateway is already running on this computer, stop it with `catode gateway stop`. The development gateway uses the same ports.
 
-## Create the package
+## Create the project
 
 Create a directory with this `package.json`:
 
@@ -31,34 +31,65 @@ Create a directory with this `package.json`:
   "name": "catode-plugin-queue",
   "version": "0.1.0",
   "type": "module",
-  "exports": "./index.js",
-  "files": ["index.js", "page"],
-  "peerDependencies": {
-    "@catode/catode": "~0.6.0"
+  "exports": "./dist/index.js",
+  "files": ["dist", "page"],
+  "scripts": {
+    "build": "tsup src/index.ts --format esm",
+    "typecheck": "tsc --noEmit",
+    "prepack": "npm run build"
   },
-  "devDependencies": {
+  "peerDependencies": {
     "@catode/catode": "~0.6.0"
   }
 }
 ```
 
-The peer dependency states which versions of Catode the plugin works with. The development dependency installs Catode in the plugin's directory, so that you can run a gateway for testing.
+The peer dependency states which versions of Catode the plugin works with.
+
+Add a `tsconfig.json`:
+
+```json title="tsconfig.json"
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": ["src"]
+}
+```
+
+Install the development dependencies. They include Catode, so that you can run a gateway for testing. [tsup](https://tsup.egoist.dev/) compiles the plugin.
 
 ```sh
-npm install
+npm install --save-dev @catode/catode@~0.6.0 @types/node tsup typescript
 ```
 
 ## Write the plugin
 
 The package exports an object named `plugin`:
 
-```js title="index.js"
+```ts title="src/index.ts"
 import { fileURLToPath } from 'node:url';
 import { createReducer, serveDirectory, z } from '@catode/catode';
+import type { Plugin } from '@catode/catode';
 
-const PAGE = fileURLToPath(new URL('./page/', import.meta.url));
+type QueueState = { number: number };
 
-export const plugin = {
+// Add the event of this plugin to the types of Catode.
+declare module '@catode/catode' {
+  interface EventMap {
+    'queue:called': { number: number };
+  }
+}
+
+// The path is relative to dist/index.js.
+const PAGE = fileURLToPath(new URL('../page/', import.meta.url));
+
+export const plugin: Plugin = {
   name: 'queue',
   dependencies: ['channels'],
 
@@ -67,12 +98,12 @@ export const plugin = {
     context.content.mount((app) => serveDirectory(app, PAGE));
 
     // Store the current number. It is kept when the gateway restarts.
-    const queue = context.store.register({
+    const queue = context.store.register<QueueState>({
       name: 'queue',
       initialState: { number: 0 },
       persistent: true,
       stateSchema: z.object({ number: z.number() }),
-      reducer: createReducer({
+      reducer: createReducer<QueueState>({
         'queue:called': (state, { number }) => {
           state.number = number;
         },
@@ -92,7 +123,7 @@ export const plugin = {
   },
 
   onStart(context) {
-    const queue = context.store.slice('queue');
+    const queue = context.store.slice<QueueState>('queue');
 
     // Provide the channel queue:board, with the current number in its env.
     const provideChannels = () => {
@@ -139,9 +170,10 @@ The channel shows this page. It receives the number through [`onChannelUpdate`](
 
 ## Run the plugin
 
-1. Install the plugin in the development gateway and start it. `npx catode` uses the Catode version from `node_modules`, and stores its data in the directory `data`.
+1. Build the plugin, install it in the development gateway and start the gateway. `npx catode` uses the Catode version from `node_modules`, and stores its data in the directory `data`.
 
    ```sh
+   npm run build
    npx catode plugins install --link .
    npx catode gateway
    ```
@@ -191,7 +223,7 @@ The command handler doesn't change the state itself. It emits an event, and the 
 
 With `--link`, the gateway loads the plugin directly from your directory:
 
-- After a change to `index.js`, restart the gateway.
+- After a change to `src/index.ts`, run `npm run build` and restart the gateway. `npm run build -- --watch` builds the plugin after every change.
 - After a change to a file in `page/`, reload the page, for example by displaying another channel and then `queue:board` again.
 
 <Aside type="note">
@@ -203,4 +235,4 @@ With `--link`, the gateway loads the plugin directly from your directory:
 - [Plugin structure](../plugin-structure/): the parts of a plugin and when they run.
 - [State and commands](../state-and-commands/): slices, commands, events, queries and timers.
 - [Display content](../display-content/): channels and layers.
-- [TypeScript and tests](../typescript-and-tests/): set up a project with type checking and tests.
+- [Testing](../testing/): write tests for a plugin.

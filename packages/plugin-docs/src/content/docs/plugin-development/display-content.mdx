@@ -14,11 +14,11 @@ A plugin can display content in two ways:
 
 If the plugin contains its own pages, serve them in `onRegister`:
 
-```js
+```ts
 import { fileURLToPath } from 'node:url';
 import { serveDirectory } from '@catode/catode';
 
-const PAGE = fileURLToPath(new URL('./page/', import.meta.url));
+const PAGE = fileURLToPath(new URL('../page/', import.meta.url));
 
 context.content.mount((app) => serveDirectory(app, PAGE));
 ```
@@ -33,7 +33,7 @@ Pages load their own scripts, styles and images with relative URLs. Files whose 
 
 For content that is generated, define routes instead. `app` is a [Fastify](https://fastify.dev/) instance:
 
-```js
+```ts
 context.content.mount(async (app) => {
   await serveDirectory(app, PAGE);
   app.get('/today.json', async () => ({ date: new Date().toDateString() }));
@@ -44,7 +44,7 @@ context.content.mount(async (app) => {
 
 Add `channels` to `dependencies`, and provide the channels in `onStart`:
 
-```js
+```ts
 context.methods.channels.provide(context, [
   { name: 'board', url: 'index.html', env: { number: 8 } },
   { name: 'website', url: 'https://example.com' },
@@ -65,7 +65,7 @@ If only `env` has changed, the page isn't reloaded. It receives the new values t
 
 Add `layers` to `dependencies`. This example shows a banner at the bottom of the display while the queue is active, and removes it when the queue is reset:
 
-```js
+```ts
 const provideLayers = () => {
   context.methods.layers.provide(context, queue.get().number === 0 ? [] : [
     { name: 'banner', page: 'banner.html', y: 85, height: 15, slices: ['queue'] },
@@ -118,10 +118,16 @@ The page of a layer receives its data as a message, when it is loaded and after 
 - `env` contains the values of the layer.
 - `state` contains the slices that are listed in `slices`.
 
-The gateway only sends slices to the renderers if a plugin allows it. List your own slices in `rendererSlices`:
+The gateway only sends slices to the renderers if a plugin allows it. Declare the type of your slice and list it in `rendererSlices`:
 
-```js
-export const plugin = {
+```ts
+declare module '@catode/catode/wire' {
+  interface RendererStateMap {
+    queue: QueueState;
+  }
+}
+
+export const plugin: Plugin = {
   name: 'queue',
   dependencies: ['channels', 'layers'],
   rendererSlices: ['queue'],

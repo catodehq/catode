@@ -11,7 +11,7 @@ import Figure from '@/components/diagram/Figure.astro';
 
 ## The plugin object
 
-The entry file of the package exports the plugin as `plugin`. Only `name` is required.
+The entry file of the package exports the plugin as `plugin`. Its type is `Plugin`, or `Plugin<Config>` if the plugin has a [configuration](../configuration-and-settings/). Only `name` is required.
 
 | Property | Purpose |
 |---|---|
@@ -60,7 +60,7 @@ All three can be asynchronous. The gateway waits for each function before it con
 
 Register a cleanup function for everything that the plugin starts: intervals, connections, servers and subscriptions. Cleanup functions also run if `onStart` fails.
 
-```js
+```ts
 onStart(context) {
   const interval = setInterval(() => refresh(context), 60_000);
   context.onCleanup(() => clearInterval(interval));
@@ -97,12 +97,20 @@ There are three ways to work with another plugin:
 - **Listen to its events or subscribe to its state.** See [Events](../state-and-commands/#events).
 - **Call its methods.** Methods are functions that a plugin provides to other plugins, for example `context.methods.channels.provide()`.
 
-To provide methods, call `provideMethods` once in `onRegister`:
+To provide methods, declare their types and call `provideMethods` once in `onRegister`:
 
-```js
+```ts
+declare module '@catode/catode' {
+  interface MethodMap {
+    queue: { currentNumber: () => number };
+  }
+}
+```
+
+```ts
 onRegister(context) {
   context.provideMethods({
-    currentNumber: () => context.store.slice('queue').get().number,
+    currentNumber: () => context.store.slice<QueueState>('queue').get().number,
   });
 }
 ```
