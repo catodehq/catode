@@ -125,7 +125,8 @@ npx catode command settings:set '{"plugin":"queue","patch":{"title":"Next, pleas
 To react to a change, subscribe to it. This updates the channel when the title changes:
 
 ```ts
-context.onCleanup(settings.subscribe((values) => values.title, provideChannels));
+const unsubscribe = settings.subscribe((values) => values.title, provideChannels);
+context.onCleanup(unsubscribe);
 ```
 
 For a setting that contains the name of a channel, use `channelRefSchema` from `@catode/catode`. The web UI then shows a list of channels.

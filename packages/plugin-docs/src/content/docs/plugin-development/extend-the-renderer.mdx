@@ -18,14 +18,25 @@ Layers are not content like [channels](../provide-channels/):
 Add `layers` to `dependencies`, and provide the layers in `onStart`. This example shows a banner at the bottom of the display while the queue is active, and removes it when the queue is reset:
 
 ```ts
-const provideLayers = () => {
-  context.methods.layers.provide(context, queue.get().number === 0 ? [] : [
-    { name: 'banner', page: 'banner.html', y: 85, height: 15, slices: ['queue'] },
-  ]);
+const banner = {
+  name: 'banner',
+  page: 'banner.html',
+  y: 85,
+  height: 15,
+  slices: ['queue'],
 };
 
+const provideLayers = () => {
+  const isActive = queue.get().number > 0;
+  context.methods.layers.provide(context, isActive ? [banner] : []);
+};
+
+// Provide the layers now, and again whenever the number changes.
 provideLayers();
-context.onCleanup(queue.subscribe((state) => state.number, provideLayers));
+const unsubscribe = queue.subscribe((state) => state.number, provideLayers);
+
+// End the subscription when the plugin stops.
+context.onCleanup(unsubscribe);
 ```
 
 `banner.html` is the file `page/banner.html`, which the plugin has to [serve](../serve-files/) with `context.content.mount`. [Read the state](#read-the-state) shows its content.

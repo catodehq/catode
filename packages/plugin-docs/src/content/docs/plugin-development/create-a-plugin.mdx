@@ -134,8 +134,12 @@ export const plugin: Plugin = {
       ]);
     };
 
+    // Provide the channel now, and again whenever the number changes.
     provideChannels();
-    context.onCleanup(queue.subscribe((state) => state.number, provideChannels));
+    const unsubscribe = queue.subscribe((state) => state.number, provideChannels);
+
+    // End the subscription when the plugin stops.
+    context.onCleanup(unsubscribe);
   },
 };
 ```
