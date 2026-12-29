@@ -23,7 +23,14 @@ const PAGE = fileURLToPath(new URL('../page/', import.meta.url));
 context.content.mount((app) => serveDirectory(app, PAGE));
 ```
 
-The gateway serves the files under `/content/<plugin>/`, on the address that the renderers connect to. While you work on a page, you can open it in a browser, for example at `http://127.0.0.1:5100/content/queue/`.
+The gateway serves the files under `/content/<plugin>/`, on the address that the renderers connect to. Channels and layers refer to them with a path relative to this directory:
+
+| File | Path in a channel or layer | URL |
+|---|---|---|
+| `page/index.html` | `index.html` | `http://127.0.0.1:5100/content/queue/index.html` |
+| `page/banner.html` | `banner.html` | `http://127.0.0.1:5100/content/queue/banner.html` |
+
+While you work on a page, you can open its URL in a browser.
 
 Pages load their own scripts, styles and images with relative URLs. Files whose names start with a dot are not served.
 
@@ -51,7 +58,7 @@ context.methods.channels.provide(context, [
 ]);
 ```
 
-A channel is available as `<plugin>:<name>`, here `queue:board` and `queue:website`. `url` is either a complete URL or relative to the files that the plugin serves.
+A channel is available as `<plugin>:<name>`, here `queue:board` and `queue:website`. `url` is either a complete URL or the path of a file that the plugin [serves](#serve-files).
 
 The other options are the same as for channels that users create, for example `env`, `css`, `script` and `interactive`. See [Customizing channels](../../concepts/customizing-channels/).
 
@@ -63,7 +70,7 @@ If only `env` has changed, the page isn't reloaded. It receives the new values t
 
 ## Show a layer
 
-Add `layers` to `dependencies`. This example shows a banner at the bottom of the display while the queue is active, and removes it when the queue is reset:
+Add `layers` to `dependencies`, and provide the layers in `onStart`. This example shows a banner at the bottom of the display while the queue is active, and removes it when the queue is reset:
 
 ```ts
 const provideLayers = () => {
@@ -71,12 +78,17 @@ const provideLayers = () => {
     { name: 'banner', page: 'banner.html', y: 85, height: 15, slices: ['queue'] },
   ]);
 };
+
+provideLayers();
+context.onCleanup(queue.subscribe((state) => state.number, provideLayers));
 ```
+
+`banner.html` is the file `page/banner.html`, which the plugin has to [serve](#serve-files) with `context.content.mount`. [Read the state in a layer](#read-the-state-in-a-layer) shows its content.
 
 | Property | Description |
 |---|---|
 | `name` | Name of the layer. It is shown as `<plugin>:<name>`. |
-| `page` or `channel` | A page of the plugin, or the name of a channel |
+| `page` or `channel` | The path of a page that the plugin serves, or the name of a channel. To show another website, provide a channel for it and use its name. |
 | `level` | Position in the [stacking order](../../concepts/channels-outputs-layouts/#layers): `normal` (default), `cover` or `alert` |
 | `order` | Position among the layers of the same level |
 | `x`, `y`, `width`, `height` | Position and size in percent of the display. By default, the layer covers the whole display. |
