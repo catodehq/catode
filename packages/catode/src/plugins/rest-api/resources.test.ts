@@ -124,7 +124,7 @@ function roomsPlugin(resource: CollectionResource = roomsResource): Plugin {
       context.commands.register({
         name: 'rooms:sweep',
         schema: z.object({ room: z.string() }),
-        handler: () => undefined,
+        handler: ({ room }) => ({ swept: room }),
       });
       context.commands.register({
         name: 'rooms:air',
@@ -507,6 +507,57 @@ describe(
             })).rejects.toMatchObject({
               name: 'ResourceCommandInvalidError',
               metadata: { action: 'sweep' },
+            });
+          },
+        );
+
+        it(
+          'may name the argument of its command that gets the key',
+          async () => {
+            const server = await start({
+              resource: {
+                ...roomsResource,
+                actions: {
+                  sweep: {
+                    command: 'rooms:sweep',
+                    argument: 'room',
+                  },
+                },
+              },
+            });
+            const response = await server.inject({
+              method: 'POST',
+              url: '/api/v1/rooms/attic/sweep',
+            });
+            expect(response.json()).toEqual({
+              ok: true,
+              result: { swept: 'attic' },
+            });
+            const listed = (await server.inject({ url: '/api/v1/resources' })).json() as ResourceDescription[];
+            expect(listed.find(({ name }) => name === 'rooms')).toMatchObject({ actions: [{ name: 'sweep' }] });
+          },
+        );
+
+        it(
+          'that names an argument its command does not have stops the start',
+          async () => {
+            await expect(start({
+              resource: {
+                ...roomsResource,
+                actions: {
+                  sweep: {
+                    command: 'rooms:sweep',
+                    argument: 'door',
+                  },
+                },
+              },
+            })).rejects.toMatchObject({
+              name: 'ResourceCommandInvalidError',
+              message: expect.stringContaining('takes \'door\' and no other argument it requires') as string,
+              metadata: {
+                action: 'sweep',
+                command: 'rooms:sweep',
+              },
             });
           },
         );

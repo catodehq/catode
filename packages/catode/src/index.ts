@@ -100,6 +100,7 @@ export type {
 export { describeResource } from './core/resource';
 export type {
   CollectionDescription,
+  ResourceAction,
   ResourceDescription,
   ResourceDescriptor,
   ResourcePage,

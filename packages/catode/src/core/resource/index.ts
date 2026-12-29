@@ -1,6 +1,7 @@
 export {
   ACTION_NAME_RULE,
   GENERATED_VERBS,
+  actionsOf,
   invalidActionName,
   takesKeyAlone,
 } from './actions';
@@ -18,6 +19,7 @@ export { describeResource } from './describe';
 export type {
   CollectionDescription,
   CollectionResource,
+  ResourceAction,
   ResourceDescription,
   ResourceDescriptor,
   ResourcePage,

@@ -4,6 +4,7 @@ import type { HttpServer } from '@/core/http';
 import type { PluginContext } from '@/core/plugin';
 import {
   ACTION_NAME_RULE,
+  actionsOf,
   createBody,
   invalidActionName,
   takesKeyAlone,
@@ -192,10 +193,11 @@ export function mountResource(
     );
   }
 
-  for (const [
+  for (const {
     action,
     command,
-  ] of Object.entries(descriptor.actions ?? {})) {
+    argument,
+  } of actionsOf(descriptor)) {
     app.post(
       `${base}/:${key}/${action}`,
       {
@@ -206,7 +208,7 @@ export function mountResource(
         ok: true,
         result: await context.commands.execute(cmd(
           command,
-          { [key]: idOf(request.params) },
+          { [argument]: idOf(request.params) },
         )),
       }),
     );
@@ -261,6 +263,7 @@ function assertCommandsRegistered(
   descriptor: CollectionResource,
   owner: string,
 ): void {
+  const actions = actionsOf(descriptor);
   const invalid = invalidActionName(descriptor);
   if (invalid !== undefined) {
     throw createError({
@@ -277,10 +280,16 @@ function assertCommandsRegistered(
   for (const [
     action,
     name,
-  ] of Object.entries({
-      ...descriptor.commands,
-      ...descriptor.actions,
-    })) {
+  ] of [
+    ...Object.entries(descriptor.commands ?? {}),
+    ...actions.map(({
+      action: declared,
+      command,
+    }) => [
+      declared,
+      command,
+    ] as const),
+  ]) {
     if (name !== undefined && context.commands.getDefinition(name) === undefined) {
       throw createError({
         name: 'ResourceCommandMissingError',
@@ -295,24 +304,25 @@ function assertCommandsRegistered(
       });
     }
   }
-  for (const [
+  for (const {
     action,
-    name,
-  ] of Object.entries(descriptor.actions ?? {})) {
-    const definition = context.commands.getDefinition(name);
+    command,
+    argument,
+  } of actions) {
+    const definition = context.commands.getDefinition(command);
     if (definition !== undefined && !takesKeyAlone(
       definition.schema,
-      descriptor.key,
+      argument,
     )) {
       throw createError({
         name: 'ResourceCommandInvalidError',
         component: 'resource',
-        message: `Resource '${descriptor.name}' of plugin '${owner}' declares action '${action}' with command '${name}', which cannot be called with the entry's ${descriptor.key} alone: the command of an action takes '${descriptor.key}' and no other argument it requires`,
+        message: `Resource '${descriptor.name}' of plugin '${owner}' declares action '${action}' with command '${command}', which cannot be called with the entry's ${descriptor.key} alone: the command of an action takes '${argument}' and no other argument it requires`,
         metadata: {
           plugin: owner,
           resource: descriptor.name,
           action,
-          command: name,
+          command,
         },
       });
     }
