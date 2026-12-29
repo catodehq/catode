@@ -1,7 +1,7 @@
 ---
 /**
- * The processing of one `outputs:display` command in steps. The HTML contains all steps, so
- * the content is available without the script, which shows one step at a time.
+ * One `outputs:display` command, stage by stage. All stages are in the HTML, so it can be
+ * read, searched and printed without the script, which only shows one at a time.
  */
 import { Code } from '@astrojs/starlight/components';
 import type { Kind } from './diagram/types';
@@ -18,9 +18,9 @@ type Stage = {
 const stages: Stage[] = [
   {
     kind: 'ink',
-    title: 'Request',
+    title: 'Request arrives',
     where: 'rest-api',
-    text: 'A client sends the command as a JSON object. The key is the name of the command and the value contains its arguments. The rest-api plugin receives the request.',
+    text: 'The web UI posts one object: the command’s name as its only key, the arguments as the value. The rest-api plugin does not know what an output is. It notes which command the body names and passes it on.',
     lang: 'http',
     code: `POST /api/v1/commands
 content-type: application/json
@@ -35,9 +35,9 @@ content-type: application/json
   },
   {
     kind: 'ink',
-    title: 'Authorization',
-    where: 'auth',
-    text: 'If authentication is enabled, the gateway identifies the client by its token and checks whether its role is sufficient for this command. The command outputs:display requires the role operator.',
+    title: 'Who, and may they?',
+    where: 'authn, authz',
+    text: 'Only when auth is on. authn turns the bearer token into a caller with a role. authz looks up the role this command needs, here operator, and answers allowed or not. The transport does what the answer says.',
     lang: 'js',
     code: `await authn.authenticate(request)
 // { kind: 'principal', role: 'operator', via: 'token' }
@@ -50,11 +50,11 @@ authz.authorize(auth, {
   },
   {
     kind: 'command',
-    title: 'Validation and handler',
-    where: 'outputs',
-    text: 'The gateway validates the arguments against the schema of the command and calls its handler, which belongs to the outputs plugin. The handler checks that the channel exists and publishes an event.',
+    title: 'Command runs',
+    where: 'command registry',
+    text: 'The registry checks the arguments against the command’s schema and calls the handler the outputs plugin registered. The handler makes sure the channel exists. An output only ever holds the channel’s name, never a copy of the channel.',
     lang: 'js',
-    code: `// handler of outputs:display (simplified)
+    code: `// the handler of outputs:display, shortened
 handler: ({ output, channel, env }) => {
   requireChannel(channel)
   context.bus.emit('outputs:displayed', {
@@ -66,9 +66,9 @@ handler: ({ output, channel, env }) => {
   },
   {
     kind: 'event',
-    title: 'Event',
+    title: 'A fact is stated',
     where: 'event bus',
-    text: 'The event bus delivers the event outputs:displayed to the store and to all plugins that subscribe to it.',
+    text: 'The handler has changed nothing yet. It emitted an event that says what happened. Any plugin may listen for it, and the store receives every event there is.',
     lang: 'js',
     code: `// on the bus
 'outputs:displayed' {
@@ -79,9 +79,9 @@ handler: ({ output, channel, env }) => {
   },
   {
     kind: 'state',
-    title: 'State update',
+    title: 'State changes',
     where: 'store',
-    text: 'The reducer of the outputs slice calculates the new state from the event. The slice is persistent, so the store also saves it to disk.',
+    text: 'Each part of the state, called a slice, has a reducer that computes its next value from the event. The outputs slice now names the channel. It is a persistent slice, so it is also written to disk 100 ms later.',
     lang: 'json',
     code: `{
   "main": {
@@ -92,9 +92,9 @@ handler: ({ output, channel, env }) => {
   },
   {
     kind: 'state',
-    title: 'State sync',
+    title: 'Renderers are told',
     where: 'renderer-bridge',
-    text: 'The renderer-bridge sends the state to all connected renderers. It only includes slices that are marked for renderers.',
+    text: 'The renderer-bridge sends the slices that plugins marked for renderers, complete, to every connected renderer. Slices nobody marked, such as cron, never leave the gateway.',
     lang: 'json',
     code: `{
   "type": "state_sync",
@@ -107,19 +107,19 @@ handler: ({ output, channel, env }) => {
   },
   {
     kind: 'state',
-    title: 'Page load',
+    title: 'The display changes',
     where: 'renderer',
-    text: 'The renderer loads the new page in the background, in every area that shows the output main. When the page has loaded, it replaces the previous page.',
+    text: 'The renderer finds every area that shows the output main and loads the new page behind the old one. The old page goes when the new one has loaded. If the load fails, the old page stays and the renderer tries again.',
     lang: 'js',
-    code: `// called in the page after it has loaded,
-// with the env values of the channel and the output
-window.tvinit({ lang: 'de', region: 'zh' })`,
+    code: `// in the page, once it has loaded:
+// the channel's env with the output's on top
+window.onChannelUpdate({ env: { lang: 'de', region: 'zh' } })`,
   },
 ];
 ---
 
 <command-trace class="not-content">
-  <div class="stations" role="group" aria-label="Steps" hidden>
+  <div class="stations" role="group" aria-label="Stages" hidden>
     {
       stages.map((stage, index) => (
         <button type="button" class={stage.kind} data-index={index}>
@@ -136,7 +136,7 @@ window.tvinit({ lang: 'de', region: 'zh' })`,
         <li class={stage.kind}>
           <div class="text">
             <p class="count">
-              Step {index + 1} of {stages.length} ({stage.where})
+              {index + 1} of {stages.length} · {stage.where}
             </p>
             <p class="heading">{stage.title}</p>
             <p>{stage.text}</p>
@@ -282,6 +282,7 @@ window.tvinit({ lang: 'de', region: 'zh' })`,
     color: var(--ink);
     background: var(--ground);
     border: 1px solid var(--line);
+    border-top: 4px solid var(--tone);
     border-radius: 8px;
     cursor: pointer;
   }
@@ -306,7 +307,7 @@ window.tvinit({ lang: 'de', region: 'zh' })`,
   }
 
   .name {
-    font: 700 13px/1.2 var(--display);
+    font: 700 13.5px/1.2 var(--display);
   }
 
   .where {
@@ -341,7 +342,7 @@ window.tvinit({ lang: 'de', region: 'zh' })`,
   }
 
   .text .count {
-    font: 13px var(--__sl-font);
+    font: 12px var(--__sl-font-mono);
     color: var(--muted);
   }
 
