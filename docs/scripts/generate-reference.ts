@@ -31,6 +31,7 @@ import { createApp } from '../../packages/catode/src/createApp';
 import { defaultPlugins } from '../../packages/catode/src/defaultPlugins';
 import { plugin as rendererPlugin } from '../../packages/plugin-renderer/plugin/plugin';
 import { plugin as webuiPlugin } from '../../packages/plugin-webui/plugin/plugin';
+import { plugin as docsPlugin } from '../plugin/plugin';
 import type {
   JsonSchema,
   Reference,
@@ -65,6 +66,10 @@ const SEPARATE_PLUGINS = [
   {
     package: '@catode/plugin-renderer',
     plugin: rendererPlugin,
+  },
+  {
+    package: '@catode/plugin-docs',
+    plugin: docsPlugin,
   },
 ];
 

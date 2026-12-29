@@ -27,7 +27,8 @@
     "test:watch": "vitest",
     "lint": "eslint packages",
     "format": "eslint packages --fix",
-    "release:version": "npm version --workspaces --include-workspace-root --no-git-tag-version"
+    "release:version": "npm version --workspaces --include-workspace-root --no-git-tag-version",
+    "postrelease:version": "npm version --prefix docs --no-git-tag-version --allow-same-version $(node -p \"require('./package.json').version\")"
   },
   "devDependencies": {
     "@stylistic/eslint-plugin": "^5.10.0",

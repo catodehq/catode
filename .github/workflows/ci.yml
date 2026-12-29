@@ -55,16 +55,26 @@ jobs:
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            docs/package-lock.json
       - run: npm ci
       - run: npm run build
+      - name: Build the docs
+        run: npm ci && npm run build
+        working-directory: docs
       - name: Pack
         run: >
           npm pack --workspace=@catode/catode --workspace=@catode/plugin-webui --workspace=@catode/plugin-renderer
           --pack-destination "$RUNNER_TEMP"
+      - name: Pack the docs
+        run: npm pack --pack-destination "$RUNNER_TEMP"
+        working-directory: docs
       - name: Install from the tarballs
         run: >
           sh scripts/smoke-install.sh "$RUNNER_TEMP"/catode-catode-[0-9]*.tgz
           "$RUNNER_TEMP"/catode-plugin-webui-[0-9]*.tgz "$RUNNER_TEMP"/catode-plugin-renderer-[0-9]*.tgz
+          "$RUNNER_TEMP"/catode-plugin-docs-[0-9]*.tgz
       - uses: actions/upload-artifact@v7
         with:
           name: packages
@@ -72,5 +82,6 @@ jobs:
             ${{ runner.temp }}/catode-catode-*.tgz
             ${{ runner.temp }}/catode-plugin-webui-*.tgz
             ${{ runner.temp }}/catode-plugin-renderer-*.tgz
+            ${{ runner.temp }}/catode-plugin-docs-*.tgz
           if-no-files-found: error
           retention-days: 7

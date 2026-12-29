@@ -38,6 +38,8 @@ jobs:
             tarball: catode-plugin-webui
           - package: '@catode/plugin-renderer'
             tarball: catode-plugin-renderer
+          - package: '@catode/plugin-docs'
+            tarball: catode-plugin-docs
     steps:
       - uses: actions/setup-node@v7
         with:
@@ -73,7 +75,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           all_published() {
-            for package in @catode/catode @catode/plugin-webui @catode/plugin-renderer; do
+            for package in @catode/catode @catode/plugin-webui @catode/plugin-renderer @catode/plugin-docs; do
               npm view "$package@$version" version --prefer-online >/dev/null 2>&1 || return 1
             done
           }

@@ -2,10 +2,11 @@
 # Installs the given package tarballs with install.sh into a throwaway home and checks the result runs.
 set -eu
 
-[ "$#" -eq 3 ] || { echo "usage: smoke-install.sh <catode.tgz> <plugin-webui.tgz> <plugin-renderer.tgz>" >&2; exit 2; }
+[ "$#" -eq 4 ] || { echo "usage: smoke-install.sh <catode.tgz> <plugin-webui.tgz> <plugin-renderer.tgz> <plugin-docs.tgz>" >&2; exit 2; }
 catode_package="$1"
 webui_package="$2"
 renderer_package="$3"
+docs_package="$4"
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 
 home="$(mktemp -d)"
@@ -28,5 +29,9 @@ test -f "$CATODE_HOME/app/node_modules/@catode/catode/dist/pages/notifications/i
 ELECTRON_SKIP_BINARY_DOWNLOAD=1 "$catode" plugins install "$renderer_package"
 "$catode" renderer --help >/dev/null
 "$catode" renderer status
+"$catode" plugins install "$docs_package"
+"$catode" docs --help >/dev/null
+"$catode" docs status
+test -f "$(find "$CATODE_HOME" -path '*plugin-docs/dist/plugin/site/index.html')"
 "$catode" plugins list
 "$catode" doctor

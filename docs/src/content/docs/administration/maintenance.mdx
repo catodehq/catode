@@ -46,13 +46,21 @@ This validates the configuration and checks all plugins. The exit code is 1 if t
 
 ## Offline documentation
 
-This documentation is also available as a Catode plugin. It serves the pages at `http://127.0.0.1:5042` without an internet connection:
+This documentation is also available as a Catode plugin, which serves it without an internet connection. The plugin contains the documentation of its own version.
 
-```sh
-catode docs
-```
+1. Install the plugin:
 
-The plugin is not published yet. You can [build it from the repository](https://github.com/catodehq/catode/tree/main/docs#readme).
+   ```sh
+   catode plugins install @catode/plugin-docs
+   ```
+
+2. Start the server and open `http://127.0.0.1:5042` in a browser:
+
+   ```sh
+   catode docs
+   ```
+
+To run it as a service, use `catode docs install`. You can change the address with [`docs.host` and `docs.port`](../../reference/config/#docs).
 
 ## Uninstall
 

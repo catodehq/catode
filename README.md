@@ -101,6 +101,16 @@ the same machine unless `renderer.bridge-url` in `~/.catode/config.json` says
 otherwise. A machine that only drives a display needs catode and this plugin,
 not a running gateway.
 
+## Documentation
+
+The documentation is at https://catode.cloudflare3438.workers.dev/. It is also a
+plugin, for a machine without internet:
+
+```sh
+catode plugins install @catode/plugin-docs
+catode docs            # http://127.0.0.1:5042
+```
+
 ## Development
 
 ```sh
