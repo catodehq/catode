@@ -157,6 +157,18 @@ export function ChannelView(props: Props) {
     void webview.executeJavaScript(`(typeof window.onChannelUpdate === 'function') && window.onChannelUpdate(${JSON.stringify({ env: pageEnv })});`);
   };
 
+  // `env()` belongs to the wanted channel; the page that is showing can be the one before it.
+  const sendEnvToShownPage = (): void => {
+    const webview = webviews.get(currentName);
+    if (webview === undefined || !loaded || currentName !== props.channel.name) {
+      return;
+    }
+    sendChannelUpdate(
+      webview,
+      env(),
+    );
+  };
+
   const handleSuccess = (name: string): void => {
     clearErrorTimer();
     previousName = null;
@@ -213,6 +225,7 @@ export function ChannelView(props: Props) {
       loaded = true;
       clearErrorTimer();
       props.onLoaded?.(channel.name);
+      sendEnvToShownPage();
       return;
     }
     previousName = shownName;
@@ -230,12 +243,12 @@ export function ChannelView(props: Props) {
     if (webview === undefined) {
       return;
     }
-    clearTimeout(retryTimer);
     beginLoad(currentName);
     webview.reloadIgnoringCache();
   };
 
   const loadAgain = (): void => {
+    clearTimeout(retryTimer);
     if (props.channel.name === currentName) {
       reload();
       return;
@@ -311,9 +324,20 @@ export function ChannelView(props: Props) {
     );
   };
 
+  let wantedName = props.channel.name;
+
+  // One effect for both: as two, the new channel's env could reach the old channel's page before the switch.
   createEffect(on(
-    () => props.channel.name,
-    () => {
+    [
+      () => props.channel.name,
+      () => JSON.stringify(env()),
+    ],
+    ([name]) => {
+      if (name === wantedName) {
+        sendEnvToShownPage();
+        return;
+      }
+      wantedName = name;
       clearTimeout(retryTimer);
       failuresInARow = 0;
       show(props.channel);
@@ -323,25 +347,7 @@ export function ChannelView(props: Props) {
 
   createEffect(on(
     () => (props.sourceOutput === undefined ? 0 : state.refreshTicks[props.sourceOutput] ?? 0),
-    reload,
-    { defer: true },
-  ));
-
-  createEffect(on(
-    () => JSON.stringify(env()),
-    () => {
-      const webview = webviews.get(currentName);
-      if (webview === undefined) {
-        return;
-      }
-      if (!loaded) {
-        return;
-      }
-      sendChannelUpdate(
-        webview,
-        env(),
-      );
-    },
+    loadAgain,
     { defer: true },
   ));
 
