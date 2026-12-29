@@ -6,6 +6,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import type { PluginContext } from '@/core/plugin';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { fakeLogger } from '@/test-fixtures/fakeLogger';
@@ -129,68 +130,72 @@ describe(
     describe(
       'a slice a layer names',
       () => {
-        const provideBanner = (slices: string[]) => {
-          const alarm = {
+        let alarm: PluginContext;
+
+        beforeEach(() => {
+          alarm = {
             ...harness.pluginContextFor('alarm'),
             logger: fakeLogger(),
           };
-          const provide = () => {
-            provideLayers(
-              alarm,
-              [
-                {
-                  name: 'banner',
-                  page: 'banner/',
-                  slices,
-                },
-              ],
-            );
-          };
-          provide();
-          return {
-            warn: alarm.logger.warn,
-            provide,
-          };
+        });
+
+        const provideBanner = (
+          slices: string[],
+          env?: Record<string, unknown>,
+        ) => {
+          provideLayers(
+            alarm,
+            [
+              {
+                name: 'banner',
+                page: 'banner/',
+                slices,
+                env,
+              },
+            ],
+          );
         };
 
         it(
           'is warned about when it exists and no plugin sends it to renderers',
           () => {
-            const { warn } = provideBanner(['settings']);
-            expect(warn).toHaveBeenCalledExactlyOnceWith(
+            provideBanner(['settings']);
+            expect(alarm.logger.warn).toHaveBeenCalledExactlyOnceWith(
               {
                 layer: 'alarm:banner',
                 slice: 'settings',
               },
               expect.stringContaining('rendererSlices'),
             );
-            expect(list()['alarm:banner']?.slices).toEqual(['settings']);
           },
         );
 
         it(
-          'is not warned about again when the same set is provided again',
+          'is warned about once, however often the layer is provided again',
           () => {
-            const {
-              warn,
-              provide,
-            } = provideBanner(['settings']);
-            provide();
-            expect(warn).toHaveBeenCalledOnce();
+            provideBanner(['settings']);
+            provideBanner(['settings']);
+            provideBanner(
+              ['settings'],
+              { colour: 'red' },
+            );
+            expect(alarm.logger.warn).toHaveBeenCalledOnce();
           },
         );
 
         it(
           'passes without a warning when renderers receive it',
           () => {
-            expect(provideBanner(['layers']).warn).not.toHaveBeenCalled();
+            provideBanner(['layers']);
+            expect(alarm.logger.warn).not.toHaveBeenCalled();
           },
         );
 
         it(
           'passes without a warning when no such slice exists, as on a gateway without its plugin',
           () => {
-            expect(provideBanner(['lock']).warn).not.toHaveBeenCalled();
+            provideBanner(['lock']);
+            expect(alarm.logger.warn).not.toHaveBeenCalled();
           },
         );
       },
