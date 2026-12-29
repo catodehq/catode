@@ -7,9 +7,11 @@ import {
   applyPatch,
   patchSchema,
 } from '@/core/patch';
-import type { Plugin } from '@/core/plugin';
+import type {
+  Plugin,
+  PluginContext,
+} from '@/core/plugin';
 import type { ResourceDescriptor } from '@/core/resource';
-import type { SchedulerApi } from '@/core/scheduler';
 import { createReducer } from '@/core/storage';
 import { describeIssues } from '@/core/utils';
 import { z } from '@/core/zod';
@@ -105,6 +107,32 @@ function nextDelayMs(schedule: string): number | null {
   );
 }
 
+function armNextFire(
+  context: PluginContext,
+  cron: Cron,
+): void {
+  const delay = nextDelayMs(cron.schedule);
+  if (delay === null) {
+    context.logger.warn(
+      {
+        name: cron.name,
+        schedule: cron.schedule,
+      },
+      'cron has no future run; not scheduling',
+    );
+    return;
+  }
+  context.scheduler.scheduleOnce({
+    id: cron.name,
+    delayMs: delay,
+    command: cmd(
+      'cron:fire',
+      { name: cron.name },
+    ),
+    persistence: 'memory',
+  });
+}
+
 export const cronPlugin: Plugin = {
   name: 'cron',
   resources: [cronResource],
@@ -187,32 +215,6 @@ export const cronPlugin: Plugin = {
       }),
     });
 
-    const armNextFire = (
-      scheduler: SchedulerApi,
-      cron: Cron,
-    ): void => {
-      const delay = nextDelayMs(cron.schedule);
-      if (delay === null) {
-        context.logger.warn(
-          {
-            name: cron.name,
-            schedule: cron.schedule,
-          },
-          'cron has no future run; not scheduling',
-        );
-        return;
-      }
-      scheduler.scheduleOnce({
-        id: cron.name,
-        delayMs: delay,
-        command: cmd(
-          'cron:fire',
-          { name: cron.name },
-        ),
-        persistence: 'memory',
-      });
-    };
-
     const armOrCancel = (
       next: Cron | undefined,
       prev: Cron | undefined,
@@ -224,7 +226,7 @@ export const cronPlugin: Plugin = {
       context.scheduler.cancel(name);
       if (next?.enabled) {
         armNextFire(
-          context.scheduler,
+          context,
           next,
         );
       }
@@ -441,7 +443,7 @@ export const cronPlugin: Plugin = {
         // Re-arm before dispatch so a slow/failing command doesn't delay the next tick.
         if (cron.enabled) {
           armNextFire(
-            context.scheduler,
+            context,
             cron,
           );
         }
@@ -486,29 +488,12 @@ export const cronPlugin: Plugin = {
   onStart(context) {
     const crons = context.store.slice<CronsState>('cron').get();
     for (const cron of Object.values(crons)) {
-      if (!cron.enabled) {
-        continue;
-      }
-      const delay = nextDelayMs(cron.schedule);
-      if (delay === null) {
-        context.logger.warn(
-          {
-            name: cron.name,
-            schedule: cron.schedule,
-          },
-          'cron has no future run; not scheduling on startup',
+      if (cron.enabled) {
+        armNextFire(
+          context,
+          cron,
         );
-        continue;
       }
-      context.scheduler.scheduleOnce({
-        id: cron.name,
-        delayMs: delay,
-        command: cmd(
-          'cron:fire',
-          { name: cron.name },
-        ),
-        persistence: 'memory',
-      });
     }
   },
 };
