@@ -24,7 +24,7 @@ export function registerCertsRestRoutes(
       request,
       reply,
     ) => {
-      await request.execute(cmd(
+      await request.commands.execute(cmd(
         'certs:import',
         request.body,
       ));

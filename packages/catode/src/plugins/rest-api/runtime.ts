@@ -23,7 +23,7 @@ import type { Command } from '@/core/command';
 import type {
   HttpRequest,
   HttpServer,
-  RequestExecute,
+  RequestCommands,
 } from '@/core/http';
 import { parseStrictly } from '@/core/parseStrictly';
 import type { PluginContext } from '@/core/plugin';
@@ -119,7 +119,7 @@ export async function buildServer(
     context,
     authenticate,
   );
-  installRequestExecute(
+  installRequestCommands(
     fastify,
     context,
     authenticate,
@@ -455,25 +455,28 @@ function installAuthHook(
   );
 }
 
-function installRequestExecute(
+function installRequestCommands(
   fastify: FastifyInstance,
   context: PluginContext,
   authenticate: (request: unknown) => Promise<AuthResult>,
 ): void {
   fastify.decorateRequest(
-    'execute',
-    async function execute(
-      this: FastifyRequest,
-      command: Command,
-    ) {
-      await authorizeRequest(
-        context,
-        authenticate,
-        this,
-        commandOperation(command),
-      );
-      return context.commands.execute(command);
-    } as RequestExecute,
+    'commands',
+    {
+      getter(this: FastifyRequest): RequestCommands {
+        return {
+          execute: async (command: Command) => {
+            await authorizeRequest(
+              context,
+              authenticate,
+              this,
+              commandOperation(command),
+            );
+            return context.commands.execute(command);
+          },
+        } as RequestCommands;
+      },
+    },
   );
 }
 

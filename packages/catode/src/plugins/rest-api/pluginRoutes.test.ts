@@ -94,12 +94,12 @@ const vault: Plugin = {
   ) => {
     app.post(
       '/reset',
-      async (request) => request.execute({ 'vault:reset': {} }),
+      async (request) => request.commands.execute({ 'vault:reset': {} }),
     );
     app.post(
       '/open-reset',
       { config: { public: true } },
-      async (request) => request.execute({ 'vault:reset': {} }),
+      async (request) => request.commands.execute({ 'vault:reset': {} }),
     );
     app.post(
       '/reset-for-everybody',
@@ -220,7 +220,7 @@ describe(
     );
 
     describe(
-      'a command a route runs with request.execute',
+      'a command a route runs with request.commands.execute',
       () => {
         const startVault = async (authEnabled: boolean): Promise<Api> => {
           const server = await start(

@@ -26,15 +26,17 @@ export type HttpReply = FastifyReply;
 
 export type HttpRequest = FastifyRequest;
 
-export type RequestExecute = {
-  <K extends keyof CommandMap>(command: Record<K, CommandArgs<K>>): Promise<CommandResult<K>>;
-  (command: Record<string, unknown>): Promise<unknown>;
+export type RequestCommands = {
+  /** Runs a command as the caller of this request: refused unless the caller's role allows the command. */
+  execute: {
+    <K extends keyof CommandMap>(command: Record<K, CommandArgs<K>>): Promise<CommandResult<K>>;
+    (command: Record<string, unknown>): Promise<unknown>;
+  };
 };
 
 declare module 'fastify' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface FastifyRequest {
-    /** Runs a command as the caller of this request: refused unless the caller's role allows the command. */
-    execute: RequestExecute;
+    commands: RequestCommands;
   }
 }

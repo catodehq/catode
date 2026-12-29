@@ -18,7 +18,7 @@ export const builtInLayer: LayerDefinition = {
   name: 'a',
   page: 'index.html',
 };
-export const routeCommand = (request: HttpRequest): Promise<CommandResult<'notifications:show'>> => request.execute({
+export const routeCommand = (request: HttpRequest): Promise<CommandResult<'notifications:show'>> => request.commands.execute({
   'notifications:show': {
     id: 'a',
     title: 'a',

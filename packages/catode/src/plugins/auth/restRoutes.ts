@@ -92,7 +92,7 @@ export function registerAuthRestRoutes(
     },
     async (request) => {
       const { id } = request.params;
-      await request.execute(cmd(
+      await request.commands.execute(cmd(
         'auth:approve',
         {
           id,
@@ -112,7 +112,7 @@ export function registerAuthRestRoutes(
       request,
       reply,
     ) => {
-      await request.execute(cmd(
+      await request.commands.execute(cmd(
         'auth:reject',
         { id: request.params.id },
       ));
@@ -127,7 +127,7 @@ export function registerAuthRestRoutes(
     },
     async (request) => {
       const { id } = request.params;
-      await request.execute(cmd(
+      await request.commands.execute(cmd(
         'auth:revoke',
         { id },
       ));

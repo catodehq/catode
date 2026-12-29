@@ -96,7 +96,7 @@ export function registerOutputsRestRoutes(
       const isFlash = duration !== undefined || until !== undefined;
       if (isFlash) {
         // channel is non-null here: the schema refine above rejects null+delay combos
-        await request.execute(cmd(
+        await request.commands.execute(cmd(
           'outputs:flash',
           {
             output: request.params.name,
@@ -107,7 +107,7 @@ export function registerOutputsRestRoutes(
           },
         ));
       } else {
-        await request.execute(cmd(
+        await request.commands.execute(cmd(
           'outputs:display',
           {
             output: request.params.name,

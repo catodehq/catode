@@ -193,7 +193,7 @@ describe(
     );
 
     it(
-      'has no caller to run a command as: request.execute says so',
+      'has no caller to run a command as: request.commands.execute says so',
       async () => {
         let refusal: unknown;
         await mount({
@@ -201,7 +201,7 @@ describe(
             scope.post(
               '/reset',
               async (request) => {
-                refusal = await request.execute({ 'acme:reset': {} }).catch((error: unknown) => error);
+                refusal = await request.commands.execute({ 'acme:reset': {} }).catch((error: unknown) => error);
                 return {};
               },
             );
