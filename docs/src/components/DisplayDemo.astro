@@ -62,12 +62,12 @@ const commands = [
             <>
               <rect class="strong" x={x} y={y} width={[58, 44, 66, 50][row]} height="7" rx="2"></rect>
               <rect class="mid" x={x} y={y + 10} width={[40, 56, 36, 48][row]} height="4" rx="2"></rect>
-              <rect class="price" x={x + 86} y={y} width="20" height="7" rx="2"></rect>
+              <rect class="strong" x={x + 86} y={y} width="20" height="7" rx="2"></rect>
             </>
           )))}
         </svg>
         <svg data-page="offer" viewBox="0 0 280 225" preserveAspectRatio="xMidYMid slice">
-          <circle class="price" cx="94" cy="118" r="56"></circle>
+          <circle class="mid" cx="94" cy="118" r="56"></circle>
           <text x="94" y="138">%</text>
           <rect class="strong" x="168" y="78" width="88" height="15" rx="2"></rect>
           <rect class="strong" x="168" y="99" width="64" height="15" rx="2"></rect>
@@ -276,16 +276,11 @@ const commands = [
   }
 
   .strong {
-    opacity: 0.75;
+    opacity: 0.26;
   }
-  .mid {
-    opacity: 0.3;
-  }
+  .mid,
   .low {
-    opacity: 0.25;
-  }
-  .price {
-    fill: #ffc95c;
+    opacity: 0.13;
   }
   .ring,
   .tick,
@@ -297,16 +292,18 @@ const commands = [
   }
   .ring,
   .tick {
-    opacity: 0.45;
+    opacity: 0.2;
   }
   .hand {
     stroke-width: 3.5;
+    stroke-linejoin: round;
+    opacity: 0.35;
   }
 
   [data-page] text {
     font: 700 58px var(--display);
     text-anchor: middle;
-    fill: #7a2857;
+    opacity: 0.3;
   }
 
   .area p {
@@ -350,7 +347,7 @@ const commands = [
     height: 7px;
     background: #0f1f2a;
     border-radius: 2px;
-    opacity: 0.35;
+    opacity: 0.2;
   }
 
   .lock:not([hidden]) {
