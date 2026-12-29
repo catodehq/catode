@@ -32,7 +32,6 @@ export function invalidActionName(descriptor: ResourceDescriptor): string | unde
 export type ActionCommand = {
   action: string;
   command: string;
-  /** The argument of the command that gets the entry's key. */
   argument: string;
 };
 

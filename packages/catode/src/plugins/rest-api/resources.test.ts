@@ -563,6 +563,24 @@ describe(
         );
 
         it(
+          'that names no command stops the start and names the plugin',
+          async () => {
+            await expect(start({
+              resource: {
+                ...roomsResource,
+                actions: { sweep: { argument: 'room' } as never },
+              },
+            })).rejects.toMatchObject({
+              name: 'ResourceCommandMissingError',
+              metadata: {
+                plugin: 'rooms',
+                action: 'sweep',
+              },
+            });
+          },
+        );
+
+        it(
           'may have a command with further arguments when each can be left out',
           async () => {
             const server = await start({

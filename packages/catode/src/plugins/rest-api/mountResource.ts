@@ -263,7 +263,6 @@ function assertCommandsRegistered(
   descriptor: CollectionResource,
   owner: string,
 ): void {
-  const actions = actionsOf(descriptor);
   const invalid = invalidActionName(descriptor);
   if (invalid !== undefined) {
     throw createError({
@@ -277,41 +276,47 @@ function assertCommandsRegistered(
       },
     });
   }
-  for (const [
-    action,
-    name,
-  ] of [
-    ...Object.entries(descriptor.commands ?? {}),
-    ...actions.map(({
-      action: declared,
-      command,
-    }) => [
-      declared,
-      command,
-    ] as const),
-  ]) {
-    if (name !== undefined && context.commands.getDefinition(name) === undefined) {
+  const registered = (
+    declaredAs: string,
+    name: string,
+  ): CommandDefinition => {
+    const definition = context.commands.getDefinition(name);
+    if (definition === undefined) {
       throw createError({
         name: 'ResourceCommandMissingError',
         component: 'resource',
-        message: `Resource '${descriptor.name}' of plugin '${owner}' declares ${action} command '${name}', which is not registered`,
+        message: `Resource '${descriptor.name}' of plugin '${owner}' declares ${declaredAs} command '${name}', which is not registered`,
         metadata: {
           plugin: owner,
           resource: descriptor.name,
-          action,
+          action: declaredAs,
           command: name,
         },
       });
+    }
+    return definition;
+  };
+  for (const [
+    operation,
+    name,
+  ] of Object.entries(descriptor.commands ?? {})) {
+    if (name !== undefined) {
+      registered(
+        operation,
+        name,
+      );
     }
   }
   for (const {
     action,
     command,
     argument,
-  } of actions) {
-    const definition = context.commands.getDefinition(command);
-    if (definition !== undefined && !takesKeyAlone(
-      definition.schema,
+  } of actionsOf(descriptor)) {
+    if (!takesKeyAlone(
+      registered(
+        action,
+        command,
+      ).schema,
       argument,
     )) {
       throw createError({
