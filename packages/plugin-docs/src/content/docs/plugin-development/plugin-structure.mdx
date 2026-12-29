@@ -20,7 +20,7 @@ The entry file of the package exports the plugin as `plugin`. Its type is `Plugi
 | `onRegister`, `onStart`, `onStop` | Functions that the gateway calls, see [Lifecycle](#lifecycle) |
 | `configSchema` | [Configuration](../configuration-and-settings/) options |
 | `checks` | [Checks](../configuration-and-settings/#checks) for `catode doctor` |
-| `rendererSlices` | Slices that are [sent to the renderers](../display-content/#read-the-state-in-a-layer) |
+| `rendererSlices` | Slices that are [sent to the renderers](../extend-the-renderer/#read-the-state) |
 | `resources` | Data for the [REST API, the CLI and the web UI](../api-cli-and-web-ui/#resources) |
 | `httpRoutes` | Additional [routes of the REST API](../api-cli-and-web-ui/#routes) |
 | `tools` | Additional [`catode` subcommands](../api-cli-and-web-ui/#cli-commands) |
@@ -79,7 +79,7 @@ Each function receives a `context` with the API of the gateway:
 | `scheduler` | [Timers](../state-and-commands/#timers) that run a command later |
 | `config` | The plugin's [configuration](../configuration-and-settings/) |
 | `settings` | [Settings](../configuration-and-settings/#settings) that can be changed while the gateway is running |
-| `content` | [Files](../display-content/#serve-files) that the gateway serves to the renderers |
+| `content` | [Files](../serve-files/) that the gateway serves to the renderers |
 | `methods`, `provideMethods` | [Functions](#use-other-plugins) that plugins offer to each other |
 | `onCleanup` | Registers a [cleanup function](#clean-up) |
 | `logger` | Writes to the log of the gateway, for example `context.logger.info({ number }, 'number called')` |
@@ -121,8 +121,8 @@ The built-in plugins `channels`, `layers` and `addresses` provide these methods:
 
 | Method | Purpose |
 |---|---|
-| `channels.provide(context, channels)` | Provide [channels](../display-content/#provide-channels) |
-| `layers.provide(context, layers)` | Extend the renderer [with layers](../display-content/#show-a-layer) |
+| `channels.provide(context, channels)` | Provide [channels](../provide-channels/) |
+| `layers.provide(context, layers)` | [Extend the renderer](../extend-the-renderer/) with layers |
 | `addresses.provide(context, addresses)` | Add the URLs of the plugin's own servers to `catode addresses list` and the web UI |
 
 Each call replaces everything that the plugin provided with this method before.

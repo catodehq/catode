@@ -1,0 +1,99 @@
+---
+title: Extend the renderer
+description: Add layers to the user interface of the renderer and read the state of the gateway in them.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+A layer adds something to the user interface of the renderer itself. The lock screen and the notifications of catode are layers.
+
+Layers are not content like [channels](../provide-channels/):
+
+- The plugin decides when a layer is visible, not the user.
+- A layer is shown on all displays, on top of the layouts.
+- The page of a layer belongs to the plugin and can read the state of the gateway.
+
+## Show a layer
+
+Add `layers` to `dependencies`, and provide the layers in `onStart`. This example shows a banner at the bottom of the display while the queue is active, and removes it when the queue is reset:
+
+```ts
+const provideLayers = () => {
+  context.methods.layers.provide(context, queue.get().number === 0 ? [] : [
+    { name: 'banner', page: 'banner.html', y: 85, height: 15, slices: ['queue'] },
+  ]);
+};
+
+provideLayers();
+context.onCleanup(queue.subscribe((state) => state.number, provideLayers));
+```
+
+`banner.html` is the file `page/banner.html`, which the plugin has to [serve](../serve-files/) with `context.content.mount`. [Read the state](#read-the-state) shows its content.
+
+| Property | Description |
+|---|---|
+| `name` | Name of the layer. It is shown as `<plugin>:<name>`. |
+| `page` or `channel` | The path of a page that the plugin serves, or the name of a channel. To show another website, provide a channel for it and use its name. |
+| `level` | Position in the [stacking order](../../concepts/channels-outputs-layouts/#layers): `normal` (default), `cover` or `alert` |
+| `order` | Position among the layers of the same level |
+| `x`, `y`, `width`, `height` | Position and size in percent of the display. By default, the layer covers the whole display. |
+| `background` | CSS color behind the page. By default, the layer is transparent. |
+| `interactive` | `true` lets the layer receive mouse and touch input |
+| `env` | Values for the page |
+| `slices` | Slices that the page can read, also from other plugins. Only for `page`. |
+
+Each call replaces all layers of the plugin. Layers that are missing from the new list are removed.
+
+## Read the state
+
+The page of a layer can read the current state, like the rest of the renderer. It receives the slices as a message, when it is loaded and after every change:
+
+```html title="page/banner.html"
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  body {
+    margin: 0;
+    padding: 0 4vw;
+    background: #b3261e;
+    color: white;
+    font: bold 60vh/100vh sans-serif;
+  }
+</style>
+<div id="text"></div>
+<script>
+  window.addEventListener('message', (event) => {
+    if (event.source !== window.parent) {
+      return;
+    }
+    const { env, state } = event.data;
+    document.getElementById('text').textContent = `Number ${state.queue.number}`;
+  });
+</script>
+```
+
+- `env` contains the values of the layer.
+- `state` contains the slices that are listed in `slices`.
+
+Only slices that are listed in the `rendererSlices` of their plugin are sent to the renderers. If a slice is missing there, it is also missing in `state`. Declare the type of your slice and list it:
+
+```ts
+declare module '@catode/catode/wire' {
+  interface RendererStateMap {
+    queue: QueueState;
+  }
+}
+
+export const plugin: Plugin = {
+  name: 'queue',
+  dependencies: ['channels', 'layers'],
+  rendererSlices: ['queue'],
+  // …
+};
+```
+
+This also makes the slice available to every renderer, so don't list slices that contain secrets.
+
+<Aside type="note">
+  A layer can also show a `channel` instead of a `page`. The channel is still content: it receives its `env` through `onChannelUpdate` and can't read the state.
+</Aside>

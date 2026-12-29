@@ -1,0 +1,43 @@
+---
+title: Serve files
+description: Serve the web pages, scripts, styles and images of a plugin.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+A plugin can contain web pages for [channels](../provide-channels/) and [layers](../extend-the-renderer/). Serve them in `onRegister`:
+
+```ts
+import { fileURLToPath } from 'node:url';
+import { serveDirectory } from '@catode/catode';
+
+const PAGE = fileURLToPath(new URL('../page/', import.meta.url));
+
+context.content.mount((app) => serveDirectory(app, PAGE));
+```
+
+The gateway serves the files under `/content/<plugin>/`, on the address that the renderers connect to. Channels and layers refer to the files with a path relative to this directory:
+
+| File | Path in a channel or layer | URL |
+|---|---|---|
+| `page/index.html` | `index.html` | `http://127.0.0.1:5100/content/queue/index.html` |
+| `page/banner.html` | `banner.html` | `http://127.0.0.1:5100/content/queue/banner.html` |
+
+While you work on a page, you can open its URL in a browser.
+
+Pages load their own scripts, styles and images with relative URLs. Files whose names start with a dot are not served.
+
+<Aside type="caution">
+  Anyone who can reach this address can read these files without a token. Don't put secrets in them.
+</Aside>
+
+## Generate files
+
+To generate the response to a request, define a route. `app` is a [Fastify](https://fastify.dev/) instance:
+
+```ts
+context.content.mount(async (app) => {
+  await serveDirectory(app, PAGE);
+  app.get('/today.json', async () => ({ date: new Date().toDateString() }));
+});
+```
