@@ -9,6 +9,7 @@ export {
   recordPluginStartFailures,
 } from './startFailures';
 export type { PluginStartFailure } from './startFailures';
+export { bindPluginRoutes } from './pluginRoutes';
 export { PluginManager } from './PluginManager';
 export type {
   ManagerContext,
@@ -23,4 +24,5 @@ export type {
   PluginCheckContext,
   PluginCheckResult,
   PluginContext,
+  PluginRoutes,
 } from './types';

@@ -24,6 +24,7 @@ export type {
   PluginCheckContext,
   PluginCheckResult,
   PluginContext,
+  PluginRoutes,
 } from './core/plugin';
 export type { Logger } from './core/logger';
 export { EventBus } from './core/events';
