@@ -14,7 +14,9 @@ export type {
   CommandArgs,
   CommandMap,
   CommandResult,
+  QueryArgsParameter,
   QueryMap,
+  RemoteQueryResult,
 } from '@catode/catode/wire';
 
 export type {

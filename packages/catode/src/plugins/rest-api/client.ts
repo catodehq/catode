@@ -22,22 +22,22 @@ export type GatewayRequest = {
   body?: unknown;
 };
 
-type GatewayExecute = {
-  <K extends keyof CommandMap>(command: Record<K, CommandArgs<K>>): Promise<GatewayResult<CommandResult<K>>>;
-  (command: Command): Promise<GatewayResult>;
-};
-
-type GatewayRead = {
-  <K extends keyof QueryMap>(name: K, ...args: QueryArgsParameter<K>): Promise<GatewayResult<RemoteQueryResult<K>>>;
-  <N extends string>(name: string extends N ? N : never, args?: Record<string, unknown>): Promise<GatewayResult>;
-};
-
 export type GatewayClient = {
   request: (path: string, request?: GatewayRequest) => Promise<GatewayResult>;
   /** Runs a command of the gateway and gives what it returned. Typed from `CommandMap`, like `context.commands.execute`. */
-  commands: { execute: GatewayExecute };
+  commands: {
+    execute: {
+      <K extends keyof CommandMap>(command: Record<K, CommandArgs<K>>): Promise<GatewayResult<CommandResult<K>>>;
+      (command: Command): Promise<GatewayResult>;
+    };
+  };
   /** Reads a query of the gateway. Typed from `QueryMap`, like `context.queries.read`. */
-  queries: { read: GatewayRead };
+  queries: {
+    read: {
+      <K extends keyof QueryMap>(name: K, ...args: QueryArgsParameter<K>): Promise<GatewayResult<RemoteQueryResult<K>>>;
+      <N extends string>(name: string extends N ? N : never, args?: Record<string, unknown>): Promise<GatewayResult>;
+    };
+  };
 };
 
 export type GatewayClientOptions = {
@@ -105,23 +105,39 @@ export async function gatewayClient(
       : response;
   };
 
+  function execute<K extends keyof CommandMap>(
+    command: Record<K, CommandArgs<K>>,
+  ): Promise<GatewayResult<CommandResult<K>>>;
+  function execute(command: Command): Promise<GatewayResult>;
+  function execute(command: Command): Promise<GatewayResult> {
+    return resultOf(
+      '/commands',
+      command,
+    );
+  }
+
+  function read<K extends keyof QueryMap>(
+    name: K,
+    ...args: QueryArgsParameter<K>
+  ): Promise<GatewayResult<RemoteQueryResult<K>>>;
+  function read<N extends string>(
+    name: string extends N ? N : never,
+    args?: Record<string, unknown>,
+  ): Promise<GatewayResult>;
+  function read(
+    name: string,
+    args: Record<string, unknown> = {},
+  ): Promise<GatewayResult> {
+    return resultOf(
+      '/queries',
+      { [name]: args },
+    );
+  }
+
   return {
     request,
-    commands: {
-      execute: ((command: Command) => resultOf(
-        '/commands',
-        command,
-      )) as GatewayExecute,
-    },
-    queries: {
-      read: ((
-        name: string,
-        args: Record<string, unknown> = {},
-      ) => resultOf(
-        '/queries',
-        { [name]: args },
-      )) as GatewayRead,
-    },
+    commands: { execute },
+    queries: { read },
   };
 }
 
