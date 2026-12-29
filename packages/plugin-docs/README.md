@@ -44,6 +44,8 @@ A Cloudflare Worker named `catode` serves the pages. `wrangler.jsonc` describes 
 | Path | `/` |
 | Variable `ELECTRON_SKIP_BINARY_DOWNLOAD` | `1` |
 
+After changing a command, check the log of the next preview build. It shows which commands Cloudflare ran.
+
 ### Writing
 
 - Use standard terms and descriptive headings: "Authorization", not a question or a slogan.
