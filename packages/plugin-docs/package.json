@@ -10,7 +10,7 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/catodehq/catode.git",
-    "directory": "docs"
+    "directory": "packages/plugin-docs"
   },
   "publishConfig": {
     "access": "public"
@@ -27,22 +27,17 @@
     "reference": "tsx --tsconfig tsconfig.node.json scripts/generate-reference.ts",
     "dev": "npm run reference && astro dev",
     "typecheck": "npm run reference && astro check && tsc -p tsconfig.node.json",
-    "test": "tsx --test plugin/*.test.ts",
-    "build": "npm run build:plugin",
-    "build:plugin": "npm run reference && astro build && tsx scripts/check-links.ts dist/plugin/site && tsup",
+    "clean": "rm -rf dist",
+    "build": "npm run clean && npm run reference && astro build && tsx scripts/check-links.ts dist/plugin/site && tsup",
     "preview": "astro preview"
   },
   "peerDependencies": {
     "@catode/catode": "~0.5.0"
   },
-  "peerDependenciesMeta": {
-    "@catode/catode": {
-      "optional": true
-    }
-  },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@astrojs/starlight": "^0.43.4",
+    "@catode/catode": "*",
     "@fontsource-variable/archivo": "^6.0.1",
     "@fontsource-variable/instrument-sans": "^6.0.0",
     "@fontsource-variable/jetbrains-mono": "^6.0.1",

@@ -20,6 +20,8 @@ export default tseslint.config(
       '**/dist/**',
       '**/node_modules/**',
       '**/*.tsbuildinfo',
+      '**/.astro/**',
+      '**/.wrangler/**',
     ],
   },
   ...tseslint.configs.recommended,
@@ -176,19 +178,19 @@ export default tseslint.config(
           paths: [
             {
               name: 'zod',
-              message: "Import `z` and Zod types from '@/core/zod' (re-exported by @catode/catode), not 'zod'. The one exception is configSchema.ts — see its lint override.",
+              message: 'Import `z` and Zod types from \'@/core/zod\' (re-exported by @catode/catode), not \'zod\'. The one exception is configSchema.ts — see its lint override.',
             },
             {
               name: 'fastify',
-              message: "Don't import fastify. Route-contributing plugins type `app` as `HttpServer` from '@/core/http'; the server instance is injected via Plugin.httpRoutes.",
+              message: 'Don\'t import fastify. Route-contributing plugins type `app` as `HttpServer` from \'@/core/http\'; the server instance is injected via Plugin.httpRoutes.',
             },
             {
               name: 'fastify-type-provider-zod',
-              message: "Not needed — `HttpServer` from '@/core/http' is already Zod-typed.",
+              message: 'Not needed — `HttpServer` from \'@/core/http\' is already Zod-typed.',
             },
             {
               name: 'yargs',
-              message: "Import `Argv` / `Arguments` from '@/cli' (re-exported by @catode/catode), not 'yargs'.",
+              message: 'Import `Argv` / `Arguments` from \'@/cli\' (re-exported by @catode/catode), not \'yargs\'.',
             },
           ],
           patterns: [
@@ -227,11 +229,11 @@ export default tseslint.config(
           paths: [
             {
               name: 'zod',
-              message: "Import `z` from '@/core/zod'.",
+              message: 'Import `z` from \'@/core/zod\'.',
             },
             {
               name: 'yargs',
-              message: "Import yargs types from '@/cli'.",
+              message: 'Import yargs types from \'@/cli\'.',
             },
           ],
         },

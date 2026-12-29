@@ -10,11 +10,7 @@ const read = (path) => ({
 });
 
 const root = read('package.json');
-// docs/ has its own lockfile, so it is not a workspace, but it is published with the others.
-const packages = [
-  ...readdirSync('packages').map((dir) => read(`packages/${dir}/package.json`)),
-  read('docs/package.json'),
-];
+const workspaces = readdirSync('packages').map((dir) => read(`packages/${dir}/package.json`));
 const tag = process.argv[2] || undefined;
 const problems = [];
 
@@ -22,7 +18,7 @@ if (!RELEASE_VERSION.test(root.version)) {
   problems.push(`${root.path}: ${root.version} is not a plain x.y.z version`);
 }
 
-for (const manifest of packages) {
+for (const manifest of workspaces) {
   if (manifest.version !== root.version) {
     problems.push(`${manifest.path}: version ${manifest.version}, expected ${root.version}`);
   }

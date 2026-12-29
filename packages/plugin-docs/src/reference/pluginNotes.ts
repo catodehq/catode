@@ -10,7 +10,10 @@ type Notes = {
   toEnable?: string;
 };
 
-export const pluginGroups: { label: string; plugins: Record<string, Notes> }[] = [
+export const pluginGroups: {
+  label: string;
+  plugins: Record<string, Notes>;
+}[] = [
   {
     label: 'Content',
     plugins: {

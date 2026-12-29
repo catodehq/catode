@@ -32,8 +32,14 @@ export type ReferencePlugin = {
   commands: string[];
   queries: string[];
   methods: string[];
-  tools: { name: string; description: string }[];
-  resources: { name: string; description?: string }[];
+  tools: {
+    name: string;
+    description: string;
+  }[];
+  resources: {
+    name: string;
+    description?: string;
+  }[];
 };
 
 export type ReferenceCommand = {
@@ -52,7 +58,11 @@ export type Reference = {
   plugins: ReferencePlugin[];
   commands: ReferenceCommand[];
   queries: ReferenceQuery[];
-  separatePlugins: { name: string; package: string; config: JsonSchema }[];
+  separatePlugins: {
+    name: string;
+    package: string;
+    config: JsonSchema;
+  }[];
   config: JsonSchema;
   settings: Record<string, JsonSchema>;
 };

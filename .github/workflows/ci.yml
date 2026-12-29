@@ -55,21 +55,12 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            docs/package-lock.json
       - run: npm ci
       - run: npm run build
-      - name: Build the docs
-        run: npm ci && npm run build
-        working-directory: docs
       - name: Pack
         run: >
           npm pack --workspace=@catode/catode --workspace=@catode/plugin-webui --workspace=@catode/plugin-renderer
-          --pack-destination "$RUNNER_TEMP"
-      - name: Pack the docs
-        run: npm pack --pack-destination "$RUNNER_TEMP"
-        working-directory: docs
+          --workspace=@catode/plugin-docs --pack-destination "$RUNNER_TEMP"
       - name: Install from the tarballs
         run: >
           sh scripts/smoke-install.sh "$RUNNER_TEMP"/catode-catode-[0-9]*.tgz

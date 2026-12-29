@@ -1,4 +1,3 @@
-import assert from 'node:assert/strict';
 import {
   mkdir,
   mkdtemp,
@@ -11,11 +10,12 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  after,
-  before,
+  afterAll,
+  beforeAll,
   describe,
+  expect,
   it,
-} from 'node:test';
+} from 'vitest';
 import { serveSite } from './serve';
 
 describe(
@@ -30,7 +30,7 @@ describe(
       { redirect: 'manual' },
     );
 
-    before(async () => {
+    beforeAll(async () => {
       directory = await mkdtemp(join(
         tmpdir(),
         'catode-docs-test-',
@@ -71,7 +71,7 @@ describe(
       origin = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
     });
 
-    after(async () => {
+    afterAll(async () => {
       server.closeAllConnections();
       await new Promise((closed) => {
         server.close(closed);
@@ -85,14 +85,8 @@ describe(
     it(
       'serves a page by its directory',
       async () => {
-        assert.equal(
-          await (await get('/')).text(),
-          'home',
-        );
-        assert.equal(
-          await (await get('/start/')).text(),
-          'start page',
-        );
+        expect(await (await get('/')).text()).toBe('home');
+        expect(await (await get('/start/')).text()).toBe('start page');
       },
     );
 
@@ -100,14 +94,8 @@ describe(
       'adds the slash that relative links need',
       async () => {
         const response = await get('/start?a=1');
-        assert.equal(
-          response.status,
-          301,
-        );
-        assert.equal(
-          response.headers.get('location'),
-          '/start/?a=1',
-        );
+        expect(response.status).toBe(301);
+        expect(response.headers.get('location')).toBe('/start/?a=1');
       },
     );
 
@@ -115,10 +103,7 @@ describe(
       'does not redirect to another host',
       async () => {
         const response = await get('//example.com/a');
-        assert.equal(
-          response.status,
-          404,
-        );
+        expect(response.status).toBe(404);
       },
     );
 
@@ -126,14 +111,8 @@ describe(
       'answers an unknown page with the 404 page',
       async () => {
         const response = await get('/nope/');
-        assert.equal(
-          response.status,
-          404,
-        );
-        assert.equal(
-          await response.text(),
-          'no such page',
-        );
+        expect(response.status).toBe(404);
+        expect(await response.text()).toBe('no such page');
       },
     );
   },

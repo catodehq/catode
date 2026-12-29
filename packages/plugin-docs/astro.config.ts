@@ -18,7 +18,7 @@ export default defineConfig({
           href: 'https://github.com/catodehq/catode',
         },
       ],
-      editLink: { baseUrl: 'https://github.com/catodehq/catode/edit/main/docs/' },
+      editLink: { baseUrl: 'https://github.com/catodehq/catode/edit/main/packages/plugin-docs/' },
       components: { SiteTitle: './src/components/SiteTitle.astro' },
       customCss: [
         '@fontsource-variable/archivo/wdth.css',

@@ -14,9 +14,15 @@ export function fieldsOf(
   schema: JsonSchema,
   parent = '',
 ): Field[] {
-  return Object.entries(schema.properties ?? {}).flatMap(([name, property]) => {
+  return Object.entries(schema.properties ?? {}).flatMap(([
+    name,
+    property,
+  ]) => {
     const path = parent === '' ? name : `${parent}.${name}`;
-    const nested = fieldsOf(property, path);
+    const nested = fieldsOf(
+      property,
+      path,
+    );
     const own: Field = {
       path,
       type: describeType(property),
@@ -24,7 +30,12 @@ export function fieldsOf(
       ...(property.description === undefined ? {} : { description: property.description }),
       ...(property.default === undefined || nested.length > 0 ? {} : { default: JSON.stringify(property.default) }),
     };
-    return nested.length > 0 && own.description === undefined && !own.required ? nested : [own, ...nested];
+    return nested.length > 0 && own.description === undefined && !own.required
+      ? nested
+      : [
+          own,
+          ...nested,
+        ];
   });
 }
 
@@ -49,7 +60,10 @@ function describeType(schema: JsonSchema): string {
   return `${type}${range(schema)}`;
 }
 
-function range({ minimum, maximum }: JsonSchema): string {
+function range({
+  minimum,
+  maximum,
+}: JsonSchema): string {
   const isLimit = (value: number | undefined): value is number => value !== undefined && Math.abs(value) < Number.MAX_SAFE_INTEGER;
   if (isLimit(minimum) && isLimit(maximum)) {
     return `, ${minimum} to ${maximum}`;

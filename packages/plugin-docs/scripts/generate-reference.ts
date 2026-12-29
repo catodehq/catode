@@ -19,18 +19,18 @@ import {
   resolve,
 } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { version } from '../../packages/catode/package.json';
-import { createLogger } from '../../packages/catode/src/core/logger';
+import { version } from '../../catode/package.json';
+import { createLogger } from '../../catode/src/core/logger';
 import type {
   Plugin,
   PluginContext,
-} from '../../packages/catode/src/core/plugin';
-import type { Slice } from '../../packages/catode/src/core/storage';
-import { z } from '../../packages/catode/src/core/zod';
-import { createApp } from '../../packages/catode/src/createApp';
-import { defaultPlugins } from '../../packages/catode/src/defaultPlugins';
-import { plugin as rendererPlugin } from '../../packages/plugin-renderer/plugin/plugin';
-import { plugin as webuiPlugin } from '../../packages/plugin-webui/plugin/plugin';
+} from '../../catode/src/core/plugin';
+import type { Slice } from '../../catode/src/core/storage';
+import { z } from '../../catode/src/core/zod';
+import { createApp } from '../../catode/src/createApp';
+import { defaultPlugins } from '../../catode/src/defaultPlugins';
+import { plugin as rendererPlugin } from '../../plugin-renderer/plugin/plugin';
+import { plugin as webuiPlugin } from '../../plugin-webui/plugin/plugin';
 import { plugin as docsPlugin } from '../plugin/plugin';
 import type {
   JsonSchema,
@@ -46,7 +46,7 @@ const outPath = resolve(
 );
 const servicePackage = resolve(
   here,
-  '../../packages/catode',
+  '../../catode',
 );
 
 const CONFIG_THAT_REGISTERS_EVERYTHING = {

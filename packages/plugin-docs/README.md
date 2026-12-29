@@ -19,11 +19,9 @@ catode docs install    # or as a systemd user service that starts at boot
 One build with two uses: Cloudflare hosts it as the website, and the plugin contains it.
 
 ```sh
-npm ci            # in the repository root: the reference is generated from the packages' source
-cd docs
-npm ci
-npm run dev       # the pages at http://localhost:4321, with live reload
-npm run build     # the pages and the plugin, and a check of every link
+npm ci                                            # in the repository root
+npm run dev --workspace=@catode/plugin-docs       # the pages at http://localhost:4321, with live reload
+npm run build --workspace=@catode/plugin-docs     # the pages and the plugin, and a check of every link
 ```
 
 - `src/content/docs/` has the written pages.
@@ -40,9 +38,9 @@ A Cloudflare Worker named `catode` serves the pages. `wrangler.jsonc` describes 
 | Setting | Value |
 |---|---|
 | Production branch | `main` |
-| Build command | `npm ci && cd docs && npm ci && npm run build:plugin` |
-| Deploy command | `npx wrangler deploy -c docs/wrangler.jsonc` |
-| Preview command | `npx wrangler preview -c docs/wrangler.jsonc` |
+| Build command | `npm ci && npm run build --workspace=@catode/plugin-docs` |
+| Deploy command | `npx wrangler deploy -c packages/plugin-docs/wrangler.jsonc` |
+| Preview command | `npx wrangler preview -c packages/plugin-docs/wrangler.jsonc` |
 | Path | `/` |
 | Variable `ELECTRON_SKIP_BINARY_DOWNLOAD` | `1` |
 
@@ -59,7 +57,8 @@ Diagrams use red for commands, green for events and blue for state.
 ### Try the plugin
 
 ```sh
-npm run build:plugin && npm pack
+npm run build --workspace=@catode/plugin-docs
+npm pack --workspace=@catode/plugin-docs
 catode plugins install ./catode-plugin-docs-*.tgz
 catode docs
 ```
