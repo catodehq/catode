@@ -16,7 +16,6 @@ const address = (
   host: '127.0.0.1',
   port: 5041,
   ui: true,
-  order: 0,
   provider: name.split(':')[0] ?? name,
   url: 'http://127.0.0.1:5041',
   localOnly: true,
@@ -29,13 +28,10 @@ describe(
   'splashPages',
   () => {
     it(
-      'lists a lower order first, whatever the names are',
+      'lists the web UI before the documentation',
       () => {
         expect(namesOf(splashPages({
-          'docs:site': address(
-            'docs:site',
-            { order: 1 },
-          ),
+          'docs:site': address('docs:site'),
           'webui:ui': address('webui:ui'),
         }))).toEqual([
           'webui:ui',
@@ -45,12 +41,14 @@ describe(
     );
 
     it(
-      'lists entries of one order by name',
+      'lists every other page after those two, by name',
       () => {
         expect(namesOf(splashPages({
           'b:page': address('b:page'),
+          'docs:site': address('docs:site'),
           'a:page': address('a:page'),
         }))).toEqual([
+          'docs:site',
           'a:page',
           'b:page',
         ]);

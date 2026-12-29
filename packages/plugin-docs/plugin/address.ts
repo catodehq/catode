@@ -12,9 +12,6 @@ export type RestApiSettings = {
 
 const LOOPBACK = '127.0.0.1';
 
-// After the web UI, whose entry has the default order 0.
-const DOCS_ORDER = 1;
-
 /** `restApi` is where the REST API listens, and `undefined` while it is disabled. */
 export const bindHost = (
   settings: DocsSettings,
@@ -34,5 +31,4 @@ export const docsAddress = (
   ),
   port: settings.port,
   ui: true,
-  order: DOCS_ORDER,
 });

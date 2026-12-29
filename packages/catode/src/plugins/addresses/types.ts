@@ -5,7 +5,6 @@ import type { addressDefinitionSchema } from './schemas';
 /**
  * What a provider passes in. `host` is the host the plugin binds to, as configured
  * (`0.0.0.0` for every address of the host); `ui` marks a page a person opens in a browser.
- * `order` is the entry's place in a list a person reads: lower first, then by name.
  */
 export type AddressDefinition = z.input<typeof addressDefinitionSchema>;
 

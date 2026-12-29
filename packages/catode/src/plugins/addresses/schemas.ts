@@ -16,7 +16,6 @@ export const addressDefinitionSchema = z.object({
   port: z.number().int().min(1).max(65_535),
   path: z.string().startsWith('/').optional(),
   ui: z.boolean().default(false),
-  order: z.number().int().default(0),
 });
 
 export const addressRefSchema = z

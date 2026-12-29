@@ -76,7 +76,6 @@ describe(
           host: '0.0.0.0',
           port: 5042,
           ui: true,
-          order: 1,
         });
       },
     );
