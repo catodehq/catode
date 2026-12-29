@@ -470,13 +470,10 @@ describe(
           select: (_state: { rooms: RoomsState }) => undefined,
         });
         new QueryRegistry({ store: harness.store }).register({
-          name: 'channels:get',
+          name: 'screenshots:latest',
           slices: ['rooms'],
-          // @ts-expect-error -- this schema requires `provider`, which the entry does not declare
-          schema: z.object({
-            name: z.string(),
-            provider: z.string(),
-          }),
+          // @ts-expect-error -- the entry declares `renderer`, which this schema does not take
+          schema: z.object({}),
           select: (_state: { rooms: RoomsState }) => undefined,
         });
       },

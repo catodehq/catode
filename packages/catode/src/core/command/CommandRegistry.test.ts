@@ -217,6 +217,23 @@ describe(
           schema: showSchema.extend({ desk: z.string().default('front') }),
           handler,
         });
+        new CommandRegistry().register({
+          name: 'test:show',
+          schema: z.union([
+            showSchema,
+            z.object({
+              id: z.string(),
+              desk: z.string(),
+            }),
+          ]),
+          handler,
+        });
+        const untyped: z.ZodType = showSchema;
+        new CommandRegistry().register({
+          name: 'test:show',
+          schema: untyped,
+          handler,
+        });
       },
     );
 

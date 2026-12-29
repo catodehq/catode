@@ -53,8 +53,8 @@ export class QueryRegistry {
     };
   }
 
-  private add<State extends Record<string, unknown>, S extends ZodType, N extends string>(
-    definition: QueryDefinition<State, S, N>,
+  private add<State extends Record<string, unknown>, S extends ZodType>(
+    definition: QueryDefinition<State, S>,
     owner?: string,
   ): void {
     if (this.definitions.has(definition.name)) {
