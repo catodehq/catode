@@ -53,6 +53,18 @@ sudo loginctl enable-linger $USER
 ```
 :::
 
+### Use a different directory
+
+By default, Catode is installed in `~/.catode`. To use a different directory, set the environment variable `CATODE_HOME` to an absolute path when you run the installer:
+
+```sh
+curl -fsSL https://github.com/catodehq/catode/releases/latest/download/install.sh | CATODE_HOME="$HOME/apps/catode" sh
+```
+
+The variable has to be in front of `sh`, not in front of `curl`.
+
+The directory contains everything: the program, the configuration, the plugins and the data. The `catode` command remembers it, so you only need to set `CATODE_HOME` again if you run the installer again. Wherever this documentation mentions `~/.catode`, use your directory instead.
+
 ## Install the web UI
 
 ```sh

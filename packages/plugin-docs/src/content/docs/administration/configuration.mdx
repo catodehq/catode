@@ -38,6 +38,15 @@ catode gateway --rest-api.port 6000
 
 Flags override the configuration file, and the configuration file overrides the default values.
 
+## Environment variables
+
+| Variable | Description |
+|---|---|
+| `CATODE_HOME` | Directory that contains the configuration file, the plugins and the data. Set it when you [install Catode](../../getting-started/installation/#use-a-different-directory). |
+| `CATODE_TOKEN` | [Access token](../remote-access/) for commands that connect to the gateway |
+
+The installed `catode` command always uses the directory that it was installed in, even if `CATODE_HOME` is set to a different one. `npx catode`, which is used for [plugin development](../../plugin-development/create-a-plugin/), uses `CATODE_HOME` if it is set. Otherwise it stores its data in the directory `data` in the current directory.
+
 ## Editor support
 
 The gateway generates a JSON Schema that includes the options of all installed plugins. Reference it in the configuration file to get completion and validation in your editor:

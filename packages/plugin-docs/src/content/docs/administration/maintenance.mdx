@@ -42,7 +42,10 @@ This validates the configuration and checks all plugins. The exit code is 1 if t
 | Path | Content |
 |---|---|
 | `~/.catode/config.json` | Configuration |
-| `~/.catode/data` | Channels, layouts, schedules, installed plugins and other data |
+| `~/.catode/data` | Channels, layouts, schedules and other data |
+| `~/.catode/plugins` | Installed plugins |
+
+If you installed Catode in a [different directory](../../getting-started/installation/#use-a-different-directory), the files are there.
 
 ## Offline documentation
 
@@ -74,7 +77,7 @@ The server listens on the same address as the REST API (`rest-api.host`), so a g
    catode gateway uninstall
    ```
 
-2. Delete the installation. This also deletes your configuration and data:
+2. Delete the installation. This also deletes your configuration and data. If you installed Catode in a different directory, replace `~/.catode`:
 
    ```sh
    rm -r ~/.catode ~/.local/bin/catode
