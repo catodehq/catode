@@ -47,11 +47,18 @@ export type CollectionOptions<
   migrations?: Readonly<Record<number, SliceMigration>>;
 };
 
-/** What a plugin checks before an entry is stored or deleted. Each throws to refuse. */
-export type CollectionChecks<Entry> = {
-  /** `previous` is the stored entry, and `undefined` for a new one. */
+/** What a plugin adds to its collection when it registers it. */
+export type CollectionAdditions<Entry> = {
+  /** Runs before an entry is stored and throws to refuse. `previous` is the stored entry, and `undefined` for a new one. */
   beforeSave?: (next: Entry, previous: DeepReadonly<Entry> | undefined) => void | Promise<void>;
+  /** Runs before an entry is deleted and throws to refuse. */
   beforeDelete?: (existing: DeepReadonly<Entry>) => void | Promise<void>;
+  /**
+   * Further cases of the slice's reducer, for a change that is none of the three commands: an entry
+   * that drops a reference when the thing it names is deleted. A case for one of the collection's
+   * own three events is refused.
+   */
+  reducer?: ReducerHandlers<Record<string, Entry>>;
 };
 
 export type RegisteredCollection<Entry> = {
@@ -74,20 +81,18 @@ export type Collection<
   readonly patchSchema: ZodType<PatchOf<z.input<S>, Key>, PatchOf<z.input<S>, Key>>;
   readonly resource: CollectionResource;
   /** Registers the slice and the three commands. Call it in `onRegister`. */
-  register: (context: PluginContext, checks?: CollectionChecks<z.output<S>>) => RegisteredCollection<z.output<S>>;
+  register: (context: PluginContext, additions?: CollectionAdditions<z.output<S>>) => RegisteredCollection<z.output<S>>;
 };
 
-type AnyCollection = Collection<string, ZodObject, string, boolean>;
-
 /** The `CommandMap` entries of a collection: `interface CommandMap extends CollectionCommands<typeof desks> {}`. */
-export type CollectionCommands<C extends AnyCollection> = C extends Collection<infer Name, infer S, infer Key, infer Force>
+export type CollectionCommands<C> = C extends Collection<infer Name, infer S, infer Key, infer Force>
   ? { [P in `${Name}:create`]: { args: z.input<S> } }
   & { [P in `${Name}:update`]: { args: Pick<z.input<S>, Key> & { patch: PatchOf<z.input<S>, Key> } } }
   & { [P in `${Name}:delete`]: { args: Pick<z.input<S>, Key> & (Force extends true ? { force?: boolean } : unknown) } }
   : never;
 
 /** The `EventMap` entries of a collection: `interface EventMap extends CollectionEvents<typeof desks> {}`. */
-export type CollectionEvents<C extends AnyCollection> = C extends Collection<infer Name, infer S, infer Key, boolean>
+export type CollectionEvents<C> = C extends Collection<infer Name, infer S, infer Key, boolean>
   ? { [P in `${Name}:created` | `${Name}:updated`]: z.output<S> }
   & { [P in `${Name}:deleted`]: Pick<z.output<S>, Key> }
   : never;
@@ -162,8 +167,19 @@ export function defineCollection<
 
   const register = (
     context: PluginContext,
-    checks: CollectionChecks<Entry> = {},
+    additions: CollectionAdditions<Entry> = {},
   ): RegisteredCollection<Entry> => {
+    const taken = Object.values(events).find((event) => event in (additions.reducer ?? {}));
+    if (taken !== undefined) {
+      throw context.createError({
+        name: 'CollectionReducerInvalidError',
+        message: `Collection '${name}' has a reducer case for '${taken}', which is one of its own events`,
+        metadata: {
+          collection: name,
+          event: taken,
+        },
+      });
+    }
     const store = (
       state: State,
       entry: Entry,
@@ -181,6 +197,7 @@ export function defineCollection<
       ...(options.version === undefined ? {} : { version: options.version }),
       ...(options.migrations === undefined ? {} : { migrations: options.migrations }),
       reducer: createReducer<State>({
+        ...additions.reducer,
         [events.created]: store,
         [events.updated]: store,
         [events.deleted]: (
@@ -220,7 +237,7 @@ export function defineCollection<
             metadata: { [key]: id },
           });
         }
-        await checks.beforeSave?.(
+        await additions.beforeSave?.(
           entry as Entry,
           undefined,
         );
@@ -244,7 +261,7 @@ export function defineCollection<
           existing,
           (args as { patch: Record<string, unknown> }).patch,
         )) as Entry;
-        await checks.beforeSave?.(
+        await additions.beforeSave?.(
           next,
           existing,
         );
@@ -268,7 +285,7 @@ export function defineCollection<
       handler: async (args) => {
         const id = (args as Record<string, string>)[key] as string;
         const existing = require(id);
-        await checks.beforeDelete?.(existing);
+        await additions.beforeDelete?.(existing);
         context.bus.emit(
           events.deleted,
           { [key]: id },

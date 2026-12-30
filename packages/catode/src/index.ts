@@ -115,7 +115,7 @@ export type { PatchOf } from './core/patch';
 export { defineCollection } from './core/collection';
 export type {
   Collection,
-  CollectionChecks,
+  CollectionAdditions,
   CollectionCommands,
   CollectionEvents,
   CollectionOptions,

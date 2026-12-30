@@ -12,7 +12,7 @@ import { z } from '@/core/zod';
 import { nameSchema } from '@/schemas';
 import { defineCollection } from './collection';
 import type {
-  CollectionChecks,
+  CollectionAdditions,
   CollectionCommands,
   CollectionEvents,
 } from './collection';
@@ -43,13 +43,16 @@ const lockers = defineCollection({
   name: 'lockers',
   noun: 'locker',
   key: 'name',
-  schema: z.object({ name: nameSchema('locker name') }),
+  schema: z.object({
+    name: nameSchema('locker name'),
+    desk: z.string().optional(),
+  }),
   forceDelete: true,
 });
 
 declare module '@catode/catode' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
-  interface EventMap extends CollectionEvents<typeof desks> {}
+  interface EventMap extends CollectionEvents<typeof desks>, CollectionEvents<typeof lockers> {}
 }
 
 declare module '@catode/catode/wire' {
@@ -70,9 +73,9 @@ describe(
       await harness.cleanup();
     });
 
-    const register = (checks?: CollectionChecks<Desk>) => desks.register(
+    const register = (additions?: CollectionAdditions<Desk>) => desks.register(
       harness.pluginContextFor('queue'),
-      checks,
+      additions,
     );
 
     const create = (desk: z.input<typeof deskSchema>) => harness.commands.execute(cmd(
@@ -367,6 +370,56 @@ describe(
           },
         ));
         expect(slice.get()).toEqual({});
+      },
+    );
+
+    it(
+      'runs a further reducer case on its slice',
+      async () => {
+        register();
+        const { slice } = lockers.register(
+          harness.pluginContextFor('lockers'),
+          {
+            reducer: {
+              'desks:deleted': (
+                state,
+                { name },
+              ) => {
+                for (const locker of Object.values(state)) {
+                  if (locker.desk === name) {
+                    delete locker.desk;
+                  }
+                }
+              },
+            },
+          },
+        );
+        await create({
+          name: 'desk-1',
+          title: 'Desk 1',
+        });
+        await harness.commands.execute(cmd(
+          'lockers:create',
+          {
+            name: 'locker-1',
+            desk: 'desk-1',
+          },
+        ));
+        await harness.commands.execute(cmd(
+          'desks:delete',
+          { name: 'desk-1' },
+        ));
+        expect(slice.get()).toEqual({ 'locker-1': { name: 'locker-1' } });
+      },
+    );
+
+    it(
+      'refuses a reducer case for one of its own events',
+      () => {
+        expect(() => desks.register(
+          harness.pluginContextFor('queue'),
+          { reducer: { 'desks:updated': () => undefined } },
+        )).toThrow(/has a reducer case for 'desks:updated', which is one of its own events/);
       },
     );
 
