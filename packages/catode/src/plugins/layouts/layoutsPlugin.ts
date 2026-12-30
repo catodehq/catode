@@ -152,6 +152,7 @@ export const layoutsPlugin: Plugin = {
       const existing = slice.get()[name];
       if (existing === undefined) {
         throw context.createError({
+          kind: 'not-found',
           name: 'LayoutNotFoundError',
           message: `Layout '${name}' not found`,
           metadata: { name },
@@ -167,6 +168,7 @@ export const layoutsPlugin: Plugin = {
       handler: (args) => {
         if (slice.get()[args.name] !== undefined) {
           throw context.createError({
+            kind: 'conflict',
             name: 'LayoutAlreadyExistsError',
             message: `Layout '${args.name}' already exists`,
             metadata: { name: args.name },
@@ -302,6 +304,7 @@ export const layoutsPlugin: Plugin = {
         const existing = requireLayout(layout);
         if (existing.areas[area] === undefined) {
           throw context.createError({
+            kind: 'not-found',
             name: 'LayoutAreaNotFoundError',
             message: `Area '${area}' not found in layout '${layout}'`,
             metadata: {

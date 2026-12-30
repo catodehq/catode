@@ -5,6 +5,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { cmd } from '@/core/command';
 import { gatewayClient } from './client';
 
 function mockFetch(response: Response | Error = new Response(
@@ -283,6 +284,158 @@ describe(
               ok: false,
               error: 'ECONNREFUSED',
             });
+          },
+        );
+      },
+    );
+
+    describe(
+      'commands.execute',
+      () => {
+        it(
+          'posts the command to /commands and gives what it returned',
+          async () => {
+            const fetchMock = mockFetch(Response.json({
+              ok: true,
+              result: { id: 'door' },
+            }));
+            const gateway = await gatewayClient([]);
+
+            const response = await gateway.commands.execute(cmd(
+              'notifications:show',
+              {
+                id: 'door',
+                title: 'Door open',
+              },
+            ));
+
+            expect(sent(fetchMock).url).toBe('http://127.0.0.1:5040/api/v1/commands');
+            expect(sent(fetchMock).init.method).toBe('POST');
+            expect(JSON.parse(sent(fetchMock).init.body as string)).toEqual({
+              'notifications:show': {
+                id: 'door',
+                title: 'Door open',
+              },
+            });
+            expect(response.ok && response.data.id).toBe('door');
+          },
+        );
+
+        it(
+          'has data: undefined for a command that returned nothing',
+          async () => {
+            mockFetch(Response.json({ ok: true }));
+            const gateway = await gatewayClient([]);
+            expect(await gateway.commands.execute(cmd(
+              'notifications:cancel',
+              { id: 'door' },
+            ))).toEqual({
+              ok: true,
+              data: undefined,
+            });
+          },
+        );
+
+        it(
+          'passes a refusal on as an error result',
+          async () => {
+            mockFetch(Response.json(
+              { error: { message: 'Unknown command: desk:open' } },
+              { status: 404 },
+            ));
+            const gateway = await gatewayClient([]);
+            const name: string = 'desk:open';
+            expect(await gateway.commands.execute({ [name]: {} })).toEqual({
+              ok: false,
+              error: 'Unknown command: desk:open',
+            });
+          },
+        );
+
+        it(
+          'does not compile for a name that is no command or args that do not fit',
+          async () => {
+            const gateway = await gatewayClient([]);
+            const neverCalled = async (): Promise<void> => {
+              await gateway.commands.execute(cmd(
+                // @ts-expect-error -- no such command
+                'notifications:shwo',
+                {},
+              ));
+              // @ts-expect-error -- `id` is a string
+              await gateway.commands.execute(cmd(
+                'notifications:cancel',
+                { id: 1 },
+              ));
+            };
+            expect(neverCalled).toBeTypeOf('function');
+          },
+        );
+      },
+    );
+
+    describe(
+      'queries.read',
+      () => {
+        it(
+          'posts the query to /queries and gives its result',
+          async () => {
+            const fetchMock = mockFetch(Response.json({
+              result: {
+                name: 'menu',
+                provider: 'managed-channels',
+                url: 'https://example.com/',
+              },
+            }));
+            const gateway = await gatewayClient([]);
+
+            const response = await gateway.queries.read(
+              'channels:get',
+              { name: 'menu' },
+            );
+
+            expect(sent(fetchMock).url).toBe('http://127.0.0.1:5040/api/v1/queries');
+            expect(JSON.parse(sent(fetchMock).init.body as string)).toEqual({ 'channels:get': { name: 'menu' } });
+            expect(response.ok && response.data?.url).toBe('https://example.com/');
+          },
+        );
+
+        it(
+          'sends empty args when none are given',
+          async () => {
+            const fetchMock = mockFetch(Response.json({ result: [] }));
+            const gateway = await gatewayClient([]);
+            await gateway.queries.read('screenshots:list');
+            expect(JSON.parse(sent(fetchMock).init.body as string)).toEqual({ 'screenshots:list': {} });
+          },
+        );
+
+        it(
+          'has data: null where the query returned nothing',
+          async () => {
+            mockFetch(Response.json({ result: null }));
+            const gateway = await gatewayClient([]);
+            expect(await gateway.queries.read(
+              'channels:get',
+              { name: 'gone' },
+            )).toEqual({
+              ok: true,
+              data: null,
+            });
+          },
+        );
+
+        it(
+          'does not compile for a name that is no query or args that do not fit',
+          async () => {
+            const gateway = await gatewayClient([]);
+            const neverCalled = async (): Promise<void> => {
+              // @ts-expect-error -- no such query
+              await gateway.queries.read('channels:gte');
+              // @ts-expect-error -- `name` is required
+              await gateway.queries.read('channels:get');
+            };
+            expect(neverCalled).toBeTypeOf('function');
           },
         );
       },

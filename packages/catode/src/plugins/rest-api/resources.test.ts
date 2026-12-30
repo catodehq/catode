@@ -124,7 +124,7 @@ function roomsPlugin(resource: CollectionResource = roomsResource): Plugin {
       context.commands.register({
         name: 'rooms:sweep',
         schema: z.object({ room: z.string() }),
-        handler: () => undefined,
+        handler: ({ room }) => ({ swept: room }),
       });
       context.commands.register({
         name: 'rooms:air',
@@ -497,17 +497,24 @@ describe(
         );
 
         it(
-          'whose command names the key differently stops the start',
+          'whose command names the key differently gets it as the one argument that command requires',
           async () => {
-            await expect(start({
+            const server = await start({
               resource: {
                 ...roomsResource,
                 actions: { sweep: 'rooms:sweep' },
               },
-            })).rejects.toMatchObject({
-              name: 'ResourceCommandInvalidError',
-              metadata: { action: 'sweep' },
             });
+            const response = await server.inject({
+              method: 'POST',
+              url: '/api/v1/rooms/attic/sweep',
+            });
+            expect(response.json()).toEqual({
+              ok: true,
+              result: { swept: 'attic' },
+            });
+            const listed = (await server.inject({ url: '/api/v1/resources' })).json() as ResourceDescription[];
+            expect(listed.find(({ name }) => name === 'rooms')).toMatchObject({ actions: [{ name: 'sweep' }] });
           },
         );
 

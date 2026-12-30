@@ -203,7 +203,6 @@ describe(
             vi.useFakeTimers();
             const harness = await setup();
             dataDir = harness.dataDir;
-            harness.scheduler.registerCommands(harness.commands);
             const spy = vi.fn();
             registerSinkCommand(
               harness,
@@ -550,7 +549,6 @@ describe(
             vi.useFakeTimers();
             const harness = await setup();
             dataDir = harness.dataDir;
-            harness.scheduler.registerCommands(harness.commands);
             const queue = harness.pluginContextFor('queue').scheduler;
 
             queue.scheduleOnce({

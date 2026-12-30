@@ -17,25 +17,37 @@ type KnownErrorComponent
 /** `(string & {})` keeps the union from collapsing to `string` and losing autocomplete. */
 export type ErrorComponent = KnownErrorComponent | (string & {});
 
+/**
+ * What went wrong, for an error that is the caller's doing: no such thing, a clash with what exists,
+ * input that is not valid, not allowed, not signed in. A transport answers by it. An error without a
+ * kind is a fault of the gateway.
+ */
+export type ErrorKind = 'not-found' | 'conflict' | 'invalid' | 'forbidden' | 'unauthorized';
+
 export type ErrorLike = Error & {
   name?: string;
   message?: string;
   stack?: string;
   cause?: unknown;
+  kind?: ErrorKind;
   component?: ErrorComponent;
   metadata?: ErrorMetadata;
 };
 
 export type AppError = Error & {
   name: string;
+  kind?: ErrorKind;
   component?: ErrorComponent;
   cause?: unknown;
   metadata?: ErrorMetadata;
   [APP_ERROR]: true;
 };
 
+export type ErrorName = `${string}Error`;
+
 type CreateErrorOptions = {
-  name: string;
+  name: ErrorName;
+  kind?: ErrorKind;
   message: string;
   component?: ErrorComponent;
   cause?: unknown;
@@ -46,6 +58,7 @@ const APP_ERROR = Symbol('APP_ERROR');
 
 export function createError({
   name,
+  kind,
   message,
   component,
   cause,
@@ -62,6 +75,10 @@ export function createError({
       writable: true,
     },
   );
+
+  if (kind !== undefined) {
+    error.kind = kind;
+  }
 
   if (component !== undefined) {
     error.component = component;
@@ -106,7 +123,7 @@ export function isAppError(error: unknown): error is AppError {
 export function ensureAppError(
   error: unknown,
   fallback: {
-    name: string;
+    name: ErrorName;
     component?: ErrorComponent;
     message?: string;
     metadata?: ErrorMetadata;

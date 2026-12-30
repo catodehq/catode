@@ -2,7 +2,7 @@ export {
   ACTION_NAME_RULE,
   GENERATED_VERBS,
   invalidActionName,
-  takesKeyAlone,
+  keyArgument,
 } from './actions';
 export type { GeneratedVerb } from './actions';
 export {

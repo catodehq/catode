@@ -153,6 +153,7 @@ export const webhooksPlugin: Plugin = {
     });
 
     const notFoundError = (name: string) => context.createError({
+      kind: 'not-found',
       name: 'WebhookNotFoundError',
       message: `Webhook '${name}' not found`,
       metadata: { name },
@@ -174,6 +175,7 @@ export const webhooksPlugin: Plugin = {
         required,
       )) {
         throw context.createError({
+          kind: 'forbidden',
           name: 'WebhookCommandRoleExceededError',
           message: `Webhook command '${key}' requires role '${required}', above the '${ceiling}' ceiling — admin-only commands can't run from a webhook.`,
           metadata: {
@@ -191,6 +193,7 @@ export const webhooksPlugin: Plugin = {
       const result = z.object({ command: context.commands.envelopeSchema() }).safeParse({ command });
       if (!result.success) {
         throw context.createError({
+          kind: 'invalid',
           name: 'WebhookCommandInvalidError',
           message: `Invalid command for webhook '${name}': ${describeIssues(result.error)}`,
           cause: result.error,
@@ -206,6 +209,7 @@ export const webhooksPlugin: Plugin = {
       handler: (webhook) => {
         if (slice.get()[webhook.name] !== undefined) {
           throw context.createError({
+            kind: 'conflict',
             name: 'WebhookAlreadyExistsError',
             message: `Webhook '${webhook.name}' already exists`,
             metadata: { name: webhook.name },
@@ -332,6 +336,7 @@ export const webhooksPlugin: Plugin = {
         }
         if (!webhook.enabled) {
           throw context.createError({
+            kind: 'forbidden',
             name: 'WebhookForbiddenError',
             message: `Webhook '${name}' is disabled`,
             metadata: {

@@ -30,6 +30,7 @@ export function registerOutputsRestRoutes(
     const output = context.store.slice<OutputsState>('outputs').get()[name];
     if (output === undefined) {
       throw context.createError({
+        kind: 'not-found',
         name: 'OutputNotFoundError',
         message: `Output '${name}' not displaying anything`,
         metadata: { output: name },

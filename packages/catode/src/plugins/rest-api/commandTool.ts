@@ -1,4 +1,5 @@
 import type { Tool } from '@/cli';
+import { cmd } from '@/core/command';
 import {
   asJson,
   jsonOption,
@@ -35,10 +36,15 @@ export const commandTool: Tool = {
       ),
     (argv) => runOperation(
       ctx,
-      '/commands',
-      argv['name'],
       argv['args'],
       asJson(argv),
+      (
+        gateway,
+        args,
+      ) => gateway.commands.execute(cmd(
+        argv['name'],
+        args,
+      )),
     ),
   ),
 };

@@ -64,15 +64,21 @@ export function provideLayers(
     ];
   }));
 
+  const previous = providedBy(
+    context.store.slice<LayersState>('layers').get(),
+    provider,
+  );
   if (isDeepStrictEqual(
-    providedBy(
-      context.store.slice<LayersState>('layers').get(),
-      provider,
-    ),
+    previous,
     provided,
   )) {
     return;
   }
+  warnOfSlicesKeptFromRenderers(
+    context,
+    provided,
+    previous,
+  );
   context.bus.emit(
     'layers:provided',
     {
@@ -80,4 +86,26 @@ export function provideLayers(
       layers: provided,
     },
   );
+}
+
+function warnOfSlicesKeptFromRenderers(
+  context: PluginContext,
+  layers: LayersState,
+  previous: Readonly<Record<string, { readonly slices?: readonly string[] | undefined }>>,
+): void {
+  const sent = new Set<string>(context.plugins.flatMap((plugin) => plugin.rendererSlices ?? []));
+  const kept = new Set(context.store.getSliceNames().filter((slice) => !sent.has(slice)));
+  for (const layer of Object.values(layers)) {
+    for (const slice of layer.slices ?? []) {
+      if (kept.has(slice) && previous[layer.name]?.slices?.includes(slice) !== true) {
+        context.logger.warn(
+          {
+            layer: layer.name,
+            slice,
+          },
+          'layer names a slice that renderers do not receive; list the slice in `rendererSlices` of the plugin that owns it',
+        );
+      }
+    }
+  }
 }

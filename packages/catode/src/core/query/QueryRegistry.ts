@@ -9,19 +9,19 @@ import {
 } from '@/core/utils';
 import type { ZodType } from '@/core/zod';
 import { createError } from '@/lib/errors';
-import type { QueryMap } from '@catode/catode/wire';
+import type {
+  QueryArgsParameter,
+  QueryMap,
+} from '@catode/catode/wire';
 import type {
   QueryDefinition,
   QueryDescription,
+  QuerySchemaCheck,
 } from './types';
 
 export type QueryRegistryOptions = {
   store: Store;
 };
-
-type QueryArgsParameter<K extends keyof QueryMap> = Record<string, never> extends QueryMap[K]['args']
-  ? [args?: QueryMap[K]['args']]
-  : [args: QueryMap[K]['args']];
 
 export type PluginQueryApi = Pick<QueryRegistry, 'register' | 'read' | 'describe' | 'getReadRole'>;
 
@@ -35,7 +35,7 @@ export class QueryRegistry {
     this.store = options.store;
   }
 
-  register<State extends Record<string, unknown>, S extends ZodType>(definition: QueryDefinition<State, S>): void {
+  register<State extends Record<string, unknown>, S extends ZodType, N extends string>(definition: QueryDefinition<State, S, N> & { schema: QuerySchemaCheck<S, N> }): void {
     this.add(definition);
   }
 
@@ -112,6 +112,7 @@ export class QueryRegistry {
     const definition = this.definitions.get(name);
     if (!definition) {
       throw createError({
+        kind: 'not-found',
         name: 'UnknownQueryError',
         component: 'query',
         message: `Unknown query: '${name}'`,
@@ -124,6 +125,7 @@ export class QueryRegistry {
     );
     if (!parsed.success) {
       throw createError({
+        kind: 'invalid',
         name: 'InvalidQueryArgsError',
         component: 'query',
         message: `Invalid args for query '${name}': ${describeIssues(parsed.error)}`,
@@ -200,6 +202,7 @@ export function parseQuery(query: Record<string, unknown>): {
   const keys = Object.keys(query);
   if (keys.length !== 1) {
     throw createError({
+      kind: 'invalid',
       name: 'MalformedQueryError',
       component: 'query',
       message: `Query must have exactly one top-level key; got ${keys.length}`,
@@ -210,6 +213,7 @@ export function parseQuery(query: Record<string, unknown>): {
   const value = query[name];
   if (!isPlainObject(value)) {
     throw createError({
+      kind: 'invalid',
       name: 'MalformedQueryError',
       component: 'query',
       message: `Query '${name}' value must be a plain object; got ${describeValue(value)}`,

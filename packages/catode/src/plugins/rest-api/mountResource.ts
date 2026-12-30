@@ -6,7 +6,7 @@ import {
   ACTION_NAME_RULE,
   createBody,
   invalidActionName,
-  takesKeyAlone,
+  keyArgument,
   updateBody,
 } from '@/core/resource';
 import type {
@@ -58,7 +58,7 @@ export function mountResource(
     return;
   }
 
-  assertCommandsRegistered(
+  const actions = checkedActions(
     context,
     descriptor,
     owner,
@@ -91,6 +91,7 @@ export function mountResource(
       const entity = record()[id];
       if (entity === undefined) {
         throw context.createError({
+          kind: 'not-found',
           name: 'NotFoundError',
           message: `No ${descriptor.name} found for '${id}'`,
           metadata: {
@@ -192,10 +193,11 @@ export function mountResource(
     );
   }
 
-  for (const [
+  for (const {
     action,
     command,
-  ] of Object.entries(descriptor.actions ?? {})) {
+    argument,
+  } of actions) {
     app.post(
       `${base}/:${key}/${action}`,
       {
@@ -206,7 +208,7 @@ export function mountResource(
         ok: true,
         result: await context.commands.execute(cmd(
           command,
-          { [key]: idOf(request.params) },
+          { [argument]: idOf(request.params) },
         )),
       }),
     );
@@ -256,11 +258,17 @@ function assertSliceRegistered(
   }
 }
 
-function assertCommandsRegistered(
+type CheckedAction = {
+  action: string;
+  command: string;
+  argument: string;
+};
+
+function checkedActions(
   context: PluginContext,
   descriptor: CollectionResource,
   owner: string,
-): void {
+): CheckedAction[] {
   const invalid = invalidActionName(descriptor);
   if (invalid !== undefined) {
     throw createError({
@@ -274,47 +282,65 @@ function assertCommandsRegistered(
       },
     });
   }
-  for (const [
-    action,
-    name,
-  ] of Object.entries({
-      ...descriptor.commands,
-      ...descriptor.actions,
-    })) {
-    if (name !== undefined && context.commands.getDefinition(name) === undefined) {
+  const registered = (
+    declaredAs: string,
+    name: string,
+  ): CommandDefinition => {
+    const definition = context.commands.getDefinition(name);
+    if (definition === undefined) {
       throw createError({
         name: 'ResourceCommandMissingError',
         component: 'resource',
-        message: `Resource '${descriptor.name}' of plugin '${owner}' declares ${action} command '${name}', which is not registered`,
+        message: `Resource '${descriptor.name}' of plugin '${owner}' declares ${declaredAs} command '${name}', which is not registered`,
         metadata: {
           plugin: owner,
           resource: descriptor.name,
-          action,
+          action: declaredAs,
           command: name,
         },
       });
     }
-  }
+    return definition;
+  };
   for (const [
-    action,
+    operation,
     name,
-  ] of Object.entries(descriptor.actions ?? {})) {
-    const definition = context.commands.getDefinition(name);
-    if (definition !== undefined && !takesKeyAlone(
-      definition.schema,
+  ] of Object.entries(descriptor.commands ?? {})) {
+    if (name !== undefined) {
+      registered(
+        operation,
+        name,
+      );
+    }
+  }
+  return Object.entries(descriptor.actions ?? {}).map(([
+    action,
+    command,
+  ]) => {
+    const argument = keyArgument(
+      registered(
+        action,
+        command,
+      ).schema,
       descriptor.key,
-    )) {
+    );
+    if (argument === undefined) {
       throw createError({
         name: 'ResourceCommandInvalidError',
         component: 'resource',
-        message: `Resource '${descriptor.name}' of plugin '${owner}' declares action '${action}' with command '${name}', which cannot be called with the entry's ${descriptor.key} alone: the command of an action takes '${descriptor.key}' and no other argument it requires`,
+        message: `Resource '${descriptor.name}' of plugin '${owner}' declares action '${action}' with command '${command}', which cannot be called with the entry's ${descriptor.key} alone: an action passes it as '${descriptor.key}' when the command has that argument, else as the only argument the command requires, and the command may require no other`,
         metadata: {
           plugin: owner,
           resource: descriptor.name,
           action,
-          command: name,
+          command,
         },
       });
     }
-  }
+    return {
+      action,
+      command,
+      argument,
+    };
+  });
 }

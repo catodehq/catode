@@ -1,12 +1,19 @@
 import type * as z from 'zod';
 import type { Role } from '@/core/auth';
+import type { SchemaTaking } from '@/core/schemaTaking';
 import type {
+  CommandArgs,
   CommandMap,
   CommandResult,
 } from '@catode/catode/wire';
 
 /** What a handler returns: the `result` of the command's `CommandMap` entry, nothing when the entry declares none, anything for a name that is not in the map. */
 type CommandHandlerResult<N extends string> = N extends keyof CommandMap ? CommandResult<N> : unknown;
+
+/** What `register` asks of the schema of a command in `CommandMap`: that it takes the entry's `args`. Nothing for another name. */
+export type CommandSchemaCheck<S extends z.ZodType, N extends string> = N extends keyof CommandMap
+  ? SchemaTaking<S, CommandArgs<N>>
+  : unknown;
 
 export type CommandDefinition<
   S extends z.ZodType = z.ZodType,

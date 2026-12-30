@@ -127,12 +127,14 @@ export async function createTestHarness(options: TestHarnessOptions = {}): Promi
     store,
     logger,
   });
+  settings.registerCommands(commands);
   const scheduler = new Scheduler({
     bus,
     store,
     commands,
     logger,
   });
+  scheduler.registerCommands(commands);
   quiesceByDataDir.set(
     dataDir,
     [

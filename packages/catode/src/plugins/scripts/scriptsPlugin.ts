@@ -269,6 +269,7 @@ export const scriptsPlugin: Plugin = {
           required,
         )) {
           throw context.createError({
+            kind: 'forbidden',
             name: 'ScriptStepRoleExceededError',
             message: `Step '${key}' requires role '${required}', above the '${ceiling}' ceiling for scripts — admin-only commands can't run from a script.`,
             metadata: {
@@ -287,6 +288,7 @@ export const scriptsPlugin: Plugin = {
       const result = z.object({ steps: z.array(validator.step) }).safeParse({ steps });
       if (!result.success) {
         throw context.createError({
+          kind: 'invalid',
           name: 'ScriptStepsInvalidError',
           message: `Invalid script '${name}': ${describeIssues(result.error)}`,
           cause: result.error,
@@ -306,6 +308,7 @@ export const scriptsPlugin: Plugin = {
       handler: (script) => {
         if (definitionsSlice.get()[script.name] !== undefined) {
           throw context.createError({
+            kind: 'conflict',
             name: 'ScriptAlreadyExistsError',
             message: `Script '${script.name}' already exists`,
             metadata: { name: script.name },
@@ -336,6 +339,7 @@ export const scriptsPlugin: Plugin = {
         const existing = definitionsSlice.get()[name];
         if (existing === undefined) {
           throw context.createError({
+            kind: 'not-found',
             name: 'ScriptNotFoundError',
             message: `Script '${name}' not found`,
             metadata: { name },
@@ -343,6 +347,7 @@ export const scriptsPlugin: Plugin = {
         }
         if (activeRuns.has(name)) {
           throw context.createError({
+            kind: 'conflict',
             name: 'ScriptRunningError',
             message: `Script '${name}' is currently running; stop it before updating`,
             metadata: { name },
@@ -370,6 +375,7 @@ export const scriptsPlugin: Plugin = {
       handler: ({ name }) => {
         if (definitionsSlice.get()[name] === undefined) {
           throw context.createError({
+            kind: 'not-found',
             name: 'ScriptNotFoundError',
             message: `Script '${name}' not found`,
             metadata: { name },
@@ -377,6 +383,7 @@ export const scriptsPlugin: Plugin = {
         }
         if (activeRuns.has(name)) {
           throw context.createError({
+            kind: 'conflict',
             name: 'ScriptRunningError',
             message: `Script '${name}' is currently running; stop it before deleting`,
             metadata: { name },
@@ -496,6 +503,7 @@ export const scriptsPlugin: Plugin = {
       const script = definitionsSlice.get()[name];
       if (script === undefined) {
         throw context.createError({
+          kind: 'not-found',
           name: 'ScriptNotFoundError',
           message: `Script '${name}' not found`,
           metadata: { name },
@@ -503,6 +511,7 @@ export const scriptsPlugin: Plugin = {
       }
       if (activeRuns.has(name)) {
         throw context.createError({
+          kind: 'conflict',
           name: 'ScriptAlreadyRunningError',
           message: `Script '${name}' is already running`,
           metadata: { name },

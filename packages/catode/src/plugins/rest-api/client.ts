@@ -1,10 +1,19 @@
+import type { Command } from '@/core/command';
 import { loadConfigRaw } from '@/core/config';
+import type {
+  CommandArgs,
+  CommandMap,
+  CommandResult,
+  QueryArgsParameter,
+  QueryMap,
+  RemoteQueryResult,
+} from '@catode/catode/wire';
 import { API_PREFIX } from './apiPrefix';
 import { restApiConfigSchema } from './configSchema';
 
-export type GatewayResult
+export type GatewayResult<T = unknown>
   = | { ok: true;
-    data: unknown; }
+    data: T; }
     | { ok: false;
       error: string; };
 
@@ -15,6 +24,20 @@ export type GatewayRequest = {
 
 export type GatewayClient = {
   request: (path: string, request?: GatewayRequest) => Promise<GatewayResult>;
+  /** Runs a command of the gateway and gives what it returned. Typed from `CommandMap`, like `context.commands.execute`. */
+  commands: {
+    execute: {
+      <K extends keyof CommandMap>(command: Record<K, CommandArgs<K>>): Promise<GatewayResult<CommandResult<K>>>;
+      (command: Command): Promise<GatewayResult>;
+    };
+  };
+  /** Reads a query of the gateway. Typed from `QueryMap`, like `context.queries.read`. */
+  queries: {
+    read: {
+      <K extends keyof QueryMap>(name: K, ...args: QueryArgsParameter<K>): Promise<GatewayResult<RemoteQueryResult<K>>>;
+      <N extends string>(name: string extends N ? N : never, args?: Record<string, unknown>): Promise<GatewayResult>;
+    };
+  };
 };
 
 export type GatewayClientOptions = {
@@ -40,29 +63,81 @@ export async function gatewayClient(
   const token = options.token ?? process.env['CATODE_TOKEN'];
   const authorization = token === undefined || token === '' ? {} : { authorization: `Bearer ${token}` };
 
-  return {
-    request: (
+  const request: GatewayClient['request'] = (
+    path,
+    {
+      method = 'GET',
+      body,
+    } = {},
+  ) => send(
+    `${origin}${API_PREFIX}${path}`,
+    body === undefined
+      ? {
+          method,
+          headers: authorization,
+        }
+      : {
+          method,
+          headers: {
+            ...authorization,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify(body),
+        },
+  );
+
+  const resultOf = async (
+    path: string,
+    envelope: Record<string, unknown>,
+  ): Promise<GatewayResult> => {
+    const response = await request(
       path,
       {
-        method = 'GET',
-        body,
-      } = {},
-    ) => send(
-      `${origin}${API_PREFIX}${path}`,
-      body === undefined
-        ? {
-            method,
-            headers: authorization,
-          }
-        : {
-            method,
-            headers: {
-              ...authorization,
-              'content-type': 'application/json',
-            },
-            body: JSON.stringify(body),
-          },
-    ),
+        method: 'POST',
+        body: envelope,
+      },
+    );
+    return response.ok
+      ? {
+          ok: true,
+          data: (response.data as { result?: unknown }).result,
+        }
+      : response;
+  };
+
+  function execute<K extends keyof CommandMap>(
+    command: Record<K, CommandArgs<K>>,
+  ): Promise<GatewayResult<CommandResult<K>>>;
+  function execute(command: Command): Promise<GatewayResult>;
+  function execute(command: Command): Promise<GatewayResult> {
+    return resultOf(
+      '/commands',
+      command,
+    );
+  }
+
+  function read<K extends keyof QueryMap>(
+    name: K,
+    ...args: QueryArgsParameter<K>
+  ): Promise<GatewayResult<RemoteQueryResult<K>>>;
+  function read<N extends string>(
+    name: string extends N ? N : never,
+    args?: Record<string, unknown>,
+  ): Promise<GatewayResult>;
+  function read(
+    name: string,
+    args: Record<string, unknown> = {},
+  ): Promise<GatewayResult> {
+    return resultOf(
+      '/queries',
+      { [name]: args },
+    );
+  }
+
+  return {
+    request,
+    commands: { execute },
+    queries: { read },
   };
 }
 

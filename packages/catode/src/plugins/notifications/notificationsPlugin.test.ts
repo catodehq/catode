@@ -30,7 +30,6 @@ const setup = async (options?: { dataDir?: string }): Promise<{
         prefix: 'catode-notifications-',
         dataDir: options.dataDir,
       });
-  harness.scheduler.registerCommands(harness.commands);
   const manager = new PluginManager(harness.managerContext);
   manager.register(layersPlugin);
   manager.register(notificationsPlugin);
@@ -681,7 +680,6 @@ describe(
             prefix: 'catode-notifications-',
             dataDir: firstDataDir,
           });
-          harness.scheduler.registerCommands(harness.commands);
           const manager = new PluginManager(harness.managerContext);
           manager.register(layersPlugin);
           manager.register(notificationsPlugin);

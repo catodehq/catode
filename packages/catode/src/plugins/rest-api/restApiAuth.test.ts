@@ -42,7 +42,6 @@ async function setup(authEnabled: boolean): Promise<{
     ...(authEnabled ? { configRaw: { auth: { enabled: true } } } : {}),
     deviceName: 'auth-test-host',
   });
-  harness.settings.registerCommands(harness.commands);
   await channelsPlugin.onRegister?.(harness.pluginContextFor('channels'));
   await managedChannelsPlugin.onRegister?.(harness.pluginContextFor('managed-channels'));
   await authPlugin.onRegister?.(harness.pluginContextFor('auth'));

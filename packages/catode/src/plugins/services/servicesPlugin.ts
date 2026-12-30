@@ -91,6 +91,7 @@ async function installedService(
   const installed = await installedServices(host);
   if (!installed.includes(service)) {
     throw context.createError({
+      kind: 'not-found',
       name: 'ServiceNotFoundError',
       message: installed.length === 0
         ? `This installation has no service '${service}'. It has none installed.`

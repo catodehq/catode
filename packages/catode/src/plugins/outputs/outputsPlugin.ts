@@ -62,6 +62,7 @@ export const outputsPlugin: Plugin = {
       );
       if (channel === undefined) {
         throw context.createError({
+          kind: 'not-found',
           name: 'ChannelNotFoundError',
           message: `Channel '${name}' not found`,
           metadata: { name },
@@ -225,6 +226,7 @@ export const outputsPlugin: Plugin = {
       handler: ({ output }) => {
         if (slice.get()[output] === undefined) {
           throw context.createError({
+            kind: 'not-found',
             name: 'OutputNotDisplayingError',
             message: `No channel displayed on '${output}' to refresh`,
             metadata: { output },

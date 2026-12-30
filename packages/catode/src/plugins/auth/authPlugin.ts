@@ -115,6 +115,7 @@ export const authPlugin: Plugin<AuthConfig> = {
       handler: (input) => {
         if (slice.get()[input.id] !== undefined) {
           throw context.createError({
+            kind: 'conflict',
             name: 'AccessClientAlreadyExistsError',
             message: `Access client '${input.id}' already exists`,
             metadata: { id: input.id },
@@ -194,6 +195,7 @@ export const authPlugin: Plugin<AuthConfig> = {
       const client = slice.get()[id];
       if (client === undefined) {
         throw context.createError({
+          kind: 'not-found',
           name: 'AccessClientNotFoundError',
           message: `Access client '${id}' not found`,
           metadata: { id },

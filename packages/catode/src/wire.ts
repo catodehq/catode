@@ -95,6 +95,16 @@ export type CommandResult<N extends keyof CommandMap> = N extends keyof CommandM
   ? (CommandMap[N] extends { result: infer R } ? R : void)
   : never;
 
+/** What follows a query's name in a call: its args, which may be left out when every field of them may. */
+export type QueryArgsParameter<N extends keyof QueryMap> = Record<string, never> extends QueryMap[N]['args']
+  ? [args?: QueryMap[N]['args']]
+  : [args: QueryMap[N]['args']];
+
+/** A query's result as a transport delivers it. JSON has no `undefined`, so `null` arrives in its place. */
+export type RemoteQueryResult<N extends keyof QueryMap> = undefined extends QueryMap[N]['result']
+  ? Exclude<QueryMap[N]['result'], undefined> | null
+  : QueryMap[N]['result'];
+
 export type StateSyncPayload = { [K in keyof RendererStateMap]: RendererStateMap[K] };
 
 export type WSMessage = BridgeMessage<StateSyncPayload>;

@@ -14,7 +14,9 @@ export type {
   CommandArgs,
   CommandMap,
   CommandResult,
+  QueryArgsParameter,
   QueryMap,
+  RemoteQueryResult,
 } from '@catode/catode/wire';
 
 export type {
@@ -231,6 +233,8 @@ export {
 export type {
   AppError,
   ErrorComponent,
+  ErrorKind,
+  ErrorName,
 } from './lib/errors';
 
 export {

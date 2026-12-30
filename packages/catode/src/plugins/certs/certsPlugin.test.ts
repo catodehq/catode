@@ -208,6 +208,31 @@ describe(
     );
 
     it(
+      'import refuses a URL that is not https, as invalid arguments',
+      async () => {
+        const harness = await createTestHarness({
+          prefix: 'catode-certs-',
+          plugins: [certsPlugin],
+        });
+        dataDir = harness.dataDir;
+        const manager = new PluginManager(harness.managerContext);
+        manager.register(certsPlugin);
+        await manager.startAll();
+
+        await expect(harness.commands.execute({
+          'certs:import': {
+            name: 'plain',
+            url: 'http://example.com/',
+          },
+        })).rejects.toMatchObject({
+          name: 'InvalidCommandArgsError',
+          kind: 'invalid',
+          message: expect.stringContaining('url: Must be an https:// URL'),
+        });
+      },
+    );
+
+    it(
       'tools: contributes a `certs` CLI tool',
       () => {
         expect(certsPlugin.tools).toHaveLength(1);

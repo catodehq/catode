@@ -49,7 +49,6 @@ describe(
         plugins: [connectivityCheckPlugin],
         configRaw: { 'connectivity-check': config },
       });
-      harness.scheduler.registerCommands(harness.commands);
       const child = harness.logger.child.bind(harness.logger);
       harness.logger.child = ((bindings: Record<string, unknown>) => (
         bindings.plugin === 'connectivity-check' ? ownLogger : child(bindings)

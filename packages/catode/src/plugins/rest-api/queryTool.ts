@@ -61,9 +61,14 @@ async function runQuery(
   }
   await runOperation(
     ctx,
-    '/queries',
-    name,
     rawArgs,
     json,
+    (
+      gateway,
+      args,
+    ) => gateway.queries.read(
+      name,
+      args,
+    ),
   );
 }

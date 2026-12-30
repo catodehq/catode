@@ -44,6 +44,44 @@ describe(
     );
 
     it(
+      'takes only a name that ends in Error',
+      () => {
+        createError({
+          // @ts-expect-error -- a name ends in Error
+          name: 'DeskNotFound',
+          message: 'no desk',
+        });
+      },
+    );
+
+    it(
+      'carries the kind it is given and none otherwise',
+      () => {
+        expect(createError({
+          kind: 'not-found',
+          name: 'DeskNotFoundError',
+          message: 'no desk',
+        }).kind).toBe('not-found');
+        expect(createError({
+          name: 'DeskNotFoundError',
+          message: 'no desk',
+        })).not.toHaveProperty('kind');
+      },
+    );
+
+    it(
+      'takes only a known kind',
+      () => {
+        createError({
+          // @ts-expect-error -- no such kind
+          kind: 'missing',
+          name: 'DeskNotFoundError',
+          message: 'no desk',
+        });
+      },
+    );
+
+    it(
       'omits the prefix when component is absent',
       () => {
         const err = createError({

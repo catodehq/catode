@@ -57,7 +57,6 @@ async function setupHarness(cors = false): Promise<{
     plugins: dataPlugins,
     deviceName: 'rest-test-host',
   });
-  harness.settings.registerCommands(harness.commands);
 
   for (const plugin of dataPlugins) {
     await plugin.onRegister?.(harness.pluginContextFor(plugin.name));
@@ -966,7 +965,6 @@ describe(
               );
             }
 
-            fresh.settings.registerCommands(fresh.commands);
             for (const plugin of [
               channelsPlugin,
               managedChannelsPlugin,
@@ -1068,7 +1066,6 @@ describe(
               ),
             );
 
-            fresh.settings.registerCommands(fresh.commands);
             for (const plugin of [
               channelsPlugin,
               managedChannelsPlugin,
