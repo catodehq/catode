@@ -118,6 +118,8 @@ declare module '@catode/catode/wire' {
 }
 ```
 
+TypeScript also reports an error if the `schema` or the result of the command doesn't match its declaration.
+
 A plugin can only run commands that are declared. The commands of the built-in plugins are already declared.
 
 ### Run a command
@@ -275,19 +277,23 @@ The types of commands, events and other items are collected in these interfaces.
 
 ## Errors
 
-Throw errors with `context.createError`. The client receives the message, and the end of the name determines the HTTP status:
+Throw errors with `context.createError`. The client receives the name and the message, and `kind` determines the HTTP status:
 
 ```ts
 throw context.createError({
   name: 'DeskNotFoundError',
+  kind: 'not-found',
   message: `Desk '${name}' not found`,
 });
 ```
 
-| Name | HTTP status |
-|---|---|
-| `…InvalidError`, `Invalid…` | 400 |
-| `…ForbiddenError` | 403 |
-| `…NotFoundError` | 404 |
-| `…AlreadyExistsError` | 409 |
-| Other names | 500 |
+| `kind` | HTTP status | Meaning |
+|---|---|---|
+| `invalid` | 400 | The input is not valid. |
+| `unauthorized` | 401 | The client is not authenticated. |
+| `forbidden` | 403 | The client is not allowed to do this. |
+| `not-found` | 404 | The object doesn't exist. |
+| `conflict` | 409 | The request is valid but not possible at the moment, for example because the name is already in use. |
+| Not set | 500 | An error in the plugin or the gateway |
+
+The name can be anything that ends in `Error`.

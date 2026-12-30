@@ -3,7 +3,7 @@ title: Testing
 description: Write automated tests for a plugin.
 ---
 
-`@catode/catode/testing` provides a test environment with a store, commands and events. It doesn't open ports, and uses a temporary data directory.
+With `startTestGateway` from `@catode/catode/testing`, a test starts a gateway that contains only your plugin and the built-in plugins it depends on. The test runs commands and checks the resulting state.
 
 Install a test runner, for example [Vitest](https://vitest.dev/):
 
@@ -14,27 +14,33 @@ npm install --save-dev vitest
 This test is for the plugin from [Create a plugin](../create-a-plugin/). It runs the command `queue:next`, so the plugin has to [declare the types](../state-and-commands/#declare-the-types) of this command.
 
 ```ts title="src/index.test.ts"
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { cmd } from '@catode/catode';
-import { createTestHarness } from '@catode/catode/testing';
-import type { TestHarness } from '@catode/catode/testing';
+import { startTestGateway } from '@catode/catode/testing';
+import type { TestGateway } from '@catode/catode/testing';
 import { plugin } from './index';
 
-let harness: TestHarness;
+let gateway: TestGateway;
 
-afterEach(() => harness.cleanup());
+beforeEach(async () => {
+  gateway = await startTestGateway({ plugins: [plugin] });
+});
+
+afterEach(() => gateway.stop());
 
 it('calls the next number', async () => {
-  harness = await createTestHarness({
-    plugins: [plugin],
-    configRaw: { queue: {} },
-  });
-  await plugin.onRegister?.(harness.pluginContextFor('queue'));
-
-  const result = await harness.commands.execute(cmd('queue:next', {}));
+  const result = await gateway.commands.execute(cmd('queue:next', {}));
 
   expect(result).toEqual({ number: 1 });
-  expect(harness.store.slice('queue').get()).toEqual({ number: 1 });
+  expect(gateway.store.slice('queue').get()).toEqual({ number: 1 });
+});
+
+it('shows the number on the board', async () => {
+  await gateway.commands.execute(cmd('queue:next', {}));
+
+  expect(gateway.store.slice('channels').get()).toMatchObject({
+    'queue:board': { env: { number: 1 } },
+  });
 });
 ```
 
@@ -42,39 +48,50 @@ it('calls the next number', async () => {
 npx vitest run
 ```
 
-- `configRaw` contains the configuration of each plugin. It is validated against the schemas of the plugins in `plugins`.
-- The test environment doesn't call the functions of the plugin. Call `onRegister` yourself, and `onStart` if the test needs it.
-- `cleanup` stops all timers and deletes the data directory.
+The gateway starts like a normal gateway: it calls `onRegister` and `onStart` of all plugins, and `stop` runs their cleanup functions. It uses a temporary data directory, which `stop` deletes.
 
-The harness also has `bus`, `queries`, `methods`, `settings` and `scheduler`.
+In addition to `commands` and `store`, a test can use `bus`, `queries`, `methods`, `settings`, `scheduler` and `config`.
 
-## Test channels and layers
+## Test with a configuration
 
-`onStart` often needs other plugins, for example to provide a channel. In this case, let a `PluginManager` start your plugin together with its dependencies. `defaultPlugins` contains the built-in plugins:
+`config` has the same structure as the [configuration file](../../administration/configuration/):
 
 ```ts
-import { defaultPlugins, PluginManager } from '@catode/catode';
-
-const plugins = [
-  ...defaultPlugins.filter(({ name }) => plugin.dependencies?.includes(name)),
-  plugin,
-];
-const harness = await createTestHarness({ plugins });
-const manager = new PluginManager(harness.managerContext);
-for (const entry of plugins) {
-  manager.register(entry);
-}
-await manager.setupAll();
-await manager.startAll();
-
-await harness.commands.execute(cmd('queue:next', {}));
-
-expect(harness.store.slice('channels').get()).toMatchObject({
-  'queue:board': { env: { number: 1 } },
+gateway = await startTestGateway({
+  plugins: [plugin],
+  config: { queue: { first: 100 } },
 });
-
-await manager.stopAll();
-await harness.cleanup();
 ```
 
-The [example plugin](https://github.com/catodehq/plugin-example-queue/blob/main/src/startGateway.ts) uses this for its tests.
+To change a [setting](../configuration-and-settings/) during a test, run the command `settings:set`:
+
+```ts
+await gateway.commands.execute(cmd('settings:set', {
+  plugin: 'queue',
+  patch: { title: 'Next number' },
+}));
+```
+
+## Test a restart
+
+By default, each test gateway has its own data directory. To check that data is still there after a restart, start two gateways one after the other with the same `dataDir`:
+
+```ts
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const dataDir = await mkdtemp(join(tmpdir(), 'queue-test-'));
+
+const first = await startTestGateway({ plugins: [plugin], dataDir });
+await first.commands.execute(cmd('queue:next', {}));
+await first.stop();
+
+const second = await startTestGateway({ plugins: [plugin], dataDir });
+expect(second.store.slice('queue').get()).toEqual({ number: 1 });
+await second.stop();
+
+await rm(dataDir, { recursive: true });
+```
+
+The [example plugin](https://github.com/catodehq/plugin-example-queue) contains more tests.

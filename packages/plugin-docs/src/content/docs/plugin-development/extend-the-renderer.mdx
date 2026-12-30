@@ -86,7 +86,7 @@ The page of a layer can read the current state, like the rest of the renderer. I
 - `env` contains the values of the layer.
 - `state` contains the slices that are listed in `slices`.
 
-Only slices that are listed in the `rendererSlices` of their plugin are sent to the renderers. If a slice is missing there, it is also missing in `state`. Declare the type of your slice and list it:
+Only slices that are listed in the `rendererSlices` of their plugin are sent to the renderers. If a slice is missing there, it is also missing in `state`, and the gateway logs a warning. Declare the type of your slice and list it:
 
 ```ts
 declare module '@catode/catode/wire' {

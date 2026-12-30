@@ -60,7 +60,11 @@ const desks = context.store.register<DesksState>({
 const requireDesk = (name: string) => {
   const desk = desks.get()[name];
   if (desk === undefined) {
-    throw context.createError({ name: 'DeskNotFoundError', message: `Desk '${name}' not found` });
+    throw context.createError({
+      name: 'DeskNotFoundError',
+      kind: 'not-found',
+      message: `Desk '${name}' not found`,
+    });
   }
   return desk;
 };
@@ -71,7 +75,11 @@ context.commands.register({
   schema: deskSchema,
   handler: (desk) => {
     if (desks.get()[desk.name] !== undefined) {
-      throw context.createError({ name: 'DeskAlreadyExistsError', message: `Desk '${desk.name}' already exists` });
+      throw context.createError({
+        name: 'DeskAlreadyExistsError',
+        kind: 'conflict',
+        message: `Desk '${desk.name}' already exists`,
+      });
     }
     context.bus.emit('queue:desk-saved', desk);
   },
@@ -152,7 +160,7 @@ This adds:
 | `DELETE /api/v1/desks/<name>` | `catode desks delete <name>` | `queue:delete-desk` |
 | `POST /api/v1/desks/<name>/call` | `catode desks call <name>` | `queue:call-desk` |
 
-Commands that you leave out are not offered. The command of an action must work with the name of the object as its only argument.
+Commands that you leave out are not offered. The command of an action receives only the key of the object, here its name. The key is passed as the argument with the same name as `key`. If the command doesn't have this argument, the key is passed as the only argument that the command requires.
 
 With `page`, the web UI also shows a page with a list and a form. The form is created from the schema of the commands, including `title` and `description` of each field. `icon` is the name of a [Material Symbol](https://fonts.google.com/icons). `text` and `badges` are fields that the list shows for each object.
 
@@ -200,10 +208,10 @@ Paths of a resource and routes can't overlap: with a resource named `queue`, don
 
 ## CLI commands
 
-A resource already adds a `catode` subcommand. For anything else, add a tool. A tool runs in its own process, not in the gateway. Use `gatewayClient` to send requests to the gateway:
+A resource already adds a `catode` subcommand. For anything else, add a tool. A tool runs in its own process, not in the gateway. Use `gatewayClient` to run commands in the gateway:
 
 ```ts
-import { gatewayClient } from '@catode/catode';
+import { cmd, gatewayClient } from '@catode/catode';
 import type { Tool } from '@catode/catode';
 
 const queueNext: Tool = {
@@ -211,16 +219,12 @@ const queueNext: Tool = {
   description: 'Call the next number',
   async run(argv, ctx) {
     const gateway = await gatewayClient(ctx.argv);
-    const response = await gateway.request('/commands', {
-      method: 'POST',
-      body: { 'queue:next': {} },
-    });
+    const response = await gateway.commands.execute(cmd('queue:next', {}));
     if (!response.ok) {
       console.error(`error: ${response.error}`);
       return 1;
     }
-    const { result } = response.data as { result: { number: number } };
-    console.log(result.number);
+    console.log(response.data.number);
   },
 };
 
@@ -235,6 +239,8 @@ export const plugin: Plugin = {
 $ npx catode queue-next
 9
 ```
+
+`gateway.queries.read` reads a query, for example `gateway.queries.read('queue:recent', { count: 3 })`. For other parts of the REST API, use `gateway.request`.
 
 `run` returns the exit code. `builder` defines arguments and options with [yargs](https://yargs.js.org/):
 
