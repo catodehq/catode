@@ -9,7 +9,7 @@ The examples on this page extend the plugin from [Create a plugin](../create-a-p
 
 ## State
 
-A plugin stores its data in slices. Register each slice in `onRegister`:
+A plugin stores its data in slices. For a list of objects that users manage, [`defineCollection`](../collections/) creates the slice and its commands. For other data, register a slice in `onRegister`:
 
 ```ts
 type QueueState = { number: number };
@@ -29,7 +29,7 @@ const queue = context.store.register<QueueState>({
 
 | Property | Description |
 |---|---|
-| `name` | Name of the slice. Use the plugin name, or a name that starts with it. |
+| `name` | Name of the slice. Use the plugin name, or a name that starts with it. A [collection](../collections/) has its own name. |
 | `initialState` | State before the first event |
 | `persistent` | `true` saves the slice to disk. `false` resets it at each start, for example for the status of a connection. |
 | `stateSchema` | Schema of the state. It is required for persistent slices and used to check the saved file. |
@@ -182,7 +182,7 @@ $ npx catode managed-channels delete waiting-room
 error: Refused: the queue plugin uses this channel
 ```
 
-The command can offer a way to skip its guards, see [Forced deletion](../api-cli-and-web-ui/#forced-deletion).
+The command can offer a way to skip its guards, see [Forced deletion](../collections/#forced-deletion).
 
 ## Events
 

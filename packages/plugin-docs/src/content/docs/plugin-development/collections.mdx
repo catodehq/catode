@@ -1,0 +1,400 @@
+---
+title: Collections
+description: Let users create, change and delete objects of a plugin, with the helper defineCollection or without it.
+---
+
+Many plugins let users manage a list of objects, for example schedules, webhooks or channels. `defineCollection` creates everything that such a list needs from the schema of the object: the state, the commands, the events, and the access through the REST API, the CLI and the web UI.
+
+The examples on this page add desks to the plugin from [Create a plugin](../create-a-plugin/).
+
+## Define a collection
+
+```ts
+import { defineCollection, nameSchema, z } from '@catode/catode';
+
+const deskSchema = z.object({
+  name: nameSchema('desk name').meta({ title: 'Name' }),
+  title: z.string().meta({ title: 'Title', description: 'Text on the display' }),
+  open: z.boolean().default(true).meta({ title: 'Open' }),
+});
+
+const desks = defineCollection({
+  name: 'desks',
+  noun: 'desk',
+  key: 'name',
+  schema: deskSchema,
+  description: 'Desks that call numbers',
+  page: {
+    label: 'Desks',
+    icon: 'desk',
+    text: 'title',
+    badges: ['open'],
+  },
+});
+```
+
+Add the resource to the plugin, and register the collection in `onRegister`:
+
+```ts
+export const plugin: Plugin = {
+  name: 'queue',
+  resources: [desks.resource],
+  onRegister(context) {
+    desks.register(context);
+  },
+  // …
+};
+```
+
+Then declare the types of the commands and events:
+
+```ts
+import type { CollectionCommands, CollectionEvents } from '@catode/catode';
+
+declare module '@catode/catode' {
+  interface EventMap extends CollectionEvents<typeof desks> {}
+}
+
+declare module '@catode/catode/wire' {
+  interface CommandMap extends CollectionCommands<typeof desks> {}
+}
+```
+
+If your plugin has other commands and events, write them between the braces, as described in [State and commands](../state-and-commands/#declare-the-types).
+
+Users can now manage desks:
+
+```console
+$ npx catode desks create '{"name":"desk-1","title":"Desk 1"}'
+name: desk-1
+title: Desk 1
+open: true
+$ npx catode desks update desk-1 '{"title":"Room 3"}'
+name: desk-1
+title: Room 3
+open: true
+```
+
+### What it creates
+
+| REST API | CLI | Command | Event |
+|---|---|---|---|
+| `GET /api/v1/desks` | `catode desks list` | | |
+| `GET /api/v1/desks/<name>` | `catode desks get <name>` | | |
+| `POST /api/v1/desks` | `catode desks create <json>` | `desks:create` | `desks:created` |
+| `PATCH /api/v1/desks/<name>` | `catode desks update <name> <json>` | `desks:update` | `desks:updated` |
+| `DELETE /api/v1/desks/<name>` | `catode desks delete <name>` | `desks:delete` | `desks:deleted` |
+
+- The objects are stored in the persistent slice `desks`, with the key as the name of each entry.
+- `desks:update` takes the key and a `patch` with the changes: `{"name":"desk-1","patch":{"open":false}}`. Other fields stay the same. `null` resets a field to its default value or removes it. The key can't be changed.
+- If a desk doesn't exist, the commands fail with `DeskNotFoundError`. If the name of a new desk is already in use, `desks:create` fails with `DeskAlreadyExistsError`.
+- The commands require the role `operator`.
+- If the collection has the option `page`, the web UI shows a page with a list and a form.
+
+### Options
+
+| Option | Description |
+|---|---|
+| `name` | Name of the collection. It is the name of the slice and the resource, and the commands and events start with it. It must not be used by another plugin. |
+| `noun` | Name of one object, in lowercase. It is used in messages and in the web UI. |
+| `key` | Field of the schema that identifies an object. It must be a text. |
+| `schema` | Schema of an object |
+| `description` | Description of the collection, for example in the help of the CLI |
+| `page` | Adds a [page to the web UI](../api-cli-and-web-ui/#web-ui) |
+| `actions` | [Actions](#add-an-action) for a single object |
+| `forceDelete` | `true` adds an option to [delete objects that are in use](#forced-deletion) |
+| `readRole` | Role that is required to read the objects. The default is `viewer`. |
+| `initialState` | Objects that exist at the first start |
+| `version`, `migrations` | [Migrations](../state-and-commands/#change-the-structure-of-the-state) of the saved objects |
+
+## Use the objects
+
+`register` returns functions to access the objects:
+
+```ts
+const { slice, get, require } = desks.register(context);
+
+slice.get();       // { 'desk-1': { name: 'desk-1', title: 'Desk 1', open: true } }
+get('desk-1');     // { name: 'desk-1', … }
+get('desk-9');     // undefined
+require('desk-9'); // Throws a DeskNotFoundError
+```
+
+`slice` is the handle of the [slice](../state-and-commands/#read-and-subscribe). In other functions, you get it with `context.store.slice<Record<string, Desk>>('desks')`.
+
+To react to changes, subscribe to the slice. This updates the channels of the plugin whenever a desk is created, changed or deleted:
+
+```ts
+const unsubscribe = slice.subscribe((state) => state, provideChannels);
+context.onCleanup(unsubscribe);
+```
+
+## Extend a collection
+
+A collection only creates the basic commands. You can add everything else in the same way as in any other plugin.
+
+### Add a command
+
+Use `require` to get the object. To change it, run the update command of the collection. It checks the new values and emits the event.
+
+```ts
+context.commands.register({
+  name: 'desks:close',
+  description: 'Close a desk',
+  schema: z.object({ name: deskSchema.shape.name }),
+  handler: async ({ name }) => {
+    if (require(name).open) {
+      await context.commands.execute(cmd('desks:update', { name, patch: { open: false } }));
+    }
+  },
+});
+```
+
+Add the command to `CommandMap`, together with the commands of the collection:
+
+```ts
+declare module '@catode/catode/wire' {
+  interface CommandMap extends CollectionCommands<typeof desks> {
+    'desks:close': { args: { name: string } };
+  }
+}
+```
+
+### Add an action
+
+If a command only needs the key of the object, you can offer it as an [action](../api-cli-and-web-ui/#actions):
+
+```ts
+const desks = defineCollection({
+  name: 'desks',
+  actions: { close: 'desks:close' },
+  // …
+});
+```
+
+Users can then close a desk with `catode desks close desk-1`, with `POST /api/v1/desks/desk-1/close`, or with a button in the web UI.
+
+### Check changes
+
+The schema checks each field. For other conditions, pass `beforeSave` or `beforeDelete` to `register`. They run before the change, and prevent it if they throw an error:
+
+```ts
+const { slice, get, require } = desks.register(context, {
+  beforeSave: (desk) => {
+    const others = Object.values(slice.get()).filter(({ name }) => name !== desk.name);
+    if (others.some(({ title }) => title === desk.title)) {
+      throw context.createError({
+        name: 'DeskTitleTakenError',
+        kind: 'conflict',
+        message: `Another desk already has the title '${desk.title}'`,
+      });
+    }
+  },
+  beforeDelete: (desk) => {
+    if (desk.open) {
+      throw context.createError({
+        name: 'DeskOpenError',
+        kind: 'conflict',
+        message: `Close desk '${desk.name}' before you delete it`,
+      });
+    }
+  },
+});
+```
+
+`beforeSave` runs when an object is created or updated. The second argument is the previous version of the object, or `undefined` if the object is new. Both functions can be asynchronous.
+
+### Change objects after other events
+
+If an event of your plugin or of another plugin affects the objects, add a function for it to `reducer`. This example closes all desks when the plugin emits the event `queue:closed`:
+
+```ts
+desks.register(context, {
+  reducer: {
+    'queue:closed': (state) => {
+      for (const desk of Object.values(state)) {
+        desk.open = false;
+      }
+    },
+  },
+});
+```
+
+It works like the [reducer of a slice](../state-and-commands/#state). The events of the collection itself can't be used here.
+
+### Store additional data
+
+`defineCollection` stores what users enter. For other data about the objects, for example the time of the last call, register a separate [slice](../state-and-commands/#state). For data that combines several slices, add a [query](../state-and-commands/#queries).
+
+## Forced deletion
+
+A [guard](../state-and-commands/#reject-a-command-of-another-plugin) can prevent the deletion of an object that is in use. For example, another plugin that shows the desks on a floor plan can prevent that these desks are deleted:
+
+```ts
+context.commands.guard('desks:delete', ({ name }) => (
+  isOnFloorPlan(name) ? `desk '${name}' is on the floor plan` : undefined
+));
+```
+
+With `forceDelete: true`, users can delete the object anyway:
+
+```console
+$ npx catode desks delete desk-1
+error: Refused: desk 'desk-1' is on the floor plan
+$ npx catode desks delete desk-1 --force
+removed desk-1
+```
+
+In the REST API, the parameter is `?force=true`. The web UI shows the reason and offers to delete the object anyway.
+
+`force` only skips guards, not `beforeDelete`. A plugin with a guard has to handle that the object can still be deleted, for example with a [reducer function](#change-objects-after-other-events) for the event `desks:deleted`.
+
+## Without the helper
+
+`defineCollection` always creates all three commands, with the names, descriptions and roles described above. If you need something else, for example a collection without an update command, write the parts yourself. You can also use this approach for only some of the parts.
+
+This example creates the same desks by hand.
+
+### Store the objects
+
+Store the objects in a slice, with the name of each object as the key:
+
+```ts
+import { applyPatch, createReducer, patchSchema, z } from '@catode/catode';
+
+const deskPatchSchema = patchSchema(deskSchema, 'name');
+
+type Desk = z.infer<typeof deskSchema>;
+type DesksState = Record<string, Desk>;
+
+declare module '@catode/catode' {
+  interface EventMap {
+    'desks:saved': Desk;
+    'desks:deleted': { name: string };
+  }
+}
+
+declare module '@catode/catode/wire' {
+  interface CommandMap {
+    'desks:create': { args: z.input<typeof deskSchema> };
+    'desks:update': { args: { name: string; patch: z.input<typeof deskPatchSchema> } };
+    'desks:delete': { args: { name: string } };
+  }
+}
+```
+
+```ts
+const desks = context.store.register<DesksState>({
+  name: 'desks',
+  initialState: {},
+  persistent: true,
+  stateSchema: z.record(z.string(), deskSchema),
+  reducer: createReducer<DesksState>({
+    'desks:saved': (state, desk) => {
+      state[desk.name] = desk;
+    },
+    'desks:deleted': (state, { name }) => {
+      delete state[name];
+    },
+  }),
+});
+```
+
+### Add the commands
+
+```ts
+const requireDesk = (name: string) => {
+  const desk = desks.get()[name];
+  if (desk === undefined) {
+    throw context.createError({
+      name: 'DeskNotFoundError',
+      kind: 'not-found',
+      message: `Desk '${name}' not found`,
+    });
+  }
+  return desk;
+};
+
+context.commands.register({
+  name: 'desks:create',
+  description: 'Create a desk',
+  schema: deskSchema,
+  handler: (desk) => {
+    if (desks.get()[desk.name] !== undefined) {
+      throw context.createError({
+        name: 'DeskAlreadyExistsError',
+        kind: 'conflict',
+        message: `Desk '${desk.name}' already exists`,
+      });
+    }
+    context.bus.emit('desks:saved', desk);
+  },
+});
+
+context.commands.register({
+  name: 'desks:update',
+  description: 'Update a desk. Only the specified fields change.',
+  schema: z.object({ name: deskSchema.shape.name, patch: deskPatchSchema }),
+  handler: ({ name, patch }) => {
+    const desk = deskSchema.parse(applyPatch(requireDesk(name), patch));
+    context.bus.emit('desks:saved', desk);
+  },
+});
+
+context.commands.register({
+  name: 'desks:delete',
+  description: 'Delete a desk',
+  schema: z.object({ name: deskSchema.shape.name }),
+  handler: ({ name }) => {
+    requireDesk(name);
+    context.bus.emit('desks:deleted', { name });
+  },
+});
+```
+
+An update command takes the name of the object and a `patch` with the changes. `patchSchema` makes all fields optional except the name, which can't be changed. `applyPatch` applies the changes, and removes fields that are set to `null`.
+
+### Declare the resource
+
+A [resource](../api-cli-and-web-ui/#resources) makes the slice and the commands available in the REST API, the CLI and the web UI:
+
+```ts
+export const plugin: Plugin = {
+  name: 'queue',
+  resources: [
+    {
+      name: 'desks',
+      slice: 'desks',
+      key: 'name',
+      keySchema: deskSchema.shape.name,
+      commands: {
+        create: 'desks:create',
+        update: 'desks:update',
+        delete: 'desks:delete',
+      },
+      page: { label: 'Desks', noun: 'desk', icon: 'desk', text: 'title', badges: ['open'] },
+    },
+  ],
+  // …
+};
+```
+
+Operations without a command are not offered to clients. To make a collection that can't be updated, leave out `update`.
+
+To support forced deletion, set `forceDelete: true` in the resource. The delete command also needs the argument `force`, and `overridesGuards` to skip the guards if it is set:
+
+```ts
+context.commands.register({
+  name: 'desks:delete',
+  description: 'Delete a desk',
+  schema: z.object({
+    name: deskSchema.shape.name,
+    force: z.boolean().optional(),
+  }),
+  overridesGuards: ({ force }) => force === true,
+  handler: ({ name }) => {
+    requireDesk(name);
+    context.bus.emit('desks:deleted', { name });
+  },
+});
+```

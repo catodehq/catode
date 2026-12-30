@@ -58,6 +58,7 @@ export default defineConfig({
             'plugin-development/create-a-plugin',
             'plugin-development/plugin-structure',
             'plugin-development/state-and-commands',
+            'plugin-development/collections',
             'plugin-development/configuration-and-settings',
             'plugin-development/serve-files',
             'plugin-development/provide-channels',

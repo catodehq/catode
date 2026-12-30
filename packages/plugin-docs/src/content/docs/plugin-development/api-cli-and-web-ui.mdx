@@ -11,114 +11,7 @@ The commands and queries of a plugin are available to all clients without additi
 
 ## Resources
 
-This example adds desks to the queue plugin. Users can create, change and delete desks, and call the next number to a desk.
-
-### Store the objects
-
-Store the objects in a slice, with the name of each object as the key:
-
-```ts
-import { applyPatch, cmd, createReducer, nameSchema, patchSchema, z } from '@catode/catode';
-
-const deskSchema = z.object({
-  name: nameSchema('desk name').meta({ title: 'Name' }),
-  title: z.string().meta({ title: 'Title', description: 'Text on the display' }),
-  open: z.boolean().default(true).meta({ title: 'Open' }),
-});
-
-type Desk = z.infer<typeof deskSchema>;
-type DesksState = Record<string, Desk>;
-
-declare module '@catode/catode' {
-  interface EventMap {
-    'queue:desk-saved': Desk;
-    'queue:desk-deleted': { name: string };
-  }
-}
-```
-
-```ts
-const desks = context.store.register<DesksState>({
-  name: 'desks',
-  initialState: {},
-  persistent: true,
-  stateSchema: z.record(z.string(), deskSchema),
-  reducer: createReducer<DesksState>({
-    'queue:desk-saved': (state, desk) => {
-      state[desk.name] = desk;
-    },
-    'queue:desk-deleted': (state, { name }) => {
-      delete state[name];
-    },
-  }),
-});
-```
-
-### Add the commands
-
-```ts
-const requireDesk = (name: string) => {
-  const desk = desks.get()[name];
-  if (desk === undefined) {
-    throw context.createError({
-      name: 'DeskNotFoundError',
-      kind: 'not-found',
-      message: `Desk '${name}' not found`,
-    });
-  }
-  return desk;
-};
-
-context.commands.register({
-  name: 'queue:create-desk',
-  description: 'Create a desk',
-  schema: deskSchema,
-  handler: (desk) => {
-    if (desks.get()[desk.name] !== undefined) {
-      throw context.createError({
-        name: 'DeskAlreadyExistsError',
-        kind: 'conflict',
-        message: `Desk '${desk.name}' already exists`,
-      });
-    }
-    context.bus.emit('queue:desk-saved', desk);
-  },
-});
-
-context.commands.register({
-  name: 'queue:update-desk',
-  description: 'Update a desk. Only the specified fields change.',
-  schema: z.object({ name: deskSchema.shape.name, patch: patchSchema(deskSchema, 'name') }),
-  handler: ({ name, patch }) => {
-    const desk = deskSchema.parse(applyPatch(requireDesk(name), patch));
-    context.bus.emit('queue:desk-saved', desk);
-  },
-});
-
-context.commands.register({
-  name: 'queue:delete-desk',
-  description: 'Delete a desk',
-  schema: z.object({ name: deskSchema.shape.name }),
-  handler: ({ name }) => {
-    requireDesk(name);
-    context.bus.emit('queue:desk-deleted', { name });
-  },
-});
-
-context.commands.register({
-  name: 'queue:call-desk',
-  description: 'Call the next number to a desk',
-  schema: z.object({ name: deskSchema.shape.name }),
-  handler: async ({ name }) => {
-    requireDesk(name);
-    return context.commands.execute(cmd('queue:next', {}));
-  },
-});
-```
-
-An update command takes the name of the object and a `patch` with the changes. `patchSchema` makes all fields optional except the name, which can't be changed. `applyPatch` applies the changes, and removes fields that are set to `null`.
-
-### Declare the resource
+A resource makes a slice available to clients. The easiest way to get one is [`defineCollection`](../collections/), which creates the resource `desks.resource` together with the state and the commands. This page describes what a resource can do, and how to declare one yourself:
 
 ```ts
 export const plugin: Plugin = {
@@ -131,9 +24,9 @@ export const plugin: Plugin = {
       keySchema: deskSchema.shape.name,
       description: 'Desks that call numbers',
       commands: {
-        create: 'queue:create-desk',
-        update: 'queue:update-desk',
-        delete: 'queue:delete-desk',
+        create: 'desks:create',
+        update: 'desks:update',
+        delete: 'desks:delete',
       },
       actions: { call: 'queue:call-desk' },
       page: {
@@ -155,16 +48,26 @@ This adds:
 |---|---|---|
 | `GET /api/v1/desks` | `catode desks list` | |
 | `GET /api/v1/desks/<name>` | `catode desks get <name>` | |
-| `POST /api/v1/desks` | `catode desks create <json>` | `queue:create-desk` |
-| `PATCH /api/v1/desks/<name>` | `catode desks update <name> <json>` | `queue:update-desk` |
-| `DELETE /api/v1/desks/<name>` | `catode desks delete <name>` | `queue:delete-desk` |
+| `POST /api/v1/desks` | `catode desks create <json>` | `desks:create` |
+| `PATCH /api/v1/desks/<name>` | `catode desks update <name> <json>` | `desks:update` |
+| `DELETE /api/v1/desks/<name>` | `catode desks delete <name>` | `desks:delete` |
 | `POST /api/v1/desks/<name>/call` | `catode desks call <name>` | `queue:call-desk` |
 
 Commands that you leave out of `commands` are not offered.
 
-With `page`, the web UI also shows a page with a list and a form. The form is created from the schema of the commands, including `title` and `description` of each field. `icon` is the name of a [Material Symbol](https://fonts.google.com/icons). `text` and `badges` are fields that the list shows for each object.
-
 `readRole` sets the role that is required to read the resource. The commands use their own `requiredRole`.
+
+### Web UI
+
+With `page`, the web UI shows a page with a list and a form. The form is created from the schema of the commands, including `title` and `description` of each field.
+
+| Option | Description |
+|---|---|
+| `label` | Title of the page |
+| `noun` | Name of one object, in lowercase. With `defineCollection`, it is an option of the collection instead. |
+| `icon` | Name of a [Material Symbol](https://fonts.google.com/icons) |
+| `text` | Field that the list shows for each object |
+| `badges` | Fields that the list shows as badges |
 
 ### Actions
 
@@ -197,41 +100,6 @@ An action has no input except the object. The command receives the key of the ob
 2. If there is no such argument, the only argument that the command requires.
 
 All other arguments of the command must be optional. If the command doesn't fit, the plugin isn't loaded, and the log contains the reason. For something that needs more input, use a command without an action.
-
-### Forced deletion
-
-A [guard](../state-and-commands/#reject-a-command-of-another-plugin) can prevent the deletion of an object that is in use. To let users delete it anyway, add the argument `force` to the command, and skip the guards if it is set:
-
-```ts
-context.commands.register({
-  name: 'queue:delete-desk',
-  description: 'Delete a desk',
-  schema: z.object({
-    name: deskSchema.shape.name,
-    force: z.boolean().optional(),
-  }),
-  overridesGuards: ({ force }) => force === true,
-  handler: ({ name }) => {
-    requireDesk(name);
-    context.bus.emit('queue:desk-deleted', { name });
-  },
-});
-
-context.commands.guard('queue:delete-desk', ({ name }) => (
-  desks.get()[name]?.open ? `desk '${name}' is still open` : undefined
-));
-```
-
-Then set `forceDelete: true` in the resource:
-
-```console
-$ npx catode desks delete desk-1
-error: Refused: desk 'desk-1' is still open
-$ npx catode desks delete desk-1 --force
-removed desk-1
-```
-
-In the REST API, the parameter is `?force=true`. The web UI shows the reason and offers to delete the object anyway. A plugin that uses such objects has to handle that they can disappear, for example by listening to the event `queue:desk-deleted`.
 
 ### Single objects
 
