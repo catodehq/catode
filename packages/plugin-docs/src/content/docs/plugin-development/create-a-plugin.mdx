@@ -42,11 +42,17 @@ Create a directory with this `package.json`:
   },
   "peerDependencies": {
     "@catode/catode": "~0.6.0"
+  },
+  "devDependencies": {
+    "@catode/catode": "~0.6.0"
   }
 }
 ```
 
-The peer dependency states which versions of Catode the plugin works with. When the plugin is installed, it uses the Catode of the gateway instead of its own copy.
+Catode is listed twice:
+
+- `peerDependencies` states which versions of Catode the plugin works with. When the plugin is installed, it uses the Catode of the gateway instead of its own copy.
+- `devDependencies` installs Catode in your project, so that you can compile the plugin and run a gateway for testing.
 
 Add a `tsconfig.json`:
 
@@ -64,10 +70,10 @@ Add a `tsconfig.json`:
 }
 ```
 
-Install the development dependencies. Catode is also one of them, because you need it to compile the plugin and to run a gateway for testing. The command adds it to `devDependencies`, and the peer dependency stays as it is. [tsup](https://tsup.egoist.dev/) compiles the plugin.
+Install Catode and the other development dependencies. [tsup](https://tsup.egoist.dev/) compiles the plugin.
 
 ```sh
-npm install --save-dev @catode/catode@~0.6.0 @types/node tsup typescript
+npm install --save-dev @types/node tsup typescript
 ```
 
 ## Write the plugin
