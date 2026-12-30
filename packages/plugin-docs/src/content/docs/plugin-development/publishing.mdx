@@ -89,7 +89,7 @@ While the version of Catode is below 1.0, each minor release can change the plug
 npm publish
 ```
 
-Users can then install the plugin by its package name. `catode update` and `catode plugins update` install new versions. Plugins that were installed with a version, from a file or from a directory are not updated.
+Users can then install the plugin by its package name. If you publish it in a private registry, they have to add the registry to the [npm settings](../../administration/configuration/#npm-settings) of Catode first. `catode update` and `catode plugins update` install new versions. Plugins that were installed with a version, from a file or from a directory are not updated.
 
 If you change the structure of a persistent slice in a new version, add a [migration](../state-and-commands/#change-the-structure-of-the-state).
 

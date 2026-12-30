@@ -47,6 +47,27 @@ Flags override the configuration file, and the configuration file overrides the 
 
 The installed `catode` command always uses the directory that it was installed in, even if `CATODE_HOME` is set to a different one. `npx catode`, which is used for [plugin development](../../plugin-development/create-a-plugin/), uses `CATODE_HOME` if it is set. Otherwise it stores its data in the directory `data` in the current directory.
 
+## npm settings
+
+Catode uses npm to install and update itself and its plugins. It has its own settings file for npm, `~/.catode/npmrc`, and doesn't read `~/.npmrc`. The file is optional. You need it, for example, to install plugins from a private registry:
+
+```ini title="~/.catode/npmrc"
+@example:registry=https://npm.example.com/
+//npm.example.com/:_authToken=<token>
+```
+
+With these settings, `catode plugins install @example/catode-plugin` downloads the plugin from `npm.example.com`. All other packages still come from the public registry. The [npm documentation](https://docs.npmjs.com/cli/configuring-npm/npmrc) describes the format and all settings.
+
+If the file contains a token, make sure that other users can't read it:
+
+```sh
+chmod 600 ~/.catode/npmrc
+```
+
+`catode doctor` shows a warning if they can. The environment variables of npm, for example `NPM_CONFIG_REGISTRY`, override the file.
+
+The installer reads the file too. If you already need the settings for the first installation, create the file before you run the installer.
+
 ## Editor support
 
 The gateway generates a JSON Schema that includes the options of all installed plugins. Reference it in the configuration file to get completion and validation in your editor:
