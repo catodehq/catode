@@ -10,10 +10,10 @@ type ResourceBase = {
   readRole?: Role;
 };
 
-/** The command an action runs. The long form also names the argument of the command that gets the entry's key, for a command that does not call it what the resource calls its `key`. */
+/** The command an action runs. The long form passes the entry's key as the argument it names (`keyAs: 'desk'`), for a command that does not call it what the resource calls its `key`. */
 export type ResourceAction = string | {
   command: string;
-  argument: string;
+  keyAs: string;
 };
 
 export type CollectionResource = ResourceBase & {

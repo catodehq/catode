@@ -512,7 +512,7 @@ describe(
         );
 
         it(
-          'may name the argument of its command that gets the key',
+          'may pass the key as another argument of its command',
           async () => {
             const server = await start({
               resource: {
@@ -520,7 +520,7 @@ describe(
                 actions: {
                   sweep: {
                     command: 'rooms:sweep',
-                    argument: 'room',
+                    keyAs: 'room',
                   },
                 },
               },
@@ -547,7 +547,7 @@ describe(
                 actions: {
                   sweep: {
                     command: 'rooms:sweep',
-                    argument: 'door',
+                    keyAs: 'door',
                   },
                 },
               },
@@ -568,7 +568,7 @@ describe(
             await expect(start({
               resource: {
                 ...roomsResource,
-                actions: { sweep: { argument: 'room' } as never },
+                actions: { sweep: { keyAs: 'room' } as never },
               },
             })).rejects.toMatchObject({
               name: 'ResourceCommandMissingError',

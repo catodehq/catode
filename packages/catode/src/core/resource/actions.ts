@@ -32,7 +32,7 @@ export function invalidActionName(descriptor: ResourceDescriptor): string | unde
 export type ActionCommand = {
   action: string;
   command: string;
-  argument: string;
+  keyAs: string;
 };
 
 /** A collection's actions with the command each runs and the argument that gets the entry's key: the resource's `key` unless the action names another. */
@@ -44,7 +44,7 @@ export function actionsOf(descriptor: CollectionResource): ActionCommand[] {
     ? {
         action,
         command: target,
-        argument: descriptor.key,
+        keyAs: descriptor.key,
       }
     : {
         action,

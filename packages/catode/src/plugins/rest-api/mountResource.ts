@@ -196,7 +196,7 @@ export function mountResource(
   for (const {
     action,
     command,
-    argument,
+    keyAs,
   } of actionsOf(descriptor)) {
     app.post(
       `${base}/:${key}/${action}`,
@@ -208,7 +208,7 @@ export function mountResource(
         ok: true,
         result: await context.commands.execute(cmd(
           command,
-          { [argument]: idOf(request.params) },
+          { [keyAs]: idOf(request.params) },
         )),
       }),
     );
@@ -310,19 +310,19 @@ function assertCommandsRegistered(
   for (const {
     action,
     command,
-    argument,
+    keyAs,
   } of actionsOf(descriptor)) {
     if (!takesKeyAlone(
       registered(
         action,
         command,
       ).schema,
-      argument,
+      keyAs,
     )) {
       throw createError({
         name: 'ResourceCommandInvalidError',
         component: 'resource',
-        message: `Resource '${descriptor.name}' of plugin '${owner}' declares action '${action}' with command '${command}', which cannot be called with the entry's ${descriptor.key} alone: the command of an action takes '${argument}' and no other argument it requires`,
+        message: `Resource '${descriptor.name}' of plugin '${owner}' declares action '${action}' with command '${command}', which cannot be called with the entry's ${descriptor.key} alone: the command of an action takes '${keyAs}' and no other argument it requires`,
         metadata: {
           plugin: owner,
           resource: descriptor.name,
