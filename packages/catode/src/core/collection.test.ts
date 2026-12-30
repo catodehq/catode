@@ -481,5 +481,18 @@ describe(
         );
       },
     );
+
+    it(
+      'takes only a field that holds text as the key',
+      () => {
+        defineCollection({
+          name: 'flags',
+          noun: 'flag',
+          // @ts-expect-error -- `open` is a boolean
+          key: 'open',
+          schema: deskSchema,
+        });
+      },
+    );
   },
 );

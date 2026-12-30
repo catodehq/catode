@@ -22,10 +22,12 @@ import type {
   ZodType,
 } from '@/core/zod';
 
+type StringKey<T> = { [K in keyof T & string]: T[K] extends string ? K : never }[keyof T & string];
+
 export type CollectionOptions<
   Name extends string,
   S extends ZodObject,
-  Key extends keyof z.input<S> & string,
+  Key extends StringKey<z.input<S>>,
   Force extends boolean,
 > = {
   /** The name of the resource and of its slice, and what its commands and events begin with: `desks` gives `desks:create` and `desks:created`. */
@@ -71,7 +73,7 @@ export type RegisteredCollection<Entry> = {
 export type Collection<
   Name extends string,
   S extends ZodObject,
-  Key extends keyof z.input<S> & string,
+  Key extends StringKey<z.input<S>>,
   Force extends boolean,
 > = {
   readonly name: Name;
@@ -116,10 +118,10 @@ function sentenceCase(words: string): string {
 export function defineCollection<
   const Name extends string,
   S extends ZodObject,
-  Key extends keyof z.input<S> & string,
+  Key extends StringKey<z.input<S>>,
   Force extends boolean = false,
 >(options: CollectionOptions<Name, S, Key, Force>): Collection<Name, S, Key, Force> {
-  type Entry = z.output<S> & Record<string, unknown>;
+  type Entry = z.output<S>;
   type State = Record<string, Entry>;
 
   const {
@@ -127,9 +129,16 @@ export function defineCollection<
     noun,
     key,
     schema,
+    page,
+    initialState = {},
+    version,
+    migrations,
+    forceDelete: force = false,
+    ...described
   } = options;
-  const forceDelete = (options.forceDelete ?? false) as Force;
+  const forceDelete = force as Force;
   const keySchema = (schema.shape as Record<string, ZodType>)[key] as ZodType<string>;
+  const keyOf = (value: unknown): string => (value as Record<Key, string>)[key];
   const patch = patchSchema(
     schema,
     key,
@@ -146,20 +155,18 @@ export function defineCollection<
   };
 
   const resource: CollectionResource = {
+    ...described,
     name,
     slice: name,
     key,
     keySchema,
     commands,
-    ...(options.description === undefined ? {} : { description: options.description }),
     ...(forceDelete ? { forceDelete: true } : {}),
-    ...(options.actions === undefined ? {} : { actions: options.actions }),
-    ...(options.readRole === undefined ? {} : { readRole: options.readRole }),
-    ...(options.page === undefined
+    ...(page === undefined
       ? {}
       : {
           page: {
-            ...options.page,
+            ...page,
             noun,
           },
         }),
@@ -184,27 +191,27 @@ export function defineCollection<
       state: State,
       entry: Entry,
     ): void => {
-      state[entry[key] as string] = entry;
+      state[keyOf(entry)] = entry;
     };
     const slice = context.store.register<State>({
       name,
-      initialState: (options.initialState ?? {}) as State,
+      initialState,
       persistent: true,
       stateSchema: z.record(
         z.string(),
         schema,
-      ) as ZodType<State>,
-      ...(options.version === undefined ? {} : { version: options.version }),
-      ...(options.migrations === undefined ? {} : { migrations: options.migrations }),
+      ),
+      ...(version === undefined ? {} : { version }),
+      ...(migrations === undefined ? {} : { migrations }),
       reducer: createReducer<State>({
         ...additions.reducer,
         [events.created]: store,
         [events.updated]: store,
         [events.deleted]: (
           state: State,
-          removed: Record<string, string>,
+          removed: unknown,
         ) => {
-          delete state[removed[key] as string];
+          delete state[keyOf(removed)];
         },
       } as ReducerHandlers<State>),
     });
@@ -228,7 +235,7 @@ export function defineCollection<
       description: `Create a new ${noun}`,
       schema,
       handler: async (entry) => {
-        const id = (entry as Entry)[key] as string;
+        const id = keyOf(entry);
         if (get(id) !== undefined) {
           throw context.createError({
             kind: 'conflict',
@@ -238,7 +245,7 @@ export function defineCollection<
           });
         }
         await additions.beforeSave?.(
-          entry as Entry,
+          entry,
           undefined,
         );
         context.bus.emit(
@@ -256,11 +263,11 @@ export function defineCollection<
         patch,
       }),
       handler: async (args) => {
-        const existing = require((args as Record<string, string>)[key] as string);
+        const existing = require(keyOf(args));
         const next = schema.parse(applyPatch(
           existing,
           (args as { patch: Record<string, unknown> }).patch,
-        )) as Entry;
+        ));
         await additions.beforeSave?.(
           next,
           existing,
@@ -283,7 +290,7 @@ export function defineCollection<
       }),
       ...(forceDelete ? { overridesGuards: (args: unknown) => (args as { force?: boolean }).force === true } : {}),
       handler: async (args) => {
-        const id = (args as Record<string, string>)[key] as string;
+        const id = keyOf(args);
         const existing = require(id);
         await additions.beforeDelete?.(existing);
         context.bus.emit(
@@ -307,6 +314,6 @@ export function defineCollection<
     schema,
     patchSchema: patch,
     resource,
-    register: register as Collection<Name, S, Key, Force>['register'],
+    register,
   };
 }

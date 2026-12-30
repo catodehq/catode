@@ -3,6 +3,7 @@ import type {
   Plugin,
   PluginContext,
 } from '@/core/plugin';
+import type { DeepReadonly } from '@/core/storage';
 import { z } from '@/core/zod';
 import { channelDefinitionSchema } from '@/plugins/channels';
 import type {
@@ -31,10 +32,13 @@ export const managedChannels = defineCollection({
   },
 });
 
-function provide(context: PluginContext): void {
+function provide(
+  context: PluginContext,
+  channels: DeepReadonly<ManagedChannelsState>,
+): void {
   context.methods.channels.provide(
     context,
-    Object.values(context.store.slice<ManagedChannelsState>('managed-channels').get()) as ManagedChannel[],
+    Object.values(channels) as ManagedChannel[],
     { prefix: false },
   );
 }
@@ -48,9 +52,17 @@ export const managedChannelsPlugin: Plugin = {
     const { slice } = managedChannels.register(context);
     context.onCleanup(slice.subscribe(
       (state) => state,
-      () => provide(context),
+      (channels) => provide(
+        context,
+        channels,
+      ),
     ));
   },
 
-  onStart: provide,
+  onStart(context) {
+    provide(
+      context,
+      context.store.slice<ManagedChannelsState>(managedChannels.name).get(),
+    );
+  },
 };

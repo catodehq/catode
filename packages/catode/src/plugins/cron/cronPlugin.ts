@@ -371,8 +371,7 @@ export const cronPlugin: Plugin = {
   },
 
   onStart(context) {
-    const crons = context.store.slice<CronsState>('cron').get();
-    for (const cron of Object.values(crons)) {
+    for (const cron of Object.values(context.store.slice<CronsState>(crons.name).get())) {
       if (cron.enabled) {
         armNextFire(
           context,
