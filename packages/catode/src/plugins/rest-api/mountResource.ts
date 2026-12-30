@@ -4,10 +4,9 @@ import type { HttpServer } from '@/core/http';
 import type { PluginContext } from '@/core/plugin';
 import {
   ACTION_NAME_RULE,
-  actionsOf,
   createBody,
   invalidActionName,
-  takesKeyAlone,
+  keyArgument,
   updateBody,
 } from '@/core/resource';
 import type {
@@ -59,7 +58,7 @@ export function mountResource(
     return;
   }
 
-  assertCommandsRegistered(
+  const actions = checkedActions(
     context,
     descriptor,
     owner,
@@ -196,8 +195,8 @@ export function mountResource(
   for (const {
     action,
     command,
-    keyAs,
-  } of actionsOf(descriptor)) {
+    argument,
+  } of actions) {
     app.post(
       `${base}/:${key}/${action}`,
       {
@@ -208,7 +207,7 @@ export function mountResource(
         ok: true,
         result: await context.commands.execute(cmd(
           command,
-          { [keyAs]: idOf(request.params) },
+          { [argument]: idOf(request.params) },
         )),
       }),
     );
@@ -258,11 +257,17 @@ function assertSliceRegistered(
   }
 }
 
-function assertCommandsRegistered(
+type CheckedAction = {
+  action: string;
+  command: string;
+  argument: string;
+};
+
+function checkedActions(
   context: PluginContext,
   descriptor: CollectionResource,
   owner: string,
-): void {
+): CheckedAction[] {
   const invalid = invalidActionName(descriptor);
   if (invalid !== undefined) {
     throw createError({
@@ -307,22 +312,22 @@ function assertCommandsRegistered(
       );
     }
   }
-  for (const {
+  return Object.entries(descriptor.actions ?? {}).map(([
     action,
     command,
-    keyAs,
-  } of actionsOf(descriptor)) {
-    if (!takesKeyAlone(
+  ]) => {
+    const argument = keyArgument(
       registered(
         action,
         command,
       ).schema,
-      keyAs,
-    )) {
+      descriptor.key,
+    );
+    if (argument === undefined) {
       throw createError({
         name: 'ResourceCommandInvalidError',
         component: 'resource',
-        message: `Resource '${descriptor.name}' of plugin '${owner}' declares action '${action}' with command '${command}', which cannot be called with the entry's ${descriptor.key} alone: the command of an action takes '${keyAs}' and no other argument it requires`,
+        message: `Resource '${descriptor.name}' of plugin '${owner}' declares action '${action}' with command '${command}', which cannot be called with the entry's ${descriptor.key} alone: an action passes it as '${descriptor.key}' when the command has that argument, else as the only argument the command requires, and the command may require no other`,
         metadata: {
           plugin: owner,
           resource: descriptor.name,
@@ -331,5 +336,10 @@ function assertCommandsRegistered(
         },
       });
     }
-  }
+    return {
+      action,
+      command,
+      argument,
+    };
+  });
 }

@@ -10,12 +10,6 @@ type ResourceBase = {
   readRole?: Role;
 };
 
-/** The command an action runs. The long form passes the entry's key as the argument it names (`keyAs: 'desk'`), for a command that does not call it what the resource calls its `key`. */
-export type ResourceAction = string | {
-  command: string;
-  keyAs: string;
-};
-
 export type CollectionResource = ResourceBase & {
   kind?: 'collection';
   key: string;
@@ -27,8 +21,8 @@ export type CollectionResource = ResourceBase & {
   };
   /** The delete command takes `force: true` to run past its guards. Transports offer it (`?force=true`, `--force`). */
   forceDelete?: boolean;
-  /** Commands that act on one entry, keyed by the name transports offer them under (`fire`). Each is called with the entry's key and nothing else, so every other argument of the command has to be one that can be left out; a resource with a command that needs more is not mounted. */
-  actions?: Record<string, ResourceAction>;
+  /** Commands that act on one entry, keyed by the name transports offer them under (`fire`). Each is called with the entry's key and nothing else. The key is passed as the argument named like `key` when the command has one, else as the only argument the command requires; a resource with a command that needs more is not mounted. */
+  actions?: Record<string, string>;
   /** Asks a client that draws pages (the web UI) for a list and a form of this resource, built from the schemas of its commands. */
   page?: ResourcePage;
   /** Only when what a caller may send differs from what the command takes. Left out, the create body is the create command's arguments and the update body the `patch` of the update command's. */

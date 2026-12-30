@@ -1,6 +1,5 @@
 import type { CommandDefinition } from '@/core/command';
 import { inputJsonSchema } from '@/core/utils';
-import { actionsOf } from './actions';
 import {
   createBody,
   updateBody,
@@ -39,14 +38,14 @@ export function describeResource(
         update,
       );
   const actions: CollectionDescription['actions'] = [];
-  for (const {
-    action,
+  for (const [
+    name,
     command,
-  } of actionsOf(descriptor)) {
+  ] of Object.entries(descriptor.actions ?? {})) {
     const definition = find(command);
     if (definition !== undefined) {
       actions.push({
-        name: action,
+        name,
         ...(definition.description === undefined ? {} : { description: definition.description }),
       });
     }

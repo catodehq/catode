@@ -497,32 +497,12 @@ describe(
         );
 
         it(
-          'whose command names the key differently stops the start',
-          async () => {
-            await expect(start({
-              resource: {
-                ...roomsResource,
-                actions: { sweep: 'rooms:sweep' },
-              },
-            })).rejects.toMatchObject({
-              name: 'ResourceCommandInvalidError',
-              metadata: { action: 'sweep' },
-            });
-          },
-        );
-
-        it(
-          'may pass the key as another argument of its command',
+          'whose command names the key differently gets it as the one argument that command requires',
           async () => {
             const server = await start({
               resource: {
                 ...roomsResource,
-                actions: {
-                  sweep: {
-                    command: 'rooms:sweep',
-                    keyAs: 'room',
-                  },
-                },
+                actions: { sweep: 'rooms:sweep' },
               },
             });
             const response = await server.inject({
@@ -535,48 +515,6 @@ describe(
             });
             const listed = (await server.inject({ url: '/api/v1/resources' })).json() as ResourceDescription[];
             expect(listed.find(({ name }) => name === 'rooms')).toMatchObject({ actions: [{ name: 'sweep' }] });
-          },
-        );
-
-        it(
-          'that names an argument its command does not have stops the start',
-          async () => {
-            await expect(start({
-              resource: {
-                ...roomsResource,
-                actions: {
-                  sweep: {
-                    command: 'rooms:sweep',
-                    keyAs: 'door',
-                  },
-                },
-              },
-            })).rejects.toMatchObject({
-              name: 'ResourceCommandInvalidError',
-              message: expect.stringContaining('takes \'door\' and no other argument it requires') as string,
-              metadata: {
-                action: 'sweep',
-                command: 'rooms:sweep',
-              },
-            });
-          },
-        );
-
-        it(
-          'that names no command stops the start and names the plugin',
-          async () => {
-            await expect(start({
-              resource: {
-                ...roomsResource,
-                actions: { sweep: { keyAs: 'room' } as never },
-              },
-            })).rejects.toMatchObject({
-              name: 'ResourceCommandMissingError',
-              metadata: {
-                plugin: 'rooms',
-                action: 'sweep',
-              },
-            });
           },
         );
 

@@ -1,9 +1,6 @@
 import { z } from '@/core/zod';
 import type { ZodType } from '@/core/zod';
-import type {
-  CollectionResource,
-  ResourceDescriptor,
-} from './types';
+import type { ResourceDescriptor } from './types';
 
 /** The CLI verbs every collection gets; an action cannot take one of these names. */
 export const GENERATED_VERBS = [
@@ -29,40 +26,27 @@ export function invalidActionName(descriptor: ResourceDescriptor): string | unde
     .find((action) => !ACTION_NAME.test(action) || GENERATED_VERBS.some((verb) => verb === action));
 }
 
-export type ActionCommand = {
-  action: string;
-  command: string;
-  keyAs: string;
-};
-
-/** A collection's actions with the command each runs and the argument that gets the entry's key: the resource's `key` unless the action names another. */
-export function actionsOf(descriptor: CollectionResource): ActionCommand[] {
-  return Object.entries(descriptor.actions ?? {}).map(([
-    action,
-    target,
-  ]) => (typeof target === 'string'
-    ? {
-        action,
-        command: target,
-        keyAs: descriptor.key,
-      }
-    : {
-        action,
-        ...target,
-      }));
-}
-
-/** Whether a command can be called with an entry's key and nothing else: its arguments are an object with that argument, and every other field may be left out. */
-export function takesKeyAlone(
+/**
+ * The argument of a command that an action passes the entry's key as: the one named like the
+ * resource's key when the command has it, else the only one the command requires. `undefined` when
+ * the command cannot be called with the key alone.
+ */
+export function keyArgument(
   schema: ZodType,
-  argument: string,
-): boolean {
+  key: string,
+): string | undefined {
   if (!(schema instanceof z.ZodObject)) {
-    return false;
+    return undefined;
   }
   const shape = schema.shape as Record<string, ZodType>;
-  return argument in shape && Object.entries(shape).every(([
-    name,
-    field,
-  ]) => name === argument || field.safeParse(undefined).success);
+  const required = Object.entries(shape)
+    .filter(([
+      ,
+      field,
+    ]) => !field.safeParse(undefined).success)
+    .map(([name]) => name);
+  if (key in shape) {
+    return required.every((name) => name === key) ? key : undefined;
+  }
+  return required.length === 1 ? required[0] : undefined;
 }
