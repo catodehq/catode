@@ -112,6 +112,15 @@ export {
   patchSchema,
 } from './core/patch';
 export type { PatchOf } from './core/patch';
+export { defineCollection } from './core/collection';
+export type {
+  Collection,
+  CollectionChecks,
+  CollectionCommands,
+  CollectionEvents,
+  CollectionOptions,
+  RegisteredCollection,
+} from './core/collection';
 export { parseStrictly } from './core/parseStrictly';
 
 export {

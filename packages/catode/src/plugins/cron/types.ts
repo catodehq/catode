@@ -1,6 +1,10 @@
+import type {
+  CollectionCommands,
+  CollectionEvents,
+} from '@/core/collection';
 import type { z } from '@/core/zod';
 import type {
-  cronPatchSchema,
+  crons,
   cronSchema,
 } from './cronPlugin';
 
@@ -10,7 +14,7 @@ export type CronsState = Record<string, Cron>;
 
 export type CronInput = z.input<typeof cronSchema>;
 
-export type CronPatch = z.input<typeof cronPatchSchema>;
+export type CronPatch = z.input<typeof crons.patchSchema>;
 
 export type CronRun = {
   name: string;
@@ -26,10 +30,7 @@ export type CronRunsState = Record<string, CronRun>;
 
 declare module '@catode/catode' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
-  interface EventMap {
-    'cron:created': Cron;
-    'cron:updated': Cron;
-    'cron:deleted': { name: string };
+  interface EventMap extends CollectionEvents<typeof crons> {
     'cron:fire-completed': {
       name: string;
       startedAt: number;
@@ -46,15 +47,7 @@ declare module '@catode/catode' {
 
 declare module '@catode/catode/wire' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
-  interface CommandMap {
-    'cron:create': { args: CronInput };
-    'cron:update': {
-      args: {
-        name: string;
-        patch: CronPatch;
-      };
-    };
-    'cron:delete': { args: { name: string } };
+  interface CommandMap extends CollectionCommands<typeof crons> {
     'cron:enable': { args: { name: string } };
     'cron:disable': { args: { name: string } };
     'cron:fire': { args: { name: string } };

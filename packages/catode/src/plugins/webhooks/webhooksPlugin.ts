@@ -1,22 +1,16 @@
+import { isDeepStrictEqual } from 'node:util';
 import { hasRole } from '@/core/auth';
 import type { Role } from '@/core/auth';
+import { defineCollection } from '@/core/collection';
 import { cmd } from '@/core/command';
 import type { Command } from '@/core/command';
-import {
-  applyPatch,
-  patchSchema,
-} from '@/core/patch';
 import type { Plugin } from '@/core/plugin';
-import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
 import { describeIssues } from '@/core/utils';
 import { z } from '@/core/zod';
 import { plainMessage } from '@/lib/errors';
 import { nameSchema } from '@/schemas';
-import type {
-  WebhookRunsState,
-  WebhooksState,
-} from './types';
+import type { WebhookRunsState } from './types';
 
 export const webhookNameSchema = nameSchema('webhook name');
 
@@ -45,67 +39,26 @@ export const webhookSchema = z.object({
   }),
 });
 
-export const webhookPatchSchema = patchSchema(
-  webhookSchema,
-  'name',
-);
-
-export const webhooksResource: ResourceDescriptor = {
+export const webhooks = defineCollection({
   name: 'webhooks',
-  slice: 'webhooks',
+  noun: 'webhook',
   key: 'name',
+  schema: webhookSchema,
   description: 'Webhooks',
-  keySchema: webhookNameSchema,
-  commands: {
-    create: 'webhooks:create',
-    update: 'webhooks:update',
-    delete: 'webhooks:delete',
-  },
   actions: { trigger: 'webhooks:trigger' },
   page: {
     label: 'Webhooks',
-    noun: 'webhook',
     icon: 'webhook',
     text: 'description',
     badges: ['enabled'],
   },
-};
+});
 
 export const webhooksPlugin: Plugin = {
   name: 'webhooks',
-  resources: [webhooksResource],
+  resources: [webhooks.resource],
 
   onRegister(context) {
-    const slice = context.store.register<WebhooksState>({
-      name: 'webhooks',
-      initialState: {},
-      persistent: true,
-      stateSchema: z.record(
-        z.string(),
-        webhookSchema,
-      ),
-      reducer: createReducer<WebhooksState>({
-        'webhooks:created': (
-          state,
-          webhook,
-        ) => {
-          state[webhook.name] = webhook;
-        },
-        'webhooks:updated': (
-          state,
-          webhook,
-        ) => {
-          state[webhook.name] = webhook;
-        },
-        'webhooks:deleted': (
-          state,
-          { name },
-        ) => {
-          delete state[name];
-        },
-      }),
-    });
-
     context.store.register<WebhookRunsState>({
       name: 'webhook-runs',
       initialState: {},
@@ -152,13 +105,6 @@ export const webhooksPlugin: Plugin = {
       }),
     });
 
-    const notFoundError = (name: string) => context.createError({
-      kind: 'not-found',
-      name: 'WebhookNotFoundError',
-      message: `Webhook '${name}' not found`,
-      metadata: { name },
-    });
-
     const webhookCeiling = (): Role => context.commands.getRequiredRole('webhooks:create');
     const assertCommandWithinCeiling = (
       command: Command,
@@ -202,94 +148,39 @@ export const webhooksPlugin: Plugin = {
       }
     };
 
-    context.commands.register({
-      name: 'webhooks:create',
-      description: 'Create a webhook',
-      schema: webhookSchema,
-      handler: (webhook) => {
-        if (slice.get()[webhook.name] !== undefined) {
-          throw context.createError({
-            kind: 'conflict',
-            name: 'WebhookAlreadyExistsError',
-            message: `Webhook '${webhook.name}' already exists`,
-            metadata: { name: webhook.name },
-          });
-        }
-        assertCommandWithinCeiling(
-          webhook.command,
-          webhook.name,
-        );
-        assertCommandValid(
-          webhook.command,
-          webhook.name,
-        );
-        context.bus.emit(
-          'webhooks:created',
+    const {
+      get,
+      require,
+    } = webhooks.register(
+      context,
+      {
+        beforeSave: (
           webhook,
-        );
-      },
-    });
-
-    context.commands.register({
-      name: 'webhooks:update',
-      description: 'Update a webhook. Only the specified fields change. The name can\'t be changed.',
-      schema: z.object({
-        name: webhookNameSchema,
-        patch: webhookPatchSchema,
-      }),
-      handler: ({
-        name,
-        patch,
-      }) => {
-        const existing = slice.get()[name];
-        if (!existing) {
-          throw notFoundError(name);
-        }
-        const merged = webhookSchema.parse(applyPatch(
-          existing,
-          patch,
-        ));
-        assertCommandWithinCeiling(
-          merged.command,
-          name,
-        );
-        if (patch.command !== undefined) {
-          assertCommandValid(
-            merged.command,
-            name,
+          previous,
+        ) => {
+          assertCommandWithinCeiling(
+            webhook.command,
+            webhook.name,
           );
-        }
-        context.bus.emit(
-          'webhooks:updated',
-          merged,
-        );
+          if (!isDeepStrictEqual(
+            webhook.command,
+            previous?.command,
+          )) {
+            assertCommandValid(
+              webhook.command,
+              webhook.name,
+            );
+          }
+        },
       },
-    });
-
-    context.commands.register({
-      name: 'webhooks:delete',
-      description: 'Delete a webhook',
-      schema: z.object({ name: webhookNameSchema }),
-      handler: ({ name }) => {
-        if (slice.get()[name] === undefined) {
-          throw notFoundError(name);
-        }
-        context.bus.emit(
-          'webhooks:deleted',
-          { name },
-        );
-      },
-    });
+    );
 
     context.commands.register({
       name: 'webhooks:enable',
       description: 'Enable a webhook',
       schema: z.object({ name: webhookNameSchema }),
       handler: async ({ name }) => {
-        const existing = slice.get()[name];
-        if (!existing) {
-          throw notFoundError(name);
-        }
+        const existing = require(name);
         if (existing.enabled) {
           return;
         }
@@ -308,10 +199,7 @@ export const webhooksPlugin: Plugin = {
       description: 'Disable a webhook',
       schema: z.object({ name: webhookNameSchema }),
       handler: async ({ name }) => {
-        const existing = slice.get()[name];
-        if (!existing) {
-          throw notFoundError(name);
-        }
+        const existing = require(name);
         if (!existing.enabled) {
           return;
         }
@@ -330,10 +218,7 @@ export const webhooksPlugin: Plugin = {
       description: 'Run the command of a webhook. Fails if the webhook is disabled.',
       schema: z.object({ name: webhookNameSchema }),
       handler: async ({ name }) => {
-        const webhook = slice.get()[name];
-        if (webhook === undefined) {
-          throw notFoundError(name);
-        }
+        const webhook = require(name);
         if (!webhook.enabled) {
           throw context.createError({
             kind: 'forbidden',
@@ -357,7 +242,7 @@ export const webhooksPlugin: Plugin = {
       description: 'Run the command of a webhook, even if the webhook is disabled',
       schema: z.object({ name: webhookNameSchema }),
       handler: async ({ name }) => {
-        const webhook = slice.get()[name];
+        const webhook = get(name);
         if (webhook === undefined) {
           return; // deleted between trigger and fire — drop silently
         }

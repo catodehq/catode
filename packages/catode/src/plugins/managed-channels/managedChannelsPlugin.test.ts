@@ -14,7 +14,7 @@ import {
 import { plugin as channelsPlugin } from '@/plugins/channels';
 import {
   managedChannelsPlugin,
-  managedChannelsResource,
+  managedChannels,
 } from './managedChannelsPlugin';
 import type {
   ManagedChannel,
@@ -336,7 +336,7 @@ describe(
         await manager.startAll();
 
         const described = describeResource(
-          managedChannelsResource,
+          managedChannels.resource,
           'managed-channels',
           (name) => harness.commands.getDefinition(name),
         );

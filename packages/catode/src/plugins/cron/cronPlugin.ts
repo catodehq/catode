@@ -1,17 +1,14 @@
+import { isDeepStrictEqual } from 'node:util';
 import { Cron as CronExpression } from 'croner';
 import { hasRole } from '@/core/auth';
 import type { Role } from '@/core/auth';
+import { defineCollection } from '@/core/collection';
 import { cmd } from '@/core/command';
 import type { Command } from '@/core/command';
-import {
-  applyPatch,
-  patchSchema,
-} from '@/core/patch';
 import type {
   Plugin,
   PluginContext,
 } from '@/core/plugin';
-import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
 import { describeIssues } from '@/core/utils';
 import { z } from '@/core/zod';
@@ -67,26 +64,15 @@ export const cronSchema = z.object({
   }),
 });
 
-export const cronPatchSchema = patchSchema(
-  cronSchema,
-  'name',
-);
-
-export const cronResource: ResourceDescriptor = {
+export const crons = defineCollection({
   name: 'cron',
-  slice: 'cron',
+  noun: 'cron',
   key: 'name',
+  schema: cronSchema,
   description: 'Cron jobs',
-  keySchema: cronNameSchema,
-  commands: {
-    create: 'cron:create',
-    update: 'cron:update',
-    delete: 'cron:delete',
-  },
   actions: { fire: 'cron:fire' },
   page: {
     label: 'Cron',
-    noun: 'cron',
     icon: 'schedule',
     text: 'description',
     badges: [
@@ -94,7 +80,7 @@ export const cronResource: ResourceDescriptor = {
       'enabled',
     ],
   },
-};
+});
 
 function nextDelayMs(schedule: string): number | null {
   const next = new CronExpression(schedule).nextRun();
@@ -135,40 +121,9 @@ function armNextFire(
 
 export const cronPlugin: Plugin = {
   name: 'cron',
-  resources: [cronResource],
+  resources: [crons.resource],
 
   onRegister(context) {
-    const slice = context.store.register<CronsState>({
-      name: 'cron',
-      initialState: {},
-      persistent: true,
-      stateSchema: z.record(
-        z.string(),
-        cronSchema,
-      ),
-      reducer: createReducer<CronsState>({
-        'cron:created': (
-          state,
-          cron,
-        ) => {
-          state[cron.name] = cron;
-        },
-        'cron:updated': (
-          state,
-          cron,
-        ) => {
-          state[cron.name] = cron;
-        },
-        'cron:deleted': (
-          state,
-          { name },
-        ) => {
-          delete state[name];
-        },
-      }),
-    });
-
-    // Memory-only — cleared on restart; a stale "running" status across a restart would be a lie.
     context.store.register<CronRunsState>({
       name: 'cron-runs',
       initialState: {},
@@ -215,43 +170,6 @@ export const cronPlugin: Plugin = {
       }),
     });
 
-    const armOrCancel = (
-      next: Cron | undefined,
-      prev: Cron | undefined,
-      name: string,
-    ): void => {
-      if (next === prev) {
-        return;
-      }
-      context.scheduler.cancel(name);
-      if (next?.enabled) {
-        armNextFire(
-          context,
-          next,
-        );
-      }
-    };
-    const unsubscribe = slice.subscribe(
-      (state) => state,
-      (
-        next,
-        prev,
-      ) => {
-        const names = new Set([
-          ...Object.keys(prev),
-          ...Object.keys(next),
-        ]);
-        for (const name of names) {
-          armOrCancel(
-            next[name],
-            prev[name],
-            name,
-          );
-        }
-      },
-    );
-    context.onCleanup(unsubscribe);
-
     const cronCeiling = (): Role => context.commands.getRequiredRole('cron:create');
     const assertCommandWithinCeiling = (
       command: Command,
@@ -295,109 +213,77 @@ export const cronPlugin: Plugin = {
       }
     };
 
-    context.commands.register({
-      name: 'cron:create',
-      description: 'Create a cron job',
-      schema: cronSchema,
-      handler: (cron) => {
-        if (slice.get()[cron.name] !== undefined) {
-          throw context.createError({
-            kind: 'conflict',
-            name: 'CronAlreadyExistsError',
-            message: `Cron '${cron.name}' already exists`,
-            metadata: { name: cron.name },
-          });
-        }
-        assertCommandWithinCeiling(
-          cron.command,
-          cron.name,
-        );
-        assertCommandValid(
-          cron.command,
-          cron.name,
-        );
-        context.bus.emit(
-          'cron:created',
+    const {
+      slice,
+      get,
+      require,
+    } = crons.register(
+      context,
+      {
+        beforeSave: (
           cron,
-        );
+          previous,
+        ) => {
+          assertCommandWithinCeiling(
+            cron.command,
+            cron.name,
+          );
+          if (!isDeepStrictEqual(
+            cron.command,
+            previous?.command,
+          )) {
+            assertCommandValid(
+              cron.command,
+              cron.name,
+            );
+          }
+        },
       },
-    });
+    );
 
-    context.commands.register({
-      name: 'cron:update',
-      description: 'Update a cron job. Only the specified fields change. The name can\'t be changed.',
-      schema: z.object({
-        name: cronNameSchema,
-        patch: cronPatchSchema,
-      }),
-      handler: ({
-        name,
-        patch,
-      }) => {
-        const existing = slice.get()[name];
-        if (!existing) {
-          throw context.createError({
-            kind: 'not-found',
-            name: 'CronNotFoundError',
-            message: `Cron '${name}' not found`,
-            metadata: { name },
-          });
-        }
-        const merged = cronSchema.parse(applyPatch(
-          existing,
-          patch,
-        ));
-        assertCommandWithinCeiling(
-          merged.command,
-          name,
+    const armOrCancel = (
+      next: Cron | undefined,
+      prev: Cron | undefined,
+      name: string,
+    ): void => {
+      if (next === prev) {
+        return;
+      }
+      context.scheduler.cancel(name);
+      if (next?.enabled) {
+        armNextFire(
+          context,
+          next,
         );
-        if (patch.command !== undefined) {
-          assertCommandValid(
-            merged.command,
+      }
+    };
+    const unsubscribe = slice.subscribe(
+      (state) => state,
+      (
+        next,
+        prev,
+      ) => {
+        const names = new Set([
+          ...Object.keys(prev),
+          ...Object.keys(next),
+        ]);
+        for (const name of names) {
+          armOrCancel(
+            next[name],
+            prev[name],
             name,
           );
         }
-        context.bus.emit(
-          'cron:updated',
-          merged,
-        );
       },
-    });
-
-    context.commands.register({
-      name: 'cron:delete',
-      description: 'Delete a cron job',
-      schema: z.object({ name: cronNameSchema }),
-      handler: ({ name }) => {
-        if (slice.get()[name] === undefined) {
-          throw context.createError({
-            kind: 'not-found',
-            name: 'CronNotFoundError',
-            message: `Cron '${name}' not found`,
-            metadata: { name },
-          });
-        }
-        context.bus.emit(
-          'cron:deleted',
-          { name },
-        );
-      },
-    });
+    );
+    context.onCleanup(unsubscribe);
 
     context.commands.register({
       name: 'cron:enable',
       description: 'Enable a cron job',
       schema: z.object({ name: cronNameSchema }),
       handler: async ({ name }) => {
-        const existing = slice.get()[name];
-        if (!existing) {
-          throw context.createError({
-            kind: 'not-found',
-            name: 'CronNotFoundError',
-            message: `Cron '${name}' not found`,
-            metadata: { name },
-          });
-        }
+        const existing = require(name);
         if (existing.enabled) {
           return;
         }
@@ -416,15 +302,7 @@ export const cronPlugin: Plugin = {
       description: 'Disable a cron job',
       schema: z.object({ name: cronNameSchema }),
       handler: async ({ name }) => {
-        const existing = slice.get()[name];
-        if (!existing) {
-          throw context.createError({
-            kind: 'not-found',
-            name: 'CronNotFoundError',
-            message: `Cron '${name}' not found`,
-            metadata: { name },
-          });
-        }
+        const existing = require(name);
         if (!existing.enabled) {
           return;
         }
@@ -443,7 +321,7 @@ export const cronPlugin: Plugin = {
       description: 'Run the command of a cron job now. The schedule doesn\'t change.',
       schema: z.object({ name: cronNameSchema }),
       handler: async ({ name }) => {
-        const cron = slice.get()[name];
+        const cron = get(name);
         if (cron === undefined) {
           return; // deleted between schedule and fire — drop silently
         }

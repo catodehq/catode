@@ -1,8 +1,6 @@
 export {
   scriptsPlugin as plugin,
   scriptSchema,
-  scriptCreateSchema,
-  scriptPatchSchema,
 } from './scriptsPlugin';
 export {
   buildScriptValidator,

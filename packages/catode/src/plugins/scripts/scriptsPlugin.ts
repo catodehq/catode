@@ -1,10 +1,7 @@
 import { hasRole } from '@/core/auth';
 import type { Role } from '@/core/auth';
+import { defineCollection } from '@/core/collection';
 import type { Command } from '@/core/command';
-import {
-  applyPatch,
-  patchSchema,
-} from '@/core/patch';
 import type { Plugin } from '@/core/plugin';
 import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
@@ -17,7 +14,6 @@ import {
 } from '@/schemas';
 import type {
   ScriptRunsState,
-  ScriptsState,
   Step,
 } from './types';
 import {
@@ -64,36 +60,24 @@ export const scriptSchema = z.object({
   }),
 });
 
-export const scriptCreateSchema = scriptSchema;
-export const scriptPatchSchema = patchSchema(
-  scriptSchema,
-  'name',
-);
-
 const SCRIPT_RUNS_SLICE = 'script-runs';
 
-export const scriptsResource: ResourceDescriptor = {
+export const scripts = defineCollection({
   name: 'scripts',
-  slice: 'scripts',
+  noun: 'script',
   key: 'name',
+  schema: scriptSchema,
   description: 'Scripts',
-  keySchema: scriptNameSchema,
-  commands: {
-    create: 'scripts:create',
-    update: 'scripts:update',
-    delete: 'scripts:delete',
-  },
   actions: {
     run: 'scripts:run',
     stop: 'scripts:stop',
   },
   page: {
     label: 'Scripts',
-    noun: 'script',
     icon: 'playlist_play',
     text: 'description',
   },
-};
+});
 
 export const scriptRunsResource: ResourceDescriptor = {
   name: 'script-runs',
@@ -129,41 +113,11 @@ class StepError extends Error {
 export const scriptsPlugin: Plugin = {
   name: 'scripts',
   resources: [
-    scriptsResource,
+    scripts.resource,
     scriptRunsResource,
   ],
 
   onRegister(context) {
-    const definitionsSlice = context.store.register<ScriptsState>({
-      name: 'scripts',
-      initialState: {},
-      persistent: true,
-      stateSchema: z.record(
-        z.string(),
-        scriptSchema,
-      ),
-      reducer: createReducer<ScriptsState>({
-        'scripts:created': (
-          state,
-          script,
-        ) => {
-          state[script.name] = script;
-        },
-        'scripts:updated': (
-          state,
-          script,
-        ) => {
-          state[script.name] = script;
-        },
-        'scripts:deleted': (
-          state,
-          { name },
-        ) => {
-          delete state[name];
-        },
-      }),
-    });
-
     // Memory-only — cleared on restart; re-persisting "running" would be a lie (runner is gone).
     context.store.register<ScriptRunsState>({
       name: SCRIPT_RUNS_SLICE,
@@ -301,100 +255,44 @@ export const scriptsPlugin: Plugin = {
       );
     };
 
-    context.commands.register({
-      name: 'scripts:create',
-      description: 'Create a script. All steps are validated.',
-      schema: scriptSchema,
-      handler: (script) => {
-        if (definitionsSlice.get()[script.name] !== undefined) {
-          throw context.createError({
-            kind: 'conflict',
-            name: 'ScriptAlreadyExistsError',
-            message: `Script '${script.name}' already exists`,
-            metadata: { name: script.name },
-          });
-        }
-        validateSteps(
-          script.name,
-          script.steps,
-        );
-        context.bus.emit(
-          'scripts:created',
+    const assertNotRunning = (
+      name: string,
+      doing: string,
+    ): void => {
+      if (activeRuns.has(name)) {
+        throw context.createError({
+          kind: 'conflict',
+          name: 'ScriptRunningError',
+          message: `Script '${name}' is currently running; stop it before ${doing}`,
+          metadata: { name },
+        });
+      }
+    };
+
+    const definitions = scripts.register(
+      context,
+      {
+        beforeSave: (
           script,
-        );
+          previous,
+        ) => {
+          if (previous !== undefined) {
+            assertNotRunning(
+              script.name,
+              'updating',
+            );
+          }
+          validateSteps(
+            script.name,
+            script.steps,
+          );
+        },
+        beforeDelete: ({ name }) => assertNotRunning(
+          name,
+          'deleting',
+        ),
       },
-    });
-
-    context.commands.register({
-      name: 'scripts:update',
-      description: 'Update a script. Only the specified fields change. The name can\'t be changed. Fails if the script is running.',
-      schema: z.object({
-        name: scriptNameSchema,
-        patch: scriptPatchSchema,
-      }),
-      handler: ({
-        name,
-        patch,
-      }) => {
-        const existing = definitionsSlice.get()[name];
-        if (existing === undefined) {
-          throw context.createError({
-            kind: 'not-found',
-            name: 'ScriptNotFoundError',
-            message: `Script '${name}' not found`,
-            metadata: { name },
-          });
-        }
-        if (activeRuns.has(name)) {
-          throw context.createError({
-            kind: 'conflict',
-            name: 'ScriptRunningError',
-            message: `Script '${name}' is currently running; stop it before updating`,
-            metadata: { name },
-          });
-        }
-        const merged = scriptSchema.parse(applyPatch(
-          existing,
-          patch,
-        ));
-        validateSteps(
-          merged.name,
-          merged.steps,
-        );
-        context.bus.emit(
-          'scripts:updated',
-          merged,
-        );
-      },
-    });
-
-    context.commands.register({
-      name: 'scripts:delete',
-      description: 'Delete a script. Fails if the script is running.',
-      schema: z.object({ name: scriptNameSchema }),
-      handler: ({ name }) => {
-        if (definitionsSlice.get()[name] === undefined) {
-          throw context.createError({
-            kind: 'not-found',
-            name: 'ScriptNotFoundError',
-            message: `Script '${name}' not found`,
-            metadata: { name },
-          });
-        }
-        if (activeRuns.has(name)) {
-          throw context.createError({
-            kind: 'conflict',
-            name: 'ScriptRunningError',
-            message: `Script '${name}' is currently running; stop it before deleting`,
-            metadata: { name },
-          });
-        }
-        context.bus.emit(
-          'scripts:deleted',
-          { name },
-        );
-      },
-    });
+    );
 
     const sleep = (
       args: unknown,
@@ -500,15 +398,7 @@ export const scriptsPlugin: Plugin = {
     };
 
     const runScript = async (name: string): Promise<void> => {
-      const script = definitionsSlice.get()[name];
-      if (script === undefined) {
-        throw context.createError({
-          kind: 'not-found',
-          name: 'ScriptNotFoundError',
-          message: `Script '${name}' not found`,
-          metadata: { name },
-        });
-      }
+      const script = definitions.require(name);
       if (activeRuns.has(name)) {
         throw context.createError({
           kind: 'conflict',

@@ -1,6 +1,10 @@
+import type {
+  CollectionCommands,
+  CollectionEvents,
+} from '@/core/collection';
 import type { z } from '@/core/zod';
 import type {
-  webhookPatchSchema,
+  webhooks,
   webhookSchema,
 } from './webhooksPlugin';
 
@@ -10,7 +14,7 @@ export type WebhooksState = Record<string, Webhook>;
 
 export type WebhookInput = z.input<typeof webhookSchema>;
 
-export type WebhookPatch = z.input<typeof webhookPatchSchema>;
+export type WebhookPatch = z.input<typeof webhooks.patchSchema>;
 
 export type WebhookRun = {
   name: string;
@@ -26,10 +30,7 @@ export type WebhookRunsState = Record<string, WebhookRun>;
 
 declare module '@catode/catode' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
-  interface EventMap {
-    'webhooks:created': Webhook;
-    'webhooks:updated': Webhook;
-    'webhooks:deleted': { name: string };
+  interface EventMap extends CollectionEvents<typeof webhooks> {
     'webhooks:fire-completed': {
       name: string;
       startedAt: number;
@@ -46,15 +47,7 @@ declare module '@catode/catode' {
 
 declare module '@catode/catode/wire' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
-  interface CommandMap {
-    'webhooks:create': { args: WebhookInput };
-    'webhooks:update': {
-      args: {
-        name: string;
-        patch: WebhookPatch;
-      };
-    };
-    'webhooks:delete': { args: { name: string } };
+  interface CommandMap extends CollectionCommands<typeof webhooks> {
     'webhooks:enable': { args: { name: string } };
     'webhooks:disable': { args: { name: string } };
     'webhooks:trigger': { args: { name: string } };

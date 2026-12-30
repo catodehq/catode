@@ -18,7 +18,7 @@ import {
 import type { TestHarness } from '@/core/testing';
 import {
   scriptsPlugin,
-  scriptsResource,
+  scripts,
 } from './scriptsPlugin';
 import type {
   ScriptRunsState,
@@ -900,7 +900,7 @@ describe(
         } = await setup();
         try {
           const described = describeResource(
-            scriptsResource,
+            scripts.resource,
             'scripts',
             (name) => harness.commands.getDefinition(name),
           );
