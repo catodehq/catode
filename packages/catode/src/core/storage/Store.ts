@@ -286,8 +286,8 @@ export class Store {
     payload: unknown,
   ): void {
     for (const entry of this.entries.values()) {
-      const next = entry.definition.reducer(
-        entry.state,
+      const next = this.reduce(
+        entry,
         event,
         payload,
       );
@@ -299,6 +299,41 @@ export class Store {
       if (entry.definition.persistent) {
         this.schedulePersist(entry);
       }
+    }
+  }
+
+  private reduce(
+    entry: Entry,
+    event: string,
+    payload: unknown,
+  ): unknown {
+    try {
+      return entry.definition.reducer(
+        entry.state,
+        event,
+        payload,
+      );
+    } catch (error) {
+      const slice = entry.definition.name;
+      this.logger.error(
+        {
+          slice,
+          event,
+          error: ensureAppError(
+            error,
+            {
+              name: 'SliceReducerFailedError',
+              component: 'store',
+              metadata: {
+                slice,
+                event,
+              },
+            },
+          ),
+        },
+        'slice reducer threw, state kept',
+      );
+      return entry.state;
     }
   }
 

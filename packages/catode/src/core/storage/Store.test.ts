@@ -220,6 +220,117 @@ describe(
             expect(store.slice<CounterState>('mirror').get()).toEqual({ value: 7 });
           },
         );
+
+        describe(
+          'a reducer that throws',
+          () => {
+            const failure = new Error('reducer failed');
+            const failingSlice = (): Slice<CounterState> => ({
+              ...counterSlice(),
+              name: 'failing',
+              reducer: (
+                state,
+                event,
+              ) => {
+                if (event === 'counter:bump') {
+                  throw failure;
+                }
+                return event === 'counter:reset' ? { value: 0 } : state;
+              },
+            });
+
+            it(
+              'is logged with its slice and the event, and does not reach the bus',
+              () => {
+                const onError = vi.fn();
+                const spied = fakeLogger();
+                const bus = new EventBus({ onError });
+                const store = new Store(
+                  bus,
+                  dir,
+                  { logger: spied },
+                );
+                store.register(failingSlice());
+                bus.emit(
+                  'counter:bump',
+                  { by: 1 },
+                );
+                expect(onError).not.toHaveBeenCalled();
+                expect(spied.error).toHaveBeenCalledExactlyOnceWith(
+                  {
+                    slice: 'failing',
+                    event: 'counter:bump',
+                    error: expect.objectContaining({
+                      name: 'SliceReducerFailedError',
+                      component: 'store',
+                      metadata: {
+                        slice: 'failing',
+                        event: 'counter:bump',
+                      },
+                      cause: failure,
+                    }),
+                  },
+                  'slice reducer threw, state kept',
+                );
+              },
+            );
+
+            it(
+              'does not keep the slices after its own from the event',
+              () => {
+                const bus = new EventBus({ onError: noopOnError });
+                const store = new Store(
+                  bus,
+                  dir,
+                  { logger },
+                );
+                store.register(failingSlice());
+                const counter = store.register(counterSlice());
+                bus.emit(
+                  'counter:bump',
+                  { by: 2 },
+                );
+                expect(counter.get()).toEqual({ value: 2 });
+              },
+            );
+
+            it(
+              'keeps its state, tells no subscriber, and reduces the next event',
+              () => {
+                const bus = new EventBus({ onError: noopOnError });
+                const store = new Store(
+                  bus,
+                  dir,
+                  { logger },
+                );
+                const failing = store.register({
+                  ...failingSlice(),
+                  initialState: { value: 5 },
+                });
+                const listener = vi.fn();
+                failing.subscribe(
+                  (s) => s.value,
+                  listener,
+                );
+                bus.emit(
+                  'counter:bump',
+                  { by: 1 },
+                );
+                expect(failing.get()).toEqual({ value: 5 });
+                expect(listener).not.toHaveBeenCalled();
+                bus.emit(
+                  'counter:reset',
+                  undefined,
+                );
+                expect(failing.get()).toEqual({ value: 0 });
+                expect(listener).toHaveBeenCalledExactlyOnceWith(
+                  0,
+                  5,
+                );
+              },
+            );
+          },
+        );
       },
     );
 
