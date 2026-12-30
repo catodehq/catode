@@ -18,6 +18,7 @@ import {
 import { z } from 'zod';
 import { EventBus } from '@/core/events';
 import { createLogger } from '@/core/logger';
+import { fakeLogger } from '@/test-fixtures/fakeLogger';
 import { Store } from './Store';
 import type { Slice } from './types';
 
@@ -345,6 +346,165 @@ describe(
             );
             expect(a).toHaveBeenCalledOnce();
             expect(b).toHaveBeenCalledOnce();
+          },
+        );
+
+        describe(
+          'a subscriber that throws',
+          () => {
+            const failure = new Error('subscriber failed');
+            const fail = (): never => {
+              throw failure;
+            };
+
+            it(
+              'is logged with its slice and does not reach the bus',
+              () => {
+                const onError = vi.fn();
+                const spied = fakeLogger();
+                const bus = new EventBus({ onError });
+                const store = new Store(
+                  bus,
+                  dir,
+                  { logger: spied },
+                );
+                store.register(counterSlice()).subscribe(
+                  (s) => s.value,
+                  fail,
+                );
+                bus.emit(
+                  'counter:bump',
+                  { by: 1 },
+                );
+                expect(onError).not.toHaveBeenCalled();
+                expect(spied.error).toHaveBeenCalledExactlyOnceWith(
+                  {
+                    slice: 'counter',
+                    error: expect.objectContaining({
+                      name: 'SliceSubscriberFailedError',
+                      component: 'store',
+                      metadata: { slice: 'counter' },
+                      cause: failure,
+                    }),
+                  },
+                  'slice subscriber threw',
+                );
+              },
+            );
+
+            it(
+              'does not stop the subscribers after it',
+              () => {
+                const bus = new EventBus({ onError: noopOnError });
+                const store = new Store(
+                  bus,
+                  dir,
+                  { logger },
+                );
+                const counter = store.register(counterSlice());
+                const after = vi.fn();
+                counter.subscribe(
+                  (s) => s.value,
+                  fail,
+                );
+                counter.subscribe(
+                  (s) => s.value,
+                  after,
+                );
+                bus.emit(
+                  'counter:bump',
+                  { by: 1 },
+                );
+                expect(after).toHaveBeenCalledExactlyOnceWith(
+                  1,
+                  0,
+                );
+              },
+            );
+
+            it(
+              'does not keep the slices after its own from the event',
+              () => {
+                const bus = new EventBus({ onError: noopOnError });
+                const store = new Store(
+                  bus,
+                  dir,
+                  { logger },
+                );
+                store.register(counterSlice()).subscribe(
+                  (s) => s.value,
+                  fail,
+                );
+                const tally = store.register({
+                  ...counterSlice(),
+                  name: 'tally',
+                });
+                bus.emit(
+                  'counter:bump',
+                  { by: 2 },
+                );
+                expect(tally.get()).toEqual({ value: 2 });
+              },
+            );
+
+            it(
+              'does not keep its slice from being written',
+              async () => {
+                const bus = new EventBus({ onError: noopOnError });
+                const store = new Store(
+                  bus,
+                  dir,
+                  { logger },
+                );
+                store.register(persistentCounterSlice()).subscribe(
+                  (s) => s.value,
+                  fail,
+                );
+                bus.emit(
+                  'counter:bump',
+                  { by: 3 },
+                );
+                await store.flush();
+                const content = await readFile(
+                  join(
+                    dir,
+                    'state',
+                    'counter.json',
+                  ),
+                  'utf8',
+                );
+                expect(JSON.parse(content)).toEqual({ value: 3 });
+              },
+            );
+
+            it(
+              'is told of the next change',
+              () => {
+                const bus = new EventBus({ onError: noopOnError });
+                const store = new Store(
+                  bus,
+                  dir,
+                  { logger },
+                );
+                const listener = vi.fn().mockImplementationOnce(fail);
+                store.register(counterSlice()).subscribe(
+                  (s) => s.value,
+                  listener,
+                );
+                bus.emit(
+                  'counter:bump',
+                  { by: 1 },
+                );
+                bus.emit(
+                  'counter:bump',
+                  { by: 1 },
+                );
+                expect(listener).toHaveBeenLastCalledWith(
+                  2,
+                  1,
+                );
+              },
+            );
           },
         );
       },

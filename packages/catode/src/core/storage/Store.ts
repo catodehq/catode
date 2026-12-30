@@ -1,7 +1,10 @@
 import { join } from 'node:path';
 import type { EventBus } from '@/core/events';
 import type { Logger } from '@/core/logger';
-import { createError } from '@/lib/errors';
+import {
+  createError,
+  ensureAppError,
+} from '@/lib/errors';
 import {
   assertSliceVersions,
   restoreSnapshot,
@@ -302,16 +305,34 @@ export class Store {
   private notify(entry: Entry): void {
     const snapshot = [...entry.subscriptions];
     for (const subscription of snapshot) {
-      const value = subscription.selector(entry.state);
-      if (value === subscription.last) {
-        continue;
+      try {
+        const value = subscription.selector(entry.state);
+        if (value === subscription.last) {
+          continue;
+        }
+        const previous = subscription.last;
+        subscription.last = value;
+        subscription.listener(
+          value,
+          previous,
+        );
+      } catch (error) {
+        const slice = entry.definition.name;
+        this.logger.error(
+          {
+            slice,
+            error: ensureAppError(
+              error,
+              {
+                name: 'SliceSubscriberFailedError',
+                component: 'store',
+                metadata: { slice },
+              },
+            ),
+          },
+          'slice subscriber threw',
+        );
       }
-      const previous = subscription.last;
-      subscription.last = value;
-      subscription.listener(
-        value,
-        previous,
-      );
     }
   }
 
