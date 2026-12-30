@@ -160,11 +160,43 @@ This adds:
 | `DELETE /api/v1/desks/<name>` | `catode desks delete <name>` | `queue:delete-desk` |
 | `POST /api/v1/desks/<name>/call` | `catode desks call <name>` | `queue:call-desk` |
 
-Commands that you leave out are not offered. The command of an action receives only the key of the object, here its name. The key is passed as the argument with the same name as `key`. If the command doesn't have this argument, the key is passed as the only argument that the command requires.
+Commands that you leave out of `commands` are not offered.
 
 With `page`, the web UI also shows a page with a list and a form. The form is created from the schema of the commands, including `title` and `description` of each field. `icon` is the name of a [Material Symbol](https://fonts.google.com/icons). `text` and `badges` are fields that the list shows for each object.
 
 `readRole` sets the role that is required to read the resource. The commands use their own `requiredRole`.
+
+### Actions
+
+An action is something that users can do with a single object, in addition to changing and deleting it. For example, the built-in plugins have actions to run a script and to trigger a webhook. In this example, the action `call` calls the next number to a desk:
+
+```ts
+actions: { call: 'queue:call-desk' },
+```
+
+The key is the name of the action, and the value is the command that it runs. The name starts with a lowercase letter and can contain lowercase letters, digits and dashes. `list`, `get`, `create`, `update` and `delete` are reserved.
+
+Each action is available in three places:
+
+- in the REST API, as `POST /api/v1/desks/<name>/call`
+- in the CLI, as `catode desks call <name>`
+- in the web UI, as a button with the description of the command, if the resource has a `page`
+
+The client receives the result of the command:
+
+```console
+$ npx catode desks call desk-1
+ok: true
+result:
+  number: 9
+```
+
+An action has no input except the object. The command receives the key of the object in one of these arguments:
+
+1. The argument with the same name as the `key` of the resource, here `name`.
+2. If there is no such argument, the only argument that the command requires.
+
+All other arguments of the command must be optional. If the command doesn't fit, the plugin isn't loaded, and the log contains the reason. For something that needs more input, use a command without an action.
 
 ### Single objects
 
