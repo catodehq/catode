@@ -198,6 +198,41 @@ An action has no input except the object. The command receives the key of the ob
 
 All other arguments of the command must be optional. If the command doesn't fit, the plugin isn't loaded, and the log contains the reason. For something that needs more input, use a command without an action.
 
+### Forced deletion
+
+A [guard](../state-and-commands/#reject-a-command-of-another-plugin) can prevent the deletion of an object that is in use. To let users delete it anyway, add the argument `force` to the command, and skip the guards if it is set:
+
+```ts
+context.commands.register({
+  name: 'queue:delete-desk',
+  description: 'Delete a desk',
+  schema: z.object({
+    name: deskSchema.shape.name,
+    force: z.boolean().optional(),
+  }),
+  overridesGuards: ({ force }) => force === true,
+  handler: ({ name }) => {
+    requireDesk(name);
+    context.bus.emit('queue:desk-deleted', { name });
+  },
+});
+
+context.commands.guard('queue:delete-desk', ({ name }) => (
+  desks.get()[name]?.open ? `desk '${name}' is still open` : undefined
+));
+```
+
+Then set `forceDelete: true` in the resource:
+
+```console
+$ npx catode desks delete desk-1
+error: Refused: desk 'desk-1' is still open
+$ npx catode desks delete desk-1 --force
+removed desk-1
+```
+
+In the REST API, the parameter is `?force=true`. The web UI shows the reason and offers to delete the object anyway. A plugin that uses such objects has to handle that they can disappear, for example by listening to the event `queue:desk-deleted`.
+
 ### Single objects
 
 For a slice that is not a collection, use `kind: 'singleton'`. It adds `GET /api/v1/queue` and `catode queue`:

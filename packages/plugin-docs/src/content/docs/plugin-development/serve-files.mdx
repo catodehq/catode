@@ -1,6 +1,6 @@
 ---
 title: Serve files
-description: Serve the web pages, scripts, styles and images of a plugin.
+description: Serve the web pages of a plugin, and let them run commands.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -41,3 +41,35 @@ context.content.mount(async (app) => {
   app.get('/today.json', async () => ({ date: new Date().toDateString() }));
 });
 ```
+
+## Run commands from a page
+
+A page can contain controls, for example a button on a touch display. Add a route that runs the command:
+
+```ts
+import { cmd, serveDirectory } from '@catode/catode';
+
+context.content.mount(async (app) => {
+  await serveDirectory(app, PAGE);
+  app.post('/next', async () => context.commands.execute(cmd('queue:next', {})));
+});
+```
+
+The page calls the route with a relative URL. The response contains the result of the command:
+
+```html title="page/index.html"
+<button id="next">Next number</button>
+<script>
+  document.getElementById('next').addEventListener('click', () => {
+    fetch('next', { method: 'POST' });
+  });
+</script>
+```
+
+Set `interactive: true` in the channel or layer. Otherwise the page doesn't receive any mouse or touch input.
+
+<Aside type="caution">
+  These routes don't have access control, because a page has no access token. Anyone who can reach this address can run the command, whatever role it requires. Only add routes for commands that everyone may run, and don't let the request choose the command.
+</Aside>
+
+For other clients, use [routes of the REST API](../api-cli-and-web-ui/#routes). They check the role of the client.

@@ -53,11 +53,20 @@ export type ReferenceCommand = {
 
 export type ReferenceQuery = ReferenceCommand & { slices: string[] };
 
+export type ReferenceEvent = {
+  name: string;
+  /** `core` when no plugin owns it. */
+  plugin: string;
+  /** A TypeScript type. Left out when the event has no payload. */
+  payload?: string;
+};
+
 export type Reference = {
   version: string;
   plugins: ReferencePlugin[];
   commands: ReferenceCommand[];
   queries: ReferenceQuery[];
+  events: ReferenceEvent[];
   separatePlugins: {
     name: string;
     package: string;

@@ -64,6 +64,7 @@ export default defineConfig({
             'plugin-development/extend-the-renderer',
             'plugin-development/api-cli-and-web-ui',
             'plugin-development/testing',
+            'plugin-development/debugging',
             'plugin-development/publishing',
           ],
         },
@@ -90,6 +91,10 @@ export default defineConfig({
             {
               label: 'Queries',
               link: '/reference/queries/',
+            },
+            {
+              label: 'Events',
+              link: '/reference/events/',
             },
             {
               label: 'Built-in plugins',

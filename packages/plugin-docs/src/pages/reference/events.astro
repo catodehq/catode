@@ -1,0 +1,78 @@
+---
+import AnchorHeading from '@astrojs/starlight/components/AnchorHeading.astro';
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { Code } from '@astrojs/starlight/components';
+import InlineCode from '@/components/InlineCode.astro';
+import { reference } from '@/reference';
+import { eventNotes } from '@/reference/eventNotes';
+import { groupedByPlugin } from '@/reference/grouped';
+
+const groups = groupedByPlugin(reference.events);
+const listen = `context.bus.on('outputs:displayed', ({ output, channel }) => {
+  context.logger.info({ output, channel }, 'channel displayed');
+});`;
+---
+
+<StarlightPage
+  frontmatter={{
+    title: 'Events',
+    description: 'All events of the built-in plugins with their payload.',
+    editUrl: 'https://github.com/catodehq/catode/edit/main/packages/plugin-docs/src/reference/eventNotes.ts',
+  }}
+  headings={groups.flatMap(({ plugin, operations }) => [
+    { depth: 2, slug: `from-${plugin}`, text: plugin },
+    ...operations.map(({ name }) => ({ depth: 3, slug: name, text: name })),
+  ])}
+>
+  <p>
+    <a href="../../plugin-development/state-and-commands/#events">Plugins</a> can listen to these events:
+  </p>
+  <Code code={listen} lang="ts" />
+  <p>
+    Events are only available to plugins in the gateway. Other clients can follow
+    the <a href="../../architecture/command-processing/#change-notifications">changes of the state</a> with the REST API.
+  </p>
+  <p>
+    The payload of each event is shown as a TypeScript type. Types with a name can be imported: <code>Command</code>{' '}
+    and <code>PersistenceMode</code> from <code>@catode/catode</code>, and those that end in <code>State</code>{' '}
+    from <code>@catode/catode/wire</code>.
+  </p>
+  {
+    groups.map(({ plugin, operations }) => (
+      <>
+        <AnchorHeading level="2" id={`from-${plugin}`}>
+          {plugin}
+        </AnchorHeading>
+        {operations.map(({ name, payload }) => (
+          <section>
+            <AnchorHeading level="3" id={name}>
+              {name}
+            </AnchorHeading>
+            <p>
+              <InlineCode text={eventNotes[name] ?? ''} />
+            </p>
+            {payload === undefined ? <p class="empty">No payload.</p> : <Code code={payload} lang="ts" frame="none" />}
+          </section>
+        ))}
+      </>
+    ))
+  }
+  <p>This page was generated from the source code of Catode {reference.version}.</p>
+</StarlightPage>
+
+<style>
+  section {
+    margin-top: 2rem;
+  }
+
+  section :global(h3) {
+    font-family: var(--__sl-font-mono);
+    font-size: 1.15rem;
+    letter-spacing: -0.02em;
+  }
+
+  .empty {
+    color: var(--muted);
+    font-size: var(--sl-text-sm);
+  }
+</style>

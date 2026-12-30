@@ -1,0 +1,109 @@
+---
+title: Debugging
+description: Find problems in a plugin and in its pages.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+The commands on this page are for the development gateway from [Create a plugin](../create-a-plugin/).
+
+## The plugin doesn't start
+
+If a plugin fails to start, the gateway starts without it. These commands show the reason:
+
+```sh
+npx catode plugins list
+npx catode doctor
+```
+
+## Read the log
+
+The gateway writes its log to the terminal. Messages from `context.logger` contain the name of the plugin:
+
+```ts
+context.logger.debug({ number }, 'number called');
+```
+
+The levels are `debug`, `info`, `warn` and `error`. `debug` messages are only shown if you change the log level. `--logger.pretty` makes the log easier to read:
+
+```sh
+npx catode gateway --logger.level debug --logger.pretty
+```
+
+## Run commands
+
+`npx catode repl` opens a console on the running gateway. Enter the name of a command and its arguments. `?` lists all commands.
+
+```console
+$ npx catode repl
+> queue:next {}
+ok
+{
+  "number": 8
+}
+```
+
+## Look at the state and the events
+
+The gateway has a server for developer tools on port 5099. It shows the state of all slices, or of a single one:
+
+```console
+$ curl http://127.0.0.1:5099/state/queue
+{
+  "number": 8
+}
+```
+
+To watch all events as they occur, keep this command running in a second terminal:
+
+```console
+$ curl -N http://127.0.0.1:5099/events/stream
+: connected
+
+data: {"name":"queue:called","payload":{"number":9}}
+```
+
+You can also send an event yourself, for example to test how the plugin reacts to it:
+
+```sh
+curl http://127.0.0.1:5099/events \
+  -H 'content-type: application/json' \
+  -d '{"name":"queue:called","payload":{"number":42}}'
+```
+
+<Aside type="caution">
+  This server has no access control. By default, it only accepts connections from the same computer. Don't change that.
+</Aside>
+
+## Debug a page
+
+Open the page in a browser, for example `http://127.0.0.1:5100/content/queue/index.html`, and use the developer tools of the browser. Outside of the renderer, the page doesn't receive any values. You can send them in the browser's console.
+
+For a [channel](../provide-channels/):
+
+```js
+onChannelUpdate({ env: { number: 5 } });
+```
+
+For a [layer](../extend-the-renderer/):
+
+```js
+postMessage({ env: {}, state: { queue: { number: 5 } } });
+```
+
+To inspect layers in the renderer itself, start it with the Chromium DevTools:
+
+```sh
+catode renderer --renderer.devtools
+```
+
+## Use breakpoints
+
+Build the plugin with source maps, and start the gateway with the debugger of Node.js:
+
+```sh
+npm run build -- --sourcemap
+node --inspect node_modules/.bin/catode gateway
+```
+
+Then connect a debugger, for example by opening `chrome://inspect` in Chrome or with the command "Attach to Node Process" in Visual Studio Code.

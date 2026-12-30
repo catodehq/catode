@@ -46,6 +46,31 @@ To see which files the package contains, run:
 npm pack --dry-run
 ```
 
+## Include types for other plugins
+
+If other plugins use your commands, events or methods, include the type declarations in the package. The script `types` creates them when the package is created or published:
+
+```json title="package.json"
+"exports": {
+  "types": "./dist/index.d.ts",
+  "default": "./dist/index.js"
+},
+"scripts": {
+  "build": "tsup src/index.ts --format esm",
+  "types": "tsc --declaration --emitDeclarationOnly --rootDir src --outDir dist",
+  "typecheck": "tsc --noEmit",
+  "prepack": "npm run build && npm run types"
+}
+```
+
+The other plugin has your package in its `devDependencies` and imports the types:
+
+```ts
+import type {} from 'catode-plugin-queue';
+```
+
+TypeScript then knows, for example, `context.methods.queue.currentNumber()` and the command `queue:next`. The import only affects the types. The other plugin also needs `queue` in its [`dependencies`](../plugin-structure/#use-other-plugins).
+
 ## Supported versions of Catode
 
 The gateway checks the peer dependency when the plugin is installed and at every start. If its version isn't in the range, the plugin is not loaded.

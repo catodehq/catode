@@ -60,7 +60,7 @@ handler: () => {
 },
 ```
 
-Give every option a default value or make it optional, so that the plugin also starts without configuration. With an invalid value, the gateway doesn't start.
+Give every option a default value or make it optional, so that the plugin also starts without configuration. With an invalid value, the gateway starts without the plugin, and `catode plugins list` shows the reason.
 
 The gateway adds the title and the description of each option to the [JSON Schema](../../administration/configuration/#editor-support) of the configuration file.
 

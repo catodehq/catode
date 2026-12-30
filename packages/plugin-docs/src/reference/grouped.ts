@@ -1,7 +1,5 @@
-import type { ReferenceCommand } from './types';
-
 /** By owner, in alphabetical order, with what belongs to no plugin last. */
-export function groupedByPlugin<T extends ReferenceCommand>(operations: T[]): {
+export function groupedByPlugin<T extends { plugin: string }>(operations: T[]): {
   plugin: string;
   operations: T[];
 }[] {

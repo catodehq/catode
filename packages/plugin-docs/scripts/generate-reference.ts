@@ -38,6 +38,7 @@ import type {
   ReferencePlugin,
   ReferenceSlice,
 } from '../src/reference/types';
+import { describeEvents } from './describe-events';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outPath = resolve(
@@ -236,6 +237,25 @@ try {
       slices: [...query.slices],
       schema: query.schema as JsonSchema,
     })),
+    events: describeEvents({
+      entryFiles: [
+        resolve(
+          servicePackage,
+          'src/index.ts',
+        ),
+        resolve(
+          servicePackage,
+          'src/wire.ts',
+        ),
+      ],
+      tsconfigFile: resolve(
+        here,
+        '../tsconfig.node.json',
+      ),
+    }).map((event) => ({
+      ...event,
+      plugin: plugins.find(({ name }) => event.name.startsWith(`${name}:`))?.name ?? 'core',
+    })),
     separatePlugins: SEPARATE_PLUGINS.map(({
       package: packageName,
       plugin,
@@ -257,7 +277,7 @@ try {
       2,
     )}\n`,
   );
-  console.log(`wrote ${reference.plugins.length} plugins, ${reference.commands.length} commands, ${reference.queries.length} queries`);
+  console.log(`wrote ${reference.plugins.length} plugins, ${reference.commands.length} commands, ${reference.queries.length} queries, ${reference.events.length} events`);
 } finally {
   await rm(
     scratch,

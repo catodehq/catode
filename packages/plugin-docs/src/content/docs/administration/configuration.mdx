@@ -22,7 +22,7 @@ Restart the gateway after you change the file:
 catode gateway restart
 ```
 
-If a value is invalid, the gateway doesn't start and the error message names the option. An unknown section is ignored and logged as a warning. To check the file before you restart, run:
+If a value is invalid, the gateway doesn't start and the error message names the option. If the value belongs to a plugin that you installed, the gateway starts without this plugin. An unknown section is ignored and logged as a warning. To check the file before you restart, run:
 
 ```sh
 catode doctor
