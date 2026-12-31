@@ -2,10 +2,10 @@ import {
   describe,
   expect,
   it,
-  vi,
 } from 'vitest';
 import { z } from 'zod';
 import { createLogger } from '@/core/logger';
+import { fakeLogger } from '@/test-fixtures/fakeLogger';
 import { Config } from './Config';
 
 const silentLogger = createLogger({ level: 'silent' });
@@ -213,11 +213,7 @@ describe(
         it(
           'warns but does not throw',
           () => {
-            const warn = vi.fn();
-            const logger = {
-              ...silentLogger,
-              warn,
-            } as unknown as Parameters<Config['finalize']>[0];
+            const logger = fakeLogger();
             const config = new Config({
               raw: {
                 'data-dir': './x',
@@ -230,24 +226,22 @@ describe(
               z.object({ port: z.number().default(80) }),
             );
             config.finalize(logger);
-            expect(warn).toHaveBeenCalledOnce();
-            const args = warn.mock.calls[0]!;
-            const ctx = args[0] as { unknownOptions: string[] };
-            expect(ctx.unknownOptions).toEqual([
-              'unknown-plugin',
-              'another-typo',
-            ]);
+            expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+              {
+                unknownOptions: [
+                  'unknown-plugin',
+                  'another-typo',
+                ],
+              },
+              'unknown config options; ignored',
+            );
           },
         );
 
         it(
           'names an option that a section does not have, with its section, and still reads the section',
           () => {
-            const warn = vi.fn();
-            const logger = {
-              ...silentLogger,
-              warn,
-            } as unknown as Parameters<Config['finalize']>[0];
+            const logger = fakeLogger();
             const config = new Config({
               raw: {
                 'data-dir': './x',
@@ -288,7 +282,7 @@ describe(
               'rest-api.tls.kee',
             ];
             expect(config.unknownOptions()).toEqual(unknownOptions);
-            expect(warn).toHaveBeenCalledExactlyOnceWith(
+            expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
               { unknownOptions },
               'unknown config options; ignored',
             );
@@ -304,11 +298,7 @@ describe(
         it(
           'data-dir, logger, and name are not flagged as unknown',
           () => {
-            const warn = vi.fn();
-            const logger = {
-              ...silentLogger,
-              warn,
-            } as unknown as Parameters<Config['finalize']>[0];
+            const logger = fakeLogger();
             const config = new Config({
               raw: {
                 'data-dir': './x',
@@ -317,7 +307,7 @@ describe(
               },
             });
             config.finalize(logger);
-            expect(warn).not.toHaveBeenCalled();
+            expect(logger.warn).not.toHaveBeenCalled();
           },
         );
       },

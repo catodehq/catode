@@ -21,14 +21,12 @@ export class Config {
   private readonly raw: Record<string, unknown>;
   private readonly entries = new Map<string, Entry>();
   private readonly coreValue: DeepReadonly<CoreConfig>;
-  private readonly unknownInCore: string[];
   private unknown: readonly string[] = [];
   private finalized = false;
 
   constructor(options: ConfigOptions) {
     this.raw = toRecord(options.raw);
-    const rawCore = stripPluginSlices(this.raw);
-    const coreResult = coreConfigSchema.safeParse(rawCore);
+    const coreResult = coreConfigSchema.safeParse(stripPluginSlices(this.raw));
     if (!coreResult.success) {
       throw createError({
         name: 'CoreConfigInvalidError',
@@ -38,10 +36,6 @@ export class Config {
       });
     }
     this.coreValue = coreResult.data as DeepReadonly<CoreConfig>;
-    this.unknownInCore = optionsDroppedFrom(
-      rawCore,
-      coreResult.data,
-    );
   }
 
   core(): DeepReadonly<CoreConfig> {
@@ -93,11 +87,6 @@ export class Config {
     if (this.finalized) {
       return;
     }
-    const knownKeys = new Set<string>([
-      ...CORE_KEYS,
-      ...this.entries.keys(),
-    ]);
-    const unknownInSlices: string[] = [];
     for (const [
       plugin,
       entry,
@@ -115,17 +104,20 @@ export class Config {
         });
       }
       entry.value = result.data;
-      unknownInSlices.push(...optionsDroppedFrom(
-        rawSlice,
-        result.data,
-        plugin,
-      ));
     }
-    this.unknown = [
-      ...Object.keys(this.raw).filter((key) => !knownKeys.has(key)),
-      ...this.unknownInCore,
-      ...unknownInSlices,
-    ];
+    this.unknown = droppedKeyPaths(
+      this.raw,
+      {
+        ...this.coreValue,
+        ...Object.fromEntries([...this.entries].map(([
+          plugin,
+          entry,
+        ]) => [
+          plugin,
+          entry.value,
+        ])),
+      },
+    ).map((path) => path.join('.'));
     if (this.unknown.length > 0) {
       logger.warn(
         { unknownOptions: this.unknown },
@@ -170,20 +162,6 @@ const CORE_KEYS: ReadonlySet<string> = new Set([
   'name',
   'plugins-dir',
 ]);
-
-function optionsDroppedFrom(
-  raw: unknown,
-  parsed: unknown,
-  section?: string,
-): string[] {
-  return droppedKeyPaths(
-    raw,
-    parsed,
-  ).map((path) => [
-    ...(section === undefined ? [] : [section]),
-    ...path,
-  ].join('.'));
-}
 
 function stripPluginSlices(raw: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(raw).filter(([key]) => CORE_KEYS.has(key)));
