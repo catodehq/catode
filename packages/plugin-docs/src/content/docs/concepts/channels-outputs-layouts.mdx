@@ -72,23 +72,22 @@ A flash shows a channel on an output for a limited time and then returns to the 
 - `duration`, for example `"90s"` or `"1h"`
 - `until`, for example `"16:00"` or `"midnight"`
 
-Active flashes end when the gateway restarts.
+A flash covers the content of its area. Layouts with a higher order are still shown on top of it. Active flashes end when the gateway restarts.
 
 ## Layers
 
 Plugins can extend the renderer with layers, which are shown on top of the layouts. The notifications and the lock screen are layers. Unlike channels, layers aren't assigned to outputs: the plugin decides when they are visible. Each layer has one of three levels, `normal`, `cover` or `alert`, which determine the stacking order:
 
 <Figure label="Stacking order on a display" minWidth={520}>
-  <Drawing width={700} height={344} label="Planes stacked from bottom to top: layouts, flashes, layers at the level normal, layers at the level cover, layers at the level alert, and the renderer's own status and splash.">
+  <Drawing width={700} height={291} label="Planes stacked from bottom to top: layouts with the flashes in their areas, layers at the level normal, layers at the level cover, layers at the level alert, and the renderer's own status and splash.">
     {[
-      ['Layouts', 'sorted by order'],
-      ['Flashes', 'in the area of their output'],
+      ['Layouts', 'sorted by order, including flashes'],
       ['Layers, level normal', 'notifications'],
       ['Layers, level cover', 'lock screen'],
       ['Layers, level alert', 'emergency notifications'],
       ['Renderer messages', 'connection status, start screen'],
     ].map(([name, note], index) => {
-      const y = 292 - index * 53;
+      const y = 239 - index * 53;
       return (
         <>
           <polygon class={'box plane'} style="fill-opacity: 0.92" points={`20,${y + 40} 250,${y + 40} 320,${y} 90,${y}`}></polygon>
@@ -110,4 +109,4 @@ Each renderer has a name, which is `main` by default. Give every renderer its ow
 
 ## Page loading errors
 
-When you assign a new channel to an output, the previous page stays visible until the new page has loaded. If loading fails, the renderer tries again after 1, 2, 4, 8 and 16 seconds, and then every 30 seconds.
+When you assign a new channel to an output, the output shows a loading screen until the new page has loaded. If loading fails, the output shows the error, and the renderer tries again after 1, 2, 4, 8 and 16 seconds, and then every 30 seconds.

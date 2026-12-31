@@ -7,10 +7,10 @@ description: The order in which the gateway starts and stops its plugins, and ho
 
 The gateway starts in this order:
 
-1. **Validate the configuration.** Missing options are set to their default values. If a value is invalid, the gateway exits.
+1. **Validate the configuration.** Missing options are set to their default values. If a value is invalid, the gateway exits. If the value belongs to an installed plugin, the gateway starts without this plugin.
 2. **Register the plugins.** Each plugin registers its commands, slices, queries and settings. Plugins are registered after the plugins they depend on.
 3. **Load the state.** Persistent slices are [loaded from disk](../state-and-persistence/#loading).
-4. **Restore timers.** Timers that were active before the restart are scheduled again.
+4. **Restore timers.** [Saved timers](../../plugin-development/timers/#after-a-restart) that were active before the restart are scheduled again.
 5. **Start the plugins.** Servers start to accept connections and cron jobs are scheduled.
 6. **Write the JSON Schemas.** Schemas for the configuration and the settings are written to the data directory.
 

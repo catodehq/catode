@@ -63,6 +63,8 @@ $ curl -N http://127.0.0.1:5099/events/stream
 data: {"name":"queue:called","payload":{"number":9}}
 ```
 
+A command can cause more events, for example `channels:provided` when the plugin updates its channel.
+
 You can also send an event yourself, for example to test how the plugin reacts to it:
 
 ```sh

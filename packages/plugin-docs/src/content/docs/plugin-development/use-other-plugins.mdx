@@ -89,7 +89,7 @@ These built-in plugins have methods:
 |---|---|
 | `channels.provide(context, channels)` | Provide [channels](../provide-channels/) |
 | `layers.provide(context, layers)` | [Extend the renderer](../extend-the-renderer/) with layers |
-| `addresses.provide(context, addresses)` | Add the URLs of the plugin's own servers to `catode addresses list` and the web UI |
+| `addresses.provide(context, addresses)` | Add the URLs of the plugin's own servers to `catode addresses list` |
 
 Each call replaces everything that your plugin provided with this method before.
 
@@ -104,11 +104,12 @@ context.methods.addresses.provide(context, [
     host: '0.0.0.0',
     port: 8080,
     path: '/tickets',
+    ui: true,
   },
 ]);
 ```
 
-`host` is the address that the server listens on. With `0.0.0.0`, the gateway shows the URL with its own IP address, for example `http://192.168.1.20:8080/tickets`.
+`host` is the address that the server listens on. With `0.0.0.0`, the gateway shows the URL with its own IP address, for example `http://192.168.1.20:8080/tickets`. With `ui: true`, the start screen of the renderer shows the URL too. Use it for pages that users open in a browser.
 
 ## Provide methods
 

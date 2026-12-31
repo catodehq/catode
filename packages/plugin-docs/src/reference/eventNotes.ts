@@ -38,7 +38,7 @@ export const eventNotes: Record<string, string> = {
   'mqtt:disconnected': 'The connection to the MQTT broker was closed or has failed. `error` contains the reason, if it is known. The event can occur more than once for the same interruption.',
   'notifications:cancelled': 'A notification was removed, by a command or because its duration has ended.',
   'notifications:shown': 'A notification was shown or replaced.',
-  'outputs:displayed': 'The channel of an output has changed. `channel` is `null` if the output was cleared. For a flash, `output` is `flash:<output>`, and the event occurs again with `null` when the flash ends.',
+  'outputs:displayed': 'A command has displayed a channel on an output, also if it is the same channel as before. `channel` is `null` if the output was cleared. For a flash, `output` is `flash:<output>`, and the event occurs again with `null` when the flash ends.',
   'outputs:refreshed': 'The page on an output is reloaded.',
   'renderer-bridge:identify-requested': 'Renderers are told to show the start screen. Without `renderer`, the event is for all renderers.',
   'renderer-bridge:restart-requested': 'Renderers are told to restart. Without `renderer`, the event is for all renderers.',

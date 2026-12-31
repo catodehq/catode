@@ -18,6 +18,8 @@ const deskSchema = z.object({
   open: z.boolean().default(true).meta({ title: 'Open' }),
 });
 
+type Desk = z.infer<typeof deskSchema>;
+
 const desks = defineCollection({
   name: 'desks',
   noun: 'desk',
@@ -86,7 +88,7 @@ open: true
 | `DELETE /api/v1/desks/<name>` | `catode desks delete <name>` | `desks:delete` | `desks:deleted` |
 
 - The objects are stored in the persistent slice `desks`, with the key as the name of each entry.
-- `desks:update` takes the key and a `patch` with the changes: `{"name":"desk-1","patch":{"open":false}}`. Other fields stay the same. `null` resets a field to its default value or removes it. The key can't be changed.
+- `desks:update` takes the key and a `patch` with the changes: `{"name":"desk-1","patch":{"open":false}}`. Other fields stay the same. `null` resets a field to its default value, or removes it if it is optional. The key can't be changed.
 - If a desk doesn't exist, the commands fail with `DeskNotFoundError`. If the name of a new desk is already in use, `desks:create` fails with `DeskAlreadyExistsError`.
 - The commands require the role `operator`.
 - If the collection has the option `page`, the web UI shows a page with a list and a form.
@@ -209,6 +211,14 @@ const { slice, get, require } = desks.register(context, {
 If an event of your plugin or of another plugin affects the objects, add a function for it to `reducer`. This example closes all desks when the plugin emits the event `queue:closed`:
 
 ```ts
+declare module '@catode/catode' {
+  interface EventMap extends CollectionEvents<typeof desks> {
+    'queue:closed': Record<string, never>;
+  }
+}
+```
+
+```ts
 desks.register(context, {
   reducer: {
     'queue:closed': (state) => {
@@ -264,7 +274,6 @@ import { applyPatch, createReducer, patchSchema, z } from '@catode/catode';
 
 const deskPatchSchema = patchSchema(deskSchema, 'name');
 
-type Desk = z.infer<typeof deskSchema>;
 type DesksState = Record<string, Desk>;
 
 declare module '@catode/catode' {

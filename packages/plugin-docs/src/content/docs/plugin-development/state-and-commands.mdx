@@ -75,7 +75,7 @@ The key is the version that the migration starts from. The first version is `1`.
 
 ## Commands
 
-Commands make a plugin do something, for example change its state. Every command is available in the REST API, the CLI, over MQTT, and in schedules, scripts and webhooks.
+Commands make a plugin do something, for example change its state. Every command is available in the REST API, in the CLI and over MQTT. Commands that don't require the `admin` role can also be used in cron jobs, scripts and webhooks.
 
 ```ts
 context.commands.register({

@@ -48,6 +48,8 @@ The options are in the section with the name of the plugin. Users set them in th
 npx catode gateway --queue.first 100 --queue.last 199
 ```
 
+The installed `catode` command reads `~/.catode/config.json`. With `npx catode`, specify the file with `npx catode gateway --config config.json`.
+
 `context.config` contains the validated values, including defaults:
 
 ```ts
@@ -122,7 +124,7 @@ The web UI shows a form for the settings of each plugin. Clients can also use th
 npx catode command settings:set '{"plugin":"queue","patch":{"title":"Next, please"}}'
 ```
 
-To react to a change, subscribe to it. This updates the channel when the title changes:
+To react to a change, subscribe to it. If `provideChannels` adds the title to the `env` of the channel, this updates the page when the title changes:
 
 ```ts
 const unsubscribe = settings.subscribe((values) => values.title, provideChannels);

@@ -222,7 +222,7 @@ Catode stores the script as plain text, including the password. Use a separate a
 
 ### Pages that open another page
 
-Catode applies the CSS and the script to the page that the channel loads. If this page then opens another page, for example after a login, they are not applied to the new page, and `onChannelUpdate` is not called there.
+Catode applies the CSS and the script to the page that the channel loads. If this page then opens another page, for example after a login, they are not applied to the new page. `onChannelUpdate` is not called when the new page loads, only when the values change later.
 
 The renderer keeps the cookies of the page. After the login, reload the page with [`outputs:refresh`](../../reference/commands/#outputs:refresh). The dashboard then opens directly, with your CSS and script.
 

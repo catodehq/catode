@@ -7,7 +7,7 @@ import { Steps } from '@astrojs/starlight/components';
 
 ## Requirements
 
-- Linux with glibc, on x64, arm64 or 32-bit ARM
+- Linux with glibc, on x64, arm64 or 32-bit ARM (ARMv7)
 - `curl` or `wget`, `tar` and `sha256sum`
 - For the renderer: x64 or arm64, and a desktop session (X11 or Wayland). The renderer is not available for 32-bit systems.
 
@@ -31,7 +31,7 @@ import { Steps } from '@astrojs/starlight/components';
 
    If the command is not found, log out and log in again. The installer adds `catode` to `~/.local/bin`, which some systems only include in the `PATH` after a new login.
 
-3. Install the gateway as a service. It starts immediately and on every boot:
+3. Install the gateway as a service. It starts immediately. To also start it on every boot, see the note below:
 
    ```sh
    catode gateway install
@@ -46,7 +46,7 @@ import { Steps } from '@astrojs/starlight/components';
 </Steps>
 
 :::note[Running without a logged-in user]
-The gateway runs as a systemd user service. By default, systemd stops user services when the user logs out. To keep the gateway running, enable lingering for your user:
+The gateway runs as a systemd user service. By default, systemd starts user services when the user logs in and stops them when the user logs out. To start the gateway on every boot and keep it running, enable lingering for your user:
 
 ```sh
 sudo loginctl enable-linger $USER
