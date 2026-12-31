@@ -121,7 +121,7 @@ describe(
           {
             output: 'main',
             channel: 'news',
-            env: { city: 'Bern' },
+            variables: { city: 'Bern' },
           },
         ));
         await harness!.commands.execute(cmd(
@@ -143,7 +143,7 @@ describe(
           'lock',
           {
             channel: 'news',
-            env: { theme: 'dark' },
+            variables: { theme: 'dark' },
           },
         );
         await harness!.commands.execute(cmd(

@@ -82,10 +82,10 @@ describe(
       () => {
         expect(parseMapping(
           '- a',
-          'Env',
+          'Variables',
         )).toEqual({
           ok: false,
-          error: 'Env must be a mapping of keys to values',
+          error: 'Variables must be a mapping of keys to values',
         });
       },
     );

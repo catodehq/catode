@@ -253,7 +253,7 @@ export {
   nameSchema,
   channelRefSchema,
   delayInputFields,
-  envSchema,
+  variablesSchema,
   areaNameSchema,
   durationMs,
   intervalSchema,

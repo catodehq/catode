@@ -196,7 +196,7 @@ describe(
             privileged: true,
             script: 'document.title = "kiosk";',
             css: 'body { margin: 0 }',
-            env: { room: 'attic' },
+            variables: { room: 'attic' },
           },
         });
         await harness.commands.execute({
@@ -204,7 +204,7 @@ describe(
             name: 'kiosk',
             patch: {
               script: null,
-              env: null,
+              variables: null,
               privileged: null,
             },
           },
@@ -362,7 +362,7 @@ describe(
           'interactive',
           'script',
           'css',
-          'env',
+          'variables',
         ]);
         expect(fields.required).toEqual([
           'name',

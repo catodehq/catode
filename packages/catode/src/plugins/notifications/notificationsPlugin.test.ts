@@ -132,7 +132,7 @@ describe(
                   'notifications',
                   'lock',
                 ],
-                env: { emergency: false },
+                variables: { emergency: false },
               },
               'notifications:emergency': {
                 level: 'alert',
@@ -142,7 +142,7 @@ describe(
                   'notifications',
                   'lock',
                 ],
-                env: { emergency: true },
+                variables: { emergency: true },
               },
             });
           },

@@ -70,14 +70,14 @@ function notificationLayers(state: NotificationsState): LayerDefinition[] {
       name: 'toasts',
       page: PAGE,
       slices: PAGE_SLICES,
-      env: { emergency: false },
+      variables: { emergency: false },
     },
     {
       name: 'emergency',
       level: 'alert',
       page: PAGE,
       slices: PAGE_SLICES,
-      env: { emergency: true },
+      variables: { emergency: true },
     },
   ];
 }

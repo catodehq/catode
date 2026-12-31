@@ -27,8 +27,8 @@ import { WebView } from './WebView';
 
 export type Props = {
   channel: Channel;
-  /** Set on top of the channel's own env; a key here wins. */
-  env?: Record<string, unknown> | undefined;
+  /** Set on top of the channel's own variables; a key here wins. */
+  variables?: Record<string, unknown> | undefined;
   /** The output whose refresh reloads this view. */
   sourceOutput?: string;
   /** Not called for a load that follows a failure: what `onFailed` reported stays until `onLoaded`. */
@@ -114,15 +114,15 @@ export function ChannelView(props: Props) {
     cleanupOldChannels(currentName);
   };
 
-  const env = (): Record<string, unknown> => ({
-    ...props.channel.env,
-    ...props.env,
+  const variables = (): Record<string, unknown> => ({
+    ...props.channel.variables,
+    ...props.variables,
   });
 
   const injectScripts = (
     webview: WebviewElement,
     channel: Channel,
-    pageEnv: Record<string, unknown>,
+    pageVariables: Record<string, unknown>,
   ): void => {
     if (props.showScrollbar !== true) {
       void webview.insertCSS('html { overflow: scroll; overflow-x: hidden; } ::-webkit-scrollbar { width: 0; background: transparent; }');
@@ -146,26 +146,26 @@ export function ChannelView(props: Props) {
     }
     sendChannelUpdate(
       webview,
-      pageEnv,
+      pageVariables,
     );
   };
 
   const sendChannelUpdate = (
     webview: WebviewElement,
-    pageEnv: Record<string, unknown>,
+    pageVariables: Record<string, unknown>,
   ): void => {
-    void webview.executeJavaScript(`(typeof window.onChannelUpdate === 'function') && window.onChannelUpdate(${JSON.stringify({ env: pageEnv })});`);
+    void webview.executeJavaScript(`(typeof window.onChannelUpdate === 'function') && window.onChannelUpdate(${JSON.stringify({ variables: pageVariables })});`);
   };
 
-  // `env()` belongs to the wanted channel; the page that is showing can be the one before it.
-  const sendEnvToShownPage = (): void => {
+  // `variables()` belong to the wanted channel; the page that is showing can be the one before it.
+  const sendVariablesToShownPage = (): void => {
     const webview = webviews.get(currentName);
     if (webview === undefined || !loaded || currentName !== props.channel.name) {
       return;
     }
     sendChannelUpdate(
       webview,
-      env(),
+      variables(),
     );
   };
 
@@ -186,7 +186,7 @@ export function ChannelView(props: Props) {
     injectScripts(
       webview,
       channel,
-      env(),
+      variables(),
     );
   };
 
@@ -225,7 +225,7 @@ export function ChannelView(props: Props) {
       loaded = true;
       clearErrorTimer();
       props.onLoaded?.(channel.name);
-      sendEnvToShownPage();
+      sendVariablesToShownPage();
       return;
     }
     previousName = shownName;
@@ -326,15 +326,15 @@ export function ChannelView(props: Props) {
 
   let wantedName = props.channel.name;
 
-  // One effect for both: as two, the new channel's env could reach the old channel's page before the switch.
+  // One effect for both: as two, the new channel's variables could reach the old channel's page before the switch.
   createEffect(on(
     [
       () => props.channel.name,
-      () => JSON.stringify(env()),
+      () => JSON.stringify(variables()),
     ],
     ([name]) => {
       if (name === wantedName) {
-        sendEnvToShownPage();
+        sendVariablesToShownPage();
         return;
       }
       wantedName = name;

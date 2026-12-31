@@ -113,7 +113,7 @@ function LayerPage(props: {
 
 function LayerChannel(props: {
   channel: string;
-  env: Record<string, unknown> | undefined;
+  variables: Record<string, unknown> | undefined;
 }) {
   const channel = createMemo(() => state.channels[props.channel]);
   const [
@@ -127,7 +127,7 @@ function LayerChannel(props: {
         <ChannelFrame $isHidden={hasFailed()}>
           <StyledChannelView
             channel={activeChannel()}
-            env={props.env}
+            variables={props.variables}
             onLoaded={() => setFailed(false)}
             onFailed={() => setFailed(true)}
           />
@@ -170,7 +170,7 @@ export function Layer(props: Props) {
             {(channel) => (
               <LayerChannel
                 channel={channel()}
-                env={activeLayer().env}
+                variables={activeLayer().variables}
               />
             )}
           </Show>
