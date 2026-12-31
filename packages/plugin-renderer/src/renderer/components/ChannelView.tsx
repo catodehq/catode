@@ -43,12 +43,23 @@ export type Props = {
 
 const DEFAULT_LOAD_TIMEOUT_MS = 30_000;
 
+type Entry = {
+  channel: Channel;
+  /** What the webview was told to load. The channel's own URL can have changed since. */
+  url: string;
+};
+
+const entryOf = (channel: Channel): Entry => ({
+  channel,
+  url: channel.url,
+});
+
 export function ChannelView(props: Props) {
   const [
     stack,
     setStack,
-  ] = createStore<{ list: Channel[] }>({
-    list: [props.channel],
+  ] = createStore<{ list: Entry[] }>({
+    list: [entryOf(props.channel)],
   });
   let currentName = props.channel.name;
   let previousName: string | null = null;
@@ -96,7 +107,7 @@ export function ChannelView(props: Props) {
     setStack(
       'list',
       produce((list) => {
-        const survivor = list.find((channel) => channel.name === keepName);
+        const survivor = list.find((entry) => entry.channel.name === keepName);
         list.length = 0;
         if (survivor !== undefined) {
           list.push(survivor);
@@ -179,13 +190,13 @@ export function ChannelView(props: Props) {
     if (webview === undefined) {
       return;
     }
-    const channel = stack.list.find((entry) => entry.name === name);
-    if (channel === undefined) {
+    const entry = entryFor(name);
+    if (entry === undefined) {
       return;
     }
     injectScripts(
       webview,
-      channel,
+      entry.channel,
       variables(),
     );
   };
@@ -216,12 +227,28 @@ export function ChannelView(props: Props) {
     }
   };
 
+  const entryFor = (name: string): Entry | undefined => stack.list.find((entry) => entry.channel.name === name);
+
+  const navigate = (channel: Channel): void => {
+    setStack(
+      'list',
+      (entry) => entry.channel.name === channel.name,
+      'url',
+      channel.url,
+    );
+    beginLoad(channel.name);
+  };
+
   const show = (channel: Channel): void => {
     const shownName = loaded ? currentName : previousName;
     cleanupOldChannels(shownName);
     currentName = channel.name;
     if (shownName === channel.name) {
       previousName = null;
+      if (entryFor(channel.name)?.url !== channel.url) {
+        navigate(channel);
+        return;
+      }
       loaded = true;
       clearErrorTimer();
       props.onLoaded?.(channel.name);
@@ -232,7 +259,7 @@ export function ChannelView(props: Props) {
     setStack(
       'list',
       produce((list) => {
-        list.push(channel);
+        list.push(entryOf(channel));
       }),
     );
     beginLoad(channel.name);
@@ -325,21 +352,32 @@ export function ChannelView(props: Props) {
   };
 
   let wantedName = props.channel.name;
+  let wantedUrl = props.channel.url;
 
-  // One effect for both: as two, the new channel's variables could reach the old channel's page before the switch.
+  // One effect for all three: as two, the new channel's variables could reach the old channel's page before the switch.
   createEffect(on(
     [
       () => props.channel.name,
+      () => props.channel.url,
       () => JSON.stringify(variables()),
     ],
-    ([name]) => {
-      if (name === wantedName) {
+    ([
+      name,
+      url,
+    ]) => {
+      if (name === wantedName && url === wantedUrl) {
         sendVariablesToShownPage();
         return;
       }
+      const hasItsWebview = name === wantedName && name === currentName;
       wantedName = name;
+      wantedUrl = url;
       clearTimeout(retryTimer);
       failuresInARow = 0;
+      if (hasItsWebview) {
+        navigate(props.channel);
+        return;
+      }
       show(props.channel);
     },
     { defer: true },
@@ -359,28 +397,28 @@ export function ChannelView(props: Props) {
 
   return (
     <For each={stack.list}>
-      {(channel) => (
+      {(entry) => (
         <WebView
           class={props.class}
           src={resolveContentUrl(
-            channel.url,
+            entry.url,
             bridgeUrl,
           )}
           partition="persist:catode"
-          nodeintegration={channel.privileged ?? false}
+          nodeintegration={entry.channel.privileged ?? false}
           ref={(element) => {
             webviews.set(
-              channel.name,
+              entry.channel.name,
               element as WebviewElement,
             );
           }}
-          onDomReady={() => handleDomReady(channel.name)}
-          onDidFinishLoad={() => handleFinishedLoading(channel.name)}
+          onDomReady={() => handleDomReady(entry.channel.name)}
+          onDidFinishLoad={() => handleFinishedLoading(entry.channel.name)}
           onDidFailLoad={(event) => handleFailedLoading(
-            channel.name,
+            entry.channel.name,
             event,
           )}
-          onRenderProcessGone={() => handleCrashed(channel.name)}
+          onRenderProcessGone={() => handleCrashed(entry.channel.name)}
         />
       )}
     </For>
