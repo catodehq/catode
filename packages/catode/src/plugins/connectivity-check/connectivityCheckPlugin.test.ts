@@ -34,6 +34,7 @@ vi.mock(
 );
 
 const SECOND = 1_000;
+const DAY = 24 * 60 * 60 * SECOND;
 
 describe(
   'connectivity-check',
@@ -74,8 +75,9 @@ describe(
       ownLogger = fakeLogger();
       vi.useFakeTimers({
         toFake: [
-          'setInterval',
-          'clearInterval',
+          'setTimeout',
+          'clearTimeout',
+          'Date',
         ],
       });
     });
@@ -112,6 +114,20 @@ describe(
         expect(check.mock.calls[0]![0]).toEqual(['192.0.2.1']);
         await vi.advanceTimersByTimeAsync(60 * SECOND);
         expect(check).toHaveBeenCalledTimes(3);
+      },
+    );
+
+    it(
+      'checks once per interval when the interval is 30 days',
+      async () => {
+        check.mockResolvedValue('online');
+        await start({ every: '30d' });
+        await vi.advanceTimersByTimeAsync(30 * DAY - 1);
+        expect(check).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(check).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(30 * DAY);
+        expect(check).toHaveBeenCalledTimes(2);
       },
     );
 
@@ -275,12 +291,18 @@ describe(
     it.each([
       '10',
       '500ms',
-      '30d',
       'often',
     ])(
       'refuses the interval %s',
       (every) => {
         expect(connectivityCheckConfigSchema.safeParse({ every }).success).toBe(false);
+      },
+    );
+
+    it(
+      'accepts an interval longer than the longest timer of Node.js',
+      () => {
+        expect(connectivityCheckConfigSchema.safeParse({ every: '30d' }).success).toBe(true);
       },
     );
 

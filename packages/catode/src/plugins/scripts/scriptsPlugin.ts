@@ -5,7 +5,10 @@ import type { Command } from '@/core/command';
 import type { Plugin } from '@/core/plugin';
 import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
-import { describeIssues } from '@/core/utils';
+import {
+  describeIssues,
+  setTimeoutAt,
+} from '@/core/utils';
 import { z } from '@/core/zod';
 import { plainMessage } from '@/lib/errors';
 import {
@@ -308,7 +311,8 @@ export const scriptsPlugin: Plugin = {
           reject(new AbortError());
           return;
         }
-        const timer = setTimeout(
+        const cancel = setTimeoutAt(
+          Date.now() + delayMs,
           () => {
             signal.removeEventListener(
               'abort',
@@ -316,10 +320,9 @@ export const scriptsPlugin: Plugin = {
             );
             resolve();
           },
-          delayMs,
         );
         const onAbort = (): void => {
-          clearTimeout(timer);
+          cancel();
           reject(new AbortError());
         };
         signal.addEventListener(

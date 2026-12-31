@@ -438,6 +438,35 @@ describe(
         );
 
         it(
+          'fires a yearly cron once in a year and not when it is created',
+          async () => {
+            vi.useFakeTimers({ now: BASE_TIME });
+            const { harness } = await setup();
+            dataDir = harness.dataDir;
+            const sinkSpy = vi.fn();
+            registerSinkCommand(
+              harness,
+              'test:sink',
+              sinkSpy,
+            );
+
+            await harness.commands.execute({
+              'cron:create': {
+                name: 'yearly',
+                schedule: '0 3 1 6 *',
+                command: { 'test:sink': {} },
+              },
+            });
+            await vi.advanceTimersByTimeAsync(1_000);
+            expect(sinkSpy).not.toHaveBeenCalled();
+
+            await vi.advanceTimersByTimeAsync(365 * 24 * 60 * 60 * 1000);
+            expect(sinkSpy).toHaveBeenCalledOnce();
+            expect(harness.scheduler.has('cron:yearly')).toBe(true);
+          },
+        );
+
+        it(
           'does not fire while disabled; re-arming on enable',
           async () => {
             vi.useFakeTimers({ now: BASE_TIME });

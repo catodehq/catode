@@ -1,4 +1,5 @@
 import { createSignal } from 'solid-js';
+import { setTimeoutAt } from '@/lib/setTimeoutAt';
 import { rendererConfig } from '@/renderer/env';
 
 const AFTER_FIRST_STATE_MS = 10_000;
@@ -11,17 +12,17 @@ const [
   setSplashVisible,
 ] = createSignal(atStart);
 
-let hideTimer: ReturnType<typeof setTimeout> | undefined;
+let cancelHide: (() => void) | undefined;
 let hadState = !atStart;
 
 export { splashVisible };
 
 export function showSplashFor(durationMs: number): void {
-  clearTimeout(hideTimer);
+  cancelHide?.();
   setSplashVisible(true);
-  hideTimer = setTimeout(
+  cancelHide = setTimeoutAt(
+    Date.now() + durationMs,
     () => setSplashVisible(false),
-    durationMs,
   );
 }
 
