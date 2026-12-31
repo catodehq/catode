@@ -1,0 +1,94 @@
+---
+title: Queries, types and errors
+description: Provide calculated data to clients, declare types for commands and events, and report errors.
+---
+
+The examples on this page extend the plugin from [Create a plugin](../create-a-plugin/).
+
+## Queries
+
+A query gives clients read access to data that is calculated from the state:
+
+```ts
+context.queries.register({
+  name: 'queue:recent',
+  description: 'The numbers that were called last',
+  slices: ['queue'],
+  schema: z.object({ count: z.number().int().positive().default(3) }),
+  select: ({ queue }: { queue: QueueState }, { count }) => (
+    Array.from({ length: Math.min(count, queue.number) }, (_, index) => queue.number - index)
+  ),
+});
+```
+
+| Property | Description |
+|---|---|
+| `name` | Name of the query, starting with the plugin name |
+| `description` | Help text |
+| `slices` | Slices that `select` receives |
+| `schema` | Schema of the arguments |
+| `select` | Function that calculates the result from the slices and the arguments. It must not be asynchronous. |
+| `readRole` | [Role](../../administration/remote-access/#roles) that a client needs: `viewer` (default), `operator` or `admin` |
+
+Clients can then read the query:
+
+```console
+$ npx catode query queue:recent '{"count":2}'
+- 8
+- 7
+```
+
+A plugin can also read queries, its own and those of other plugins:
+
+```ts
+const recent = context.queries.read('queue:recent', { count: 3 }); // [8, 7, 6]
+```
+
+Declare the arguments and the result in `QueryMap`, so that TypeScript knows them:
+
+```ts
+declare module '@catode/catode/wire' {
+  interface QueryMap {
+    'queue:recent': { args: { count?: number }; result: number[] };
+  }
+}
+```
+
+The reference lists the [queries of the built-in plugins](../../reference/queries/). For example, `channels:get` returns a channel, or `undefined` if it doesn't exist.
+
+To make a slice available as it is, use a [resource](../api-cli-and-web-ui/#resources) instead.
+
+## Type declarations
+
+The types of commands, events and other items are collected in these interfaces. A plugin adds its own items with `declare module`:
+
+| Interface | Module | Content |
+|---|---|---|
+| `EventMap` | `@catode/catode` | Payload of each event |
+| `MethodMap` | `@catode/catode` | [Methods](../use-other-plugins/#provide-methods) of each plugin |
+| `CommandMap` | `@catode/catode/wire` | Arguments and result of each command |
+| `QueryMap` | `@catode/catode/wire` | Arguments and result of each query |
+| `RendererStateMap` | `@catode/catode/wire` | Slices that are [sent to the renderers](../extend-the-renderer/#read-the-state) |
+
+## Errors
+
+Throw errors with `context.createError`. The client receives the name and the message, and `kind` determines the HTTP status:
+
+```ts
+throw context.createError({
+  name: 'DeskNotFoundError',
+  kind: 'not-found',
+  message: `Desk '${name}' not found`,
+});
+```
+
+| `kind` | HTTP status | Meaning |
+|---|---|---|
+| `invalid` | 400 | The input is not valid. |
+| `unauthorized` | 401 | The client is not authenticated. |
+| `forbidden` | 403 | The client is not allowed to do this. |
+| `not-found` | 404 | The object doesn't exist. |
+| `conflict` | 409 | The request is valid but not possible at the moment, for example because the name is already in use. |
+| Not set | 500 | An error in the plugin or the gateway |
+
+The name can be anything that ends in `Error`.

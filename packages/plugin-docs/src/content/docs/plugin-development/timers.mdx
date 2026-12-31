@@ -152,7 +152,15 @@ const refreshMs = durationMs(context.config.refresh) ?? 60_000;
 context.onCleanup(setIntervalEvery(refreshMs, () => refresh(context)));
 ```
 
-`setInterval` and `setTimeout` of Node.js also work, but only up to 24 days. With a longer time, they run immediately. `setIntervalEvery` doesn't have this limit. For a single run at a specific time, there is `setTimeoutAt(time, callback)`, which takes the time in milliseconds since 1970. Unlike the timers of the scheduler, both are lost when the gateway restarts.
+There are other functions for timers in a plugin:
+
+| Function | Use | Limit |
+|---|---|---|
+| `setIntervalEvery(ms, callback)` | Run repeatedly | None |
+| `setTimeoutAt(time, callback)` | Run once at a specific time, in milliseconds since 1970 | None |
+| `setInterval` and `setTimeout` of Node.js | The same with a delay in milliseconds | 24 days. With a longer time, they run immediately. |
+
+Unlike the timers of the scheduler, all of them are lost when the gateway restarts.
 
 ## Repeat every day
 

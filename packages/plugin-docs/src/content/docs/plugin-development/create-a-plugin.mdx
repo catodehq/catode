@@ -29,13 +29,9 @@ export const packageJson = `{
   }
 }`;
 
-A plugin is an npm package that runs inside the gateway. It can add commands, store data, provide channels and extend the REST API, the CLI and the web UI. The [built-in plugins](../../reference/plugins/) use the same API.
+A plugin is an npm package that runs inside the gateway. It can add commands, store data, provide channels and extend the REST API, the CLI and the web UI, for example to connect Catode to another system. The [built-in plugins](../../reference/plugins/) use the same API. If you only want to show a web page, you don't need a plugin: [create a channel](../../getting-started/quick-start/) instead.
 
-You don't need a plugin to show a web page. [Create a channel](../../getting-started/quick-start/) for it instead. A plugin is useful if you want to add your own logic, for example to connect Catode to another system.
-
-On this page, you create a plugin for a waiting room. It shows the number that is served now, and the command `queue:next` calls the next number.
-
-A [complete version of this plugin](https://github.com/catodehq/plugin-example-queue) is on GitHub. It also has desks, a list of previous numbers, a banner, settings and tests.
+On this page, you create a plugin for a waiting room. It shows the number that is served now, and the command `queue:next` calls the next number. The [example plugin](https://github.com/catodehq/plugin-example-queue) is a complete version of it, with desks, a list of previous numbers, a banner, settings and tests.
 
 ## Requirements
 
@@ -245,13 +241,6 @@ With `--link`, the gateway loads the plugin directly from your directory:
 
 ## Next steps
 
-- [Plugin structure](../plugin-structure/): the parts of a plugin and when they run.
-- [State and commands](../state-and-commands/): slices, commands, events and queries.
-- [Timers](../timers/): run commands later or repeatedly.
-- [Collections](../collections/): objects that users create, change and delete.
-- [Use other plugins](../use-other-plugins/): commands, data and methods of other plugins.
-- [Provide channels](../provide-channels/): content that users can display.
-- [Extend the renderer](../extend-the-renderer/): show something on top of the content of all displays.
-- [Testing](../testing/): write tests for a plugin.
-- [Debugging](../debugging/): find problems in a plugin.
-- [Example plugin](https://github.com/catodehq/plugin-example-queue): a complete plugin with tests, for reference or as a starting point.
+- [Plugin structure](../plugin-structure/): the parts of a plugin and when they run
+- [State and commands](../state-and-commands/): store data, and add commands and events
+- [Install and publish](../publishing/): use the plugin on a real gateway
