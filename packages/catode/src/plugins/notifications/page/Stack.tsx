@@ -14,7 +14,7 @@ import type {
 import { Notification } from './Notification';
 import { stackNotifications } from './stackNotifications';
 
-/** One of the two stacks: which one, the layer says in its env. */
+/** One of the two stacks: which one, the layer says in its variables. */
 export function Stack() {
   const [
     shown,
@@ -26,7 +26,7 @@ export function Stack() {
       return;
     }
     const {
-      env,
+      variables,
       state,
     } = event.data;
     setShown(
@@ -35,7 +35,7 @@ export function Stack() {
         stackNotifications(
           state.notifications ?? {},
           {
-            emergency: env.emergency === true,
+            emergency: variables.emergency === true,
             locked: state.lock?.locked === true,
           },
         ),

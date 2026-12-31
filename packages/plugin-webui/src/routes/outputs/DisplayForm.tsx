@@ -36,7 +36,7 @@ type Props = {
   fixedOutput?: string;
   outputError?: (name: string) => string | null;
   initialChannel?: string | undefined;
-  initialEnv?: Record<string, unknown> | undefined;
+  initialVariables?: Record<string, unknown> | undefined;
   onSubmit: (values: DisplayFormValues) => Promise<void>;
 };
 
@@ -50,9 +50,9 @@ export function DisplayForm(props: Props): JSX.Element {
     setChannel,
   ] = createSignal(props.initialChannel ?? '');
   const [
-    envText,
-    setEnvText,
-  ] = createSignal(mappingToYaml(props.initialEnv));
+    variablesText,
+    setVariablesText,
+  ] = createSignal(mappingToYaml(props.initialVariables));
   const [
     delayKind,
     setDelayKind,
@@ -64,7 +64,7 @@ export function DisplayForm(props: Props): JSX.Element {
   const errors = createFormErrors({
     fields: [
       'channel',
-      'env',
+      'variables',
     ],
     paths: {
       'params.name': 'output',
@@ -101,20 +101,20 @@ export function DisplayForm(props: Props): JSX.Element {
       );
       return;
     }
-    const env = parseMapping(
-      envText(),
-      'Env',
+    const variables = parseMapping(
+      variablesText(),
+      'Variables',
     );
-    if (!env.ok) {
+    if (!variables.ok) {
       errors.set(
-        'env',
-        env.error,
+        'variables',
+        variables.error,
       );
       return;
     }
     const base = {
       channel: channel(),
-      ...(env.value !== undefined ? { env: env.value } : {}),
+      ...(variables.value !== undefined ? { variables: variables.value } : {}),
     };
     let body: OutputChannelBody = base;
     if (props.mode === 'flash') {
@@ -203,12 +203,12 @@ export function DisplayForm(props: Props): JSX.Element {
         </Fields>
       </Show>
       <CodeField
-        label="Env override (YAML)"
+        label="Override variables (YAML)"
         lang="yaml"
-        value={envText()}
-        help="Only what should differ from the channel. Empty uses the channel's env as it is."
-        error={errors.of('env')}
-        onChange={setEnvText}
+        value={variablesText()}
+        help="Only what should differ from the channel. Empty uses the channel's variables as they are."
+        error={errors.of('variables')}
+        onChange={setVariablesText}
       />
       <Show when={errors.form()}>
         <Card tone="danger">{errors.form()}</Card>

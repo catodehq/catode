@@ -292,7 +292,7 @@ export function OutputDetail(): JSX.Element {
                                   channels={available()}
                                   fixedOutput={current.name}
                                   initialChannel={kind === 'display' ? current.channel : undefined}
-                                  initialEnv={kind === 'display' ? current.env : undefined}
+                                  initialVariables={kind === 'display' ? current.variables : undefined}
                                   onSubmit={submit}
                                 />
                               )}

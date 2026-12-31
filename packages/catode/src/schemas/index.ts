@@ -71,7 +71,7 @@ export const areaNameSchema = nameSchema('area name');
 /** Identifies a renderer process instance, not an output. */
 export const rendererNameSchema = nameSchema('renderer name');
 
-export const envSchema = z.record(
+export const variablesSchema = z.record(
   z.string(),
   z.unknown(),
 );

@@ -41,13 +41,13 @@ const setup = async (dataDir?: string): Promise<{
 const createChannel = async (
   harness: TestHarness,
   name: string,
-  env?: Record<string, unknown>,
+  variables?: Record<string, unknown>,
 ): Promise<void> => {
   await harness.commands.execute({
     'managed-channels:create': {
       name,
       url: `https://example.com/${name}`,
-      ...(env === undefined ? {} : { env }),
+      ...(variables === undefined ? {} : { variables }),
     },
   });
 };
@@ -96,7 +96,7 @@ describe(
         );
 
         it(
-          'with no channel setting, slice has no channel/env',
+          'with no channel setting, slice has no channel/variables',
           async () => {
             const { harness } = await setup();
             dataDir = harness.dataDir;
@@ -105,7 +105,7 @@ describe(
 
             const state = getLockState(harness);
             expect(state.channel).toBeUndefined();
-            expect(state.env).toBeUndefined();
+            expect(state.variables).toBeUndefined();
           },
         );
 
@@ -128,12 +128,12 @@ describe(
             const state = getLockState(harness);
             expect(state.locked).toBe(true);
             expect(state.channel).toBe('lockscreen');
-            expect(state.env).toBeUndefined();
+            expect(state.variables).toBeUndefined();
           },
         );
 
         it(
-          'holds only settings.env, never a copy of the channel env',
+          'holds only settings.variables, never a copy of the channel variables',
           async () => {
             const { harness } = await setup();
             dataDir = harness.dataDir;
@@ -149,7 +149,7 @@ describe(
               'lock',
               {
                 channel: 'lockscreen',
-                env: {
+                variables: {
                   retries: 3,
                   message: 'Locked',
                 },
@@ -158,7 +158,7 @@ describe(
 
             await harness.commands.execute({ lock: {} });
 
-            expect(getLockState(harness).env).toEqual({
+            expect(getLockState(harness).variables).toEqual({
               retries: 3,
               message: 'Locked',
             });
@@ -166,7 +166,7 @@ describe(
         );
 
         it(
-          'has no env when settings has none',
+          'has no variables when settings has none',
           async () => {
             const { harness } = await setup();
             dataDir = harness.dataDir;
@@ -182,12 +182,12 @@ describe(
 
             await harness.commands.execute({ lock: {} });
 
-            expect(getLockState(harness).env).toBeUndefined();
+            expect(getLockState(harness).variables).toBeUndefined();
           },
         );
 
         it(
-          'uses settings.env when channel has no env',
+          'uses settings.variables when channel has no variables',
           async () => {
             const { harness } = await setup();
             dataDir = harness.dataDir;
@@ -199,32 +199,32 @@ describe(
               'lock',
               {
                 channel: 'lockscreen',
-                env: { message: 'Locked' },
+                variables: { message: 'Locked' },
               },
             );
 
             await harness.commands.execute({ lock: {} });
 
-            expect(getLockState(harness).env).toEqual({ message: 'Locked' });
+            expect(getLockState(harness).variables).toEqual({ message: 'Locked' });
           },
         );
 
         it(
-          'ignores env if no channel is configured',
+          'ignores variables if no channel is configured',
           async () => {
             const { harness } = await setup();
             dataDir = harness.dataDir;
 
             await harness.settings.update(
               'lock',
-              { env: { message: 'orphan' } },
+              { variables: { message: 'orphan' } },
             );
 
             await harness.commands.execute({ lock: {} });
 
             const state = getLockState(harness);
             expect(state.channel).toBeUndefined();
-            expect(state.env).toBeUndefined();
+            expect(state.variables).toBeUndefined();
           },
         );
 
@@ -241,7 +241,7 @@ describe(
               'lock',
               {
                 channel: 'ghost',
-                env: { message: 'orphan' },
+                variables: { message: 'orphan' },
               },
             );
             harness.bus.emit(
@@ -259,7 +259,7 @@ describe(
             expect(state).toEqual({
               locked: true,
               channel: 'ghost',
-              env: { message: 'orphan' },
+              variables: { message: 'orphan' },
             });
           },
         );
@@ -322,7 +322,7 @@ describe(
         );
 
         it(
-          'clears channel and env from the slice',
+          'clears channel and variables from the slice',
           async () => {
             const { harness } = await setup();
             dataDir = harness.dataDir;
@@ -334,7 +334,7 @@ describe(
               'lock',
               {
                 channel: 'lockscreen',
-                env: { message: 'Locked' },
+                variables: { message: 'Locked' },
               },
             );
             await harness.commands.execute({ lock: {} });
@@ -345,7 +345,7 @@ describe(
             const state = getLockState(harness);
             expect(state.locked).toBe(false);
             expect(state.channel).toBeUndefined();
-            expect(state.env).toBeUndefined();
+            expect(state.variables).toBeUndefined();
           },
         );
       },
@@ -675,7 +675,7 @@ describe(
         );
 
         it(
-          'puts the lock channel over the backdrop, with the setting\'s env',
+          'puts the lock channel over the backdrop, with the setting\'s variables',
           async () => {
             const { harness } = await setup();
             dataDir = harness.dataDir;
@@ -687,7 +687,7 @@ describe(
               'lock',
               {
                 channel: 'lockscreen',
-                env: { theme: 'dark' },
+                variables: { theme: 'dark' },
               },
             );
 
@@ -700,7 +700,7 @@ describe(
             ]);
             expect(layers['lock:channel']).toMatchObject({
               channel: 'lockscreen',
-              env: { theme: 'dark' },
+              variables: { theme: 'dark' },
               level: 'cover',
               order: 1,
               interactive: true,

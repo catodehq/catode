@@ -141,7 +141,7 @@ describe(
 
         const provideBanner = (
           slices: string[],
-          env?: Record<string, unknown>,
+          variables?: Record<string, unknown>,
         ) => {
           provideLayers(
             alarm,
@@ -150,7 +150,7 @@ describe(
                 name: 'banner',
                 page: 'banner/',
                 slices,
-                env,
+                variables,
               },
             ],
           );
@@ -209,7 +209,7 @@ describe(
           {
             name: 'banner',
             page: 'banner/',
-            env: { colour: 'red' },
+            variables: { colour: 'red' },
             slices: ['alarm'],
           },
         ];
@@ -242,13 +242,13 @@ describe(
               name: 'channel',
               level: 'cover',
               channel: 'acme:idle',
-              env: { city: 'Bern' },
+              variables: { city: 'Bern' },
             },
           ],
         );
         expect(list()['lock:channel']).toMatchObject({
           channel: 'acme:idle',
-          env: { city: 'Bern' },
+          variables: { city: 'Bern' },
           level: 'cover',
         });
         expect(list()['lock:channel']).not.toHaveProperty('page');

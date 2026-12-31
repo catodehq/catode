@@ -85,7 +85,7 @@ const ChannelUrl = twc(
   `,
 );
 
-const EnvCaption = twc(
+const VariablesCaption = twc(
   'div',
   `
     pb-1
@@ -94,7 +94,7 @@ const EnvCaption = twc(
   `,
 );
 
-const EnvList = twc(
+const VariableList = twc(
   'dl',
   `
     flex
@@ -119,7 +119,7 @@ const EnvList = twc(
   },
 );
 
-const EnvRow = twc(
+const VariableRow = twc(
   'div',
   `
     grid
@@ -141,7 +141,7 @@ const EnvRow = twc(
   },
 );
 
-const EnvKey = twc(
+const VariableKey = twc(
   'dt',
   `
     break-all
@@ -151,7 +151,7 @@ const EnvKey = twc(
   `,
 );
 
-const EnvValue = twc(
+const VariableValue = twc(
   'dd',
   `
     min-w-0
@@ -163,7 +163,7 @@ const EnvValue = twc(
   `,
 );
 
-const EnvSource = twc(
+const VariableSource = twc(
   'dd',
   `
     col-start-3
@@ -172,7 +172,7 @@ const EnvSource = twc(
   `,
 );
 
-const EnvChildren = twc(
+const VariableChildren = twc(
   'dd',
   `
     col-span-full
@@ -216,9 +216,9 @@ type EntriesProps = {
   isOverridden?: (key: string) => boolean;
 };
 
-function EnvEntries(props: EntriesProps): JSX.Element {
+function VariableEntries(props: EntriesProps): JSX.Element {
   return (
-    <EnvList isNested={props.depth > 0}>
+    <VariableList isNested={props.depth > 0}>
       <For each={props.entries}>
         {([
           key,
@@ -226,44 +226,44 @@ function EnvEntries(props: EntriesProps): JSX.Element {
         ]) => {
           const children = childEntries(value);
           return (
-            <EnvRow
+            <VariableRow
               isNested={props.depth > 0}
               style={columns(props.depth)}
             >
-              <EnvKey>{key}</EnvKey>
-              <EnvValue>{children.length > 0 ? '' : valueText(value)}</EnvValue>
+              <VariableKey>{key}</VariableKey>
+              <VariableValue>{children.length > 0 ? '' : valueText(value)}</VariableValue>
               <Show when={props.isOverridden}>
                 {(isOverridden) => (
-                  <EnvSource>
+                  <VariableSource>
                     <Badge tone={isOverridden()(key) ? 'on' : 'off'}>
                       {isOverridden()(key) ? 'override' : 'from channel'}
                     </Badge>
-                  </EnvSource>
+                  </VariableSource>
                 )}
               </Show>
               <Show when={children.length > 0}>
-                <EnvChildren>
-                  <EnvEntries
+                <VariableChildren>
+                  <VariableEntries
                     entries={children}
                     depth={props.depth + 1}
                   />
-                </EnvChildren>
+                </VariableChildren>
               </Show>
-            </EnvRow>
+            </VariableRow>
           );
         }}
       </For>
-    </EnvList>
+    </VariableList>
   );
 }
 
 export function NowShowing(props: Props): JSX.Element {
   const entries = (): Entry[] => Object.entries({
-    ...props.channel?.env,
-    ...props.output.env,
+    ...props.channel?.variables,
+    ...props.output.variables,
   });
   const isOverridden = (key: string): boolean => Object.hasOwn(
-    props.output.env ?? {},
+    props.output.variables ?? {},
     key,
   );
 
@@ -304,11 +304,11 @@ export function NowShowing(props: Props): JSX.Element {
         </ChannelRow>
         <Show
           when={entries().length > 0}
-          fallback={<Muted>The page receives no env.</Muted>}
+          fallback={<Muted>The page receives no variables.</Muted>}
         >
           <div>
-            <EnvCaption>Env the page receives</EnvCaption>
-            <EnvEntries
+            <VariablesCaption>Variables the page receives</VariablesCaption>
+            <VariableEntries
               entries={entries()}
               depth={0}
               isOverridden={isOverridden}

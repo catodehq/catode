@@ -2,7 +2,7 @@ import { z } from '@/core/zod';
 import {
   channelNameSchema,
   channelRefSchema,
-  envSchema,
+  variablesSchema,
 } from '@/schemas';
 
 const MAX_INJECTION_BYTES = 4_000_000; // 4MB
@@ -41,8 +41,8 @@ export const channelDefinitionSchema = z.object({
       contentMediaType: 'text/css',
     })
     .optional(),
-  env: envSchema.meta({
-    title: 'Env',
+  variables: variablesSchema.meta({
+    title: 'Variables',
     description: 'Values that are passed to the page. Outputs can override them.',
     examples: [{ city: 'Zurich' }],
   }).optional(),

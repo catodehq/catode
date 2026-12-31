@@ -3,16 +3,16 @@ import type {
   LayerPageMessage,
 } from '@catode/catode/wire';
 
-/** What a layer's page is posted: its env, and each slice it names that the gateway sends. */
+/** What a layer's page is posted: its variables, and each slice it names that the gateway sends. */
 export function layerMessage(
   {
-    env,
+    variables,
     slices,
-  }: Pick<Layer, 'env' | 'slices'>,
+  }: Pick<Layer, 'variables' | 'slices'>,
   synced: Record<string, unknown>,
 ): LayerPageMessage {
   return {
-    env: env ?? {},
+    variables: variables ?? {},
     state: Object.fromEntries((slices ?? [])
       .filter((slice) => slice in synced)
       .map((slice) => [

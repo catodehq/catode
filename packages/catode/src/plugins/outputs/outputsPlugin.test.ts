@@ -123,7 +123,7 @@ describe(
     );
 
     it(
-      'display passes env through to the output entry',
+      'display passes variables through to the output entry',
       async () => {
         const { harness } = await setupHarness();
         dataDir = harness.dataDir;
@@ -132,7 +132,7 @@ describe(
           'outputs:display': {
             output: 'main',
             channel: 'news',
-            env: {
+            variables: {
               resumesAt: '2026-05-10T15:00:00Z',
               countdownSeconds: 300,
             },
@@ -142,7 +142,7 @@ describe(
         const state = harness.store.slice<OutputsState>('outputs').get();
         expect(state.main).toEqual({
           channel: 'news',
-          env: {
+          variables: {
             resumesAt: '2026-05-10T15:00:00Z',
             countdownSeconds: 300,
           },
@@ -151,7 +151,7 @@ describe(
     );
 
     it(
-      'redisplaying without env drops the previous env',
+      'redisplaying without variables drops the previous variables',
       async () => {
         const { harness } = await setupHarness();
         dataDir = harness.dataDir;
@@ -160,7 +160,7 @@ describe(
           'outputs:display': {
             output: 'main',
             channel: 'news',
-            env: { foo: 'bar' },
+            variables: { foo: 'bar' },
           },
         });
         await harness.commands.execute({
@@ -176,7 +176,7 @@ describe(
     );
 
     it(
-      'flash carries env through to the flash:<output> entry',
+      'flash carries variables through to the flash:<output> entry',
       async () => {
         const { harness } = await setupHarness();
         dataDir = harness.dataDir;
@@ -186,20 +186,20 @@ describe(
             output: 'main',
             channel: 'news',
             duration: '1m',
-            env: { headline: 'Breaking' },
+            variables: { headline: 'Breaking' },
           },
         });
 
         const state = harness.store.slice<OutputsState>('outputs').get();
         expect(state['flash:main']).toEqual({
           channel: 'news',
-          env: { headline: 'Breaking' },
+          variables: { headline: 'Breaking' },
         });
       },
     );
 
     it(
-      'an output holds only the env set on it, never a copy of the channel env',
+      'an output holds only the variables set on it, never a copy of the channel variables',
       async () => {
         const { harness } = await setupHarness();
         dataDir = harness.dataDir;
@@ -207,7 +207,7 @@ describe(
           'managed-channels:update': {
             name: 'news',
             patch: {
-              env: {
+              variables: {
                 theme: 'dark',
                 durationSeconds: 60,
               },
@@ -225,7 +225,7 @@ describe(
           'outputs:display': {
             output: 'side',
             channel: 'news',
-            env: { durationSeconds: 300 },
+            variables: { durationSeconds: 300 },
           },
         });
         await harness.commands.execute({
@@ -233,7 +233,7 @@ describe(
             output: 'main',
             channel: 'news',
             duration: '1m',
-            env: { headline: 'Earthquake' },
+            variables: { headline: 'Earthquake' },
           },
         });
 
@@ -241,18 +241,18 @@ describe(
           main: { channel: 'news' },
           side: {
             channel: 'news',
-            env: { durationSeconds: 300 },
+            variables: { durationSeconds: 300 },
           },
           'flash:main': {
             channel: 'news',
-            env: { headline: 'Earthquake' },
+            variables: { headline: 'Earthquake' },
           },
         });
       },
     );
 
     it(
-      'display without env leaves env undefined',
+      'display without variables leaves variables undefined',
       async () => {
         const { harness } = await setupHarness();
         dataDir = harness.dataDir;
@@ -635,7 +635,7 @@ describe(
           'outputs:display': {
             output: 'main',
             channel: 'news',
-            env: { city: 'Bern' },
+            variables: { city: 'Bern' },
           },
         });
         const before = harness.store.slice<OutputsState>('outputs').get();
@@ -645,7 +645,7 @@ describe(
             name: 'news',
             patch: {
               url: 'https://example.com/other',
-              env: { city: 'Zurich' },
+              variables: { city: 'Zurich' },
             },
           },
         });

@@ -4,14 +4,14 @@ import type { PluginContext } from '@/core/plugin';
 import { z } from '@/core/zod';
 import {
   channelRefSchema,
-  envSchema,
+  variablesSchema,
   outputNameSchema,
 } from '@/schemas';
 import type { OutputsState } from './types';
 
 const channelBodySchema = z.object({
   channel: channelRefSchema.nullable(),
-  env: envSchema.optional(),
+  variables: variablesSchema.optional(),
   duration: z.string().min(1).optional(),
   until: z.string().min(1).optional(),
 }).refine(
@@ -90,7 +90,7 @@ export function registerOutputsRestRoutes(
     ) => {
       const {
         channel,
-        env,
+        variables,
         duration,
         until,
       } = request.body;
@@ -102,7 +102,7 @@ export function registerOutputsRestRoutes(
           {
             output: request.params.name,
             channel: channel!,
-            env,
+            variables,
             duration,
             until,
           },
@@ -113,7 +113,7 @@ export function registerOutputsRestRoutes(
           {
             output: request.params.name,
             channel,
-            env,
+            variables,
           },
         ));
       }

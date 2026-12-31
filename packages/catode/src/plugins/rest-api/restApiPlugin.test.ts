@@ -282,7 +282,7 @@ describe(
               url: '/api/v1/managed-channels',
               payload: {
                 ...sample,
-                env: { foo: 1 },
+                variables: { foo: 1 },
               },
             });
             const response = await api.inject({
@@ -294,7 +294,7 @@ describe(
             expect(response.json()).toMatchObject({
               name: 'news',
               url: 'https://example.com/new',
-              env: { foo: 1 },
+              variables: { foo: 1 },
             });
           },
         );
@@ -311,7 +311,7 @@ describe(
               payload: {
                 ...sample,
                 script: 'document.title = 1',
-                env: { foo: 1 },
+                variables: { foo: 1 },
               },
             });
             const response = await api.inject({
@@ -319,7 +319,7 @@ describe(
               url: '/api/v1/managed-channels/news',
               payload: {
                 script: null,
-                env: null,
+                variables: null,
               },
             });
             expect(response.statusCode).toBe(200);
@@ -329,7 +329,7 @@ describe(
               url: sample.url,
             });
             expect(channel).not.toHaveProperty('script');
-            expect(channel).not.toHaveProperty('env');
+            expect(channel).not.toHaveProperty('variables');
           },
         );
 

@@ -41,7 +41,7 @@ export function Output(props: Props) {
     }
     return state.channels[entry.channel];
   });
-  const env = createMemo(() => outputEntry()?.env);
+  const variables = createMemo(() => outputEntry()?.variables);
 
   const [
     isLoading,
@@ -91,7 +91,7 @@ export function Output(props: Props) {
         {(activeChannel) => (
           <StyledChannelView
             channel={activeChannel()}
-            env={env()}
+            variables={variables()}
             sourceOutput={props.output}
             onStartedLoading={handleStartedLoading}
             onLoaded={handleLoaded}

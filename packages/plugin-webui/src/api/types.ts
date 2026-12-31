@@ -47,12 +47,12 @@ export type OutputEntry = OutputState & { name: string };
 export type OutputChannelBody
   = | { channel: null }
     | { channel: string;
-      env?: Record<string, unknown>; }
+      variables?: Record<string, unknown>; }
       | { channel: string;
-        env?: Record<string, unknown>;
+        variables?: Record<string, unknown>;
         duration: string; }
         | { channel: string;
-          env?: Record<string, unknown>;
+          variables?: Record<string, unknown>;
           until: string; };
 
 export type CommandEnvelope = Record<string, unknown>;

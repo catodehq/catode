@@ -15,11 +15,11 @@ describe(
     };
 
     it(
-      'holds the env and only the slices the layer names',
+      'holds the variables and only the slices the layer names',
       () => {
         expect(layerMessage(
           {
-            env: { colour: 'red' },
+            variables: { colour: 'red' },
             slices: [
               'alarm',
               'lock',
@@ -27,7 +27,7 @@ describe(
           },
           synced,
         )).toEqual({
-          env: { colour: 'red' },
+          variables: { colour: 'red' },
           state: {
             alarm: { message: 'Fire drill' },
             lock: { locked: true },
@@ -48,7 +48,7 @@ describe(
           },
           synced,
         )).toEqual({
-          env: {},
+          variables: {},
           state: { lock: { locked: true } },
         });
       },
