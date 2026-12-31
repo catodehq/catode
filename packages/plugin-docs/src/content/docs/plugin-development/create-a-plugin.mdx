@@ -3,11 +3,31 @@ title: Create a plugin
 description: Write a plugin that shows a queue number on the display, and run it on your computer.
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+import { Aside, Code } from '@astrojs/starlight/components';
 import Arrow from '@/components/diagram/Arrow.astro';
 import Box from '@/components/diagram/Box.astro';
 import Drawing from '@/components/diagram/Drawing.astro';
 import Figure from '@/components/diagram/Figure.astro';
+import { minorRelease } from '@/reference/versions';
+
+export const packageJson = `{
+  "name": "catode-plugin-queue",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": "./dist/index.js",
+  "files": ["dist", "page"],
+  "scripts": {
+    "build": "tsup src/index.ts --format esm",
+    "typecheck": "tsc --noEmit",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "@catode/catode": "~${minorRelease}"
+  },
+  "devDependencies": {
+    "@catode/catode": "~${minorRelease}"
+  }
+}`;
 
 A plugin is an npm package that runs inside the gateway. It can add commands, store data, provide channels and extend the REST API, the CLI and the web UI. The [built-in plugins](../../reference/plugins/) use the same API.
 
@@ -28,26 +48,7 @@ If a gateway is already running on this computer, stop it with `catode gateway s
 
 Create a directory with this `package.json`:
 
-```json title="package.json"
-{
-  "name": "catode-plugin-queue",
-  "version": "0.1.0",
-  "type": "module",
-  "exports": "./dist/index.js",
-  "files": ["dist", "page"],
-  "scripts": {
-    "build": "tsup src/index.ts --format esm",
-    "typecheck": "tsc --noEmit",
-    "prepack": "npm run build"
-  },
-  "peerDependencies": {
-    "@catode/catode": "~0.7.0"
-  },
-  "devDependencies": {
-    "@catode/catode": "~0.7.0"
-  }
-}
-```
+<Code lang="json" title="package.json" code={packageJson} />
 
 Catode is listed twice:
 
