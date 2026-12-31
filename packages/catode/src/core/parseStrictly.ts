@@ -89,3 +89,21 @@ function droppedKeys(
     )),
   ];
 }
+
+/** The path of every key of `input` that parsing dropped, given what the schema made of it. */
+export function droppedKeyPaths(
+  input: unknown,
+  output: unknown,
+): (string | number)[][] {
+  return droppedKeys(
+    input,
+    output,
+    [],
+  ).flatMap(({
+    path,
+    keys,
+  }) => keys.map((key) => [
+    ...path,
+    key,
+  ]));
+}

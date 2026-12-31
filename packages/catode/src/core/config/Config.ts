@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { ZodType } from 'zod';
 import type { Logger } from '@/core/logger';
+import { droppedKeyPaths } from '@/core/parseStrictly';
 import type { DeepReadonly } from '@/core/storage';
 import { createError } from '@/lib/errors';
 import { buildJsonSchema } from './buildJsonSchema.ts';
@@ -20,6 +21,7 @@ export class Config {
   private readonly raw: Record<string, unknown>;
   private readonly entries = new Map<string, Entry>();
   private readonly coreValue: DeepReadonly<CoreConfig>;
+  private unknown: readonly string[] = [];
   private finalized = false;
 
   constructor(options: ConfigOptions) {
@@ -73,20 +75,17 @@ export class Config {
     return [...this.entries.keys()];
   }
 
+  /**
+   * The options the config holds that nothing reads, each as a dotted path (`foo`, `rest-api.prt`).
+   * Empty until `finalize` has run.
+   */
+  unknownOptions(): readonly string[] {
+    return this.unknown;
+  }
+
   finalize(logger: Logger): void {
     if (this.finalized) {
       return;
-    }
-    const knownKeys = new Set<string>([
-      ...CORE_KEYS,
-      ...this.entries.keys(),
-    ]);
-    const unknownKeys = Object.keys(this.raw).filter((key) => !knownKeys.has(key));
-    if (unknownKeys.length > 0) {
-      logger.warn(
-        { unknownKeys },
-        'unknown top-level config keys; ignored',
-      );
     }
     for (const [
       plugin,
@@ -105,6 +104,25 @@ export class Config {
         });
       }
       entry.value = result.data;
+    }
+    this.unknown = droppedKeyPaths(
+      this.raw,
+      {
+        ...this.coreValue,
+        ...Object.fromEntries([...this.entries].map(([
+          plugin,
+          entry,
+        ]) => [
+          plugin,
+          entry.value,
+        ])),
+      },
+    ).map((path) => path.join('.'));
+    if (this.unknown.length > 0) {
+      logger.warn(
+        { unknownOptions: this.unknown },
+        'unknown config options; ignored',
+      );
     }
     this.finalized = true;
   }
