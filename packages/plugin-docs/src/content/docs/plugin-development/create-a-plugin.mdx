@@ -133,10 +133,10 @@ export const plugin: Plugin = {
   onStart(context) {
     const queue = context.store.slice<QueueState>('queue');
 
-    // Provide the channel queue:board, with the current number in its env.
+    // Provide the channel queue:board, with the current number in its variables.
     const provideChannels = () => {
       context.methods.channels.provide(context, [
-        { name: 'board', url: 'index.html', env: { number: queue.get().number } },
+        { name: 'board', url: 'index.html', variables: { number: queue.get().number } },
       ]);
     };
 
@@ -174,8 +174,8 @@ The channel shows this page. It receives the number through [`onChannelUpdate`](
 <div id="title">Now serving</div>
 <div id="number"></div>
 <script>
-  window.onChannelUpdate = ({ env }) => {
-    document.getElementById('number').textContent = env.number;
+  window.onChannelUpdate = ({ variables }) => {
+    document.getElementById('number').textContent = variables.number;
   };
 </script>
 ```
@@ -205,7 +205,7 @@ The channel shows this page. It receives the number through [`onChannelUpdate`](
 
 Run `queue:next` again. The number on the display changes without reloading the page.
 
-Without a renderer, `npx catode channels list` shows the channel and its current `env`.
+Without a renderer, `npx catode channels list` shows the channel and its current `variables`.
 
 ## How it works
 
@@ -223,7 +223,7 @@ Without a renderer, `npx catode channels list` shows the channel and its current
     <Arrow points={[[638, 183], [578, 183]]} kind="state" />
     <Box x={428} y={156} width={150} title="Subscription" notes={['provideChannels']} />
     <Arrow points={[[428, 183], [368, 183]]} kind="state" />
-    <Box x={218} y={156} width={150} kind="state" title="queue:board" notes={['channel with env']} />
+    <Box x={218} y={156} width={150} kind="state" title="queue:board" notes={['channel with variables']} />
     <Arrow points={[[218, 183], [158, 183]]} kind="state" />
     <Box x={8} y={156} width={150} title="Page" notes={['onChannelUpdate']} />
   </Drawing>

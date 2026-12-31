@@ -29,7 +29,7 @@ content-type: application/json
   "outputs:display": {
     "output": "main",
     "channel": "news",
-    "env": { "region": "zh" }
+    "variables": { "region": "zh" }
   }
 }`,
   },
@@ -55,12 +55,12 @@ authz.authorize(auth, {
     text: 'The registry checks the arguments against the command’s schema and calls the handler the outputs plugin registered. The handler makes sure the channel exists. An output only ever holds the channel’s name, never a copy of the channel.',
     lang: 'js',
     code: `// the handler of outputs:display, shortened
-handler: ({ output, channel, env }) => {
+handler: ({ output, channel, variables }) => {
   requireChannel(channel)
   context.bus.emit('outputs:displayed', {
     output,
     channel,
-    env,
+    variables,
   })
 }`,
   },
@@ -74,7 +74,7 @@ handler: ({ output, channel, env }) => {
 'outputs:displayed' {
   output: 'main',
   channel: 'news',
-  env: { region: 'zh' },
+  variables: { region: 'zh' },
 }`,
   },
   {
@@ -86,7 +86,7 @@ handler: ({ output, channel, env }) => {
     code: `{
   "main": {
     "channel": "news",
-    "env": { "region": "zh" }
+    "variables": { "region": "zh" }
   }
 }`,
   },
@@ -101,7 +101,7 @@ handler: ({ output, channel, env }) => {
   "payload": {
     "channels": { "news": { "url": "https://example.com" } },
     "outputs": {
-      "main": { "channel": "news", "env": { "region": "zh" } }
+      "main": { "channel": "news", "variables": { "region": "zh" } }
     },
     "layouts": {}
   }
@@ -114,7 +114,7 @@ handler: ({ output, channel, env }) => {
     text: 'The renderer finds every area that shows the output main and loads the new page. Until it has loaded, the area shows a loading screen. If the load fails, the area shows the error and the renderer tries again.',
     lang: 'js',
     code: `// in the page, once it has loaded:
-window.onChannelUpdate({ env: { region: 'zh' } })`,
+window.onChannelUpdate({ variables: { region: 'zh' } })`,
   },
 ];
 ---

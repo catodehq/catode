@@ -1,14 +1,14 @@
 ---
-/** A simulated clock channel. Shows how the env of a channel and an override are combined. */
-const channelEnv = { size: 'medium', color: 'white', background: 'navy' };
+/** A simulated clock channel. Shows how the variables of a channel and an override are combined. */
+const channelVariables = { size: 'medium', color: 'white', background: 'navy' };
 const buttons = [
-  { label: 'No override', env: undefined },
-  { label: 'Red background', env: { background: 'darkred' } },
-  { label: 'Large and yellow', env: { size: 'large', color: 'gold' } },
+  { label: 'No override', variables: undefined },
+  { label: 'Red background', variables: { background: 'darkred' } },
+  { label: 'Large and yellow', variables: { size: 'large', color: 'gold' } },
 ];
 ---
 
-<env-demo class="not-content" data-env={JSON.stringify(channelEnv)}>
+<variables-demo class="not-content" data-variables={JSON.stringify(channelVariables)}>
   <div class="stage">
     <div class="screen" role="img" aria-label="Simulated display with a clock"><span>10:42</span></div>
     <div class="values">
@@ -17,7 +17,7 @@ const buttons = [
         <thead><tr><th>Name</th><th>Value</th><th>From</th></tr></thead>
         <tbody>
           {
-            Object.entries(channelEnv).map(([name, value]) => (
+            Object.entries(channelVariables).map(([name, value]) => (
               <tr data-name={name}>
                 <td>{name}</td>
                 <td data-value>{value}</td>
@@ -32,8 +32,8 @@ const buttons = [
   </div>
   <div class="buttons" role="group" aria-label="Show the channel clock">
     {
-      buttons.map(({ label, env }, index) => (
-        <button type="button" data-override={JSON.stringify(env ?? {})} aria-pressed={index === 0 ? 'true' : 'false'}>
+      buttons.map(({ label, variables }, index) => (
+        <button type="button" data-override={JSON.stringify(variables ?? {})} aria-pressed={index === 0 ? 'true' : 'false'}>
           {label}
         </button>
       ))
@@ -43,65 +43,65 @@ const buttons = [
     <p>Command</p>
     <pre data-command></pre>
   </div>
-</env-demo>
+</variables-demo>
 
 <script>
-  type Env = Record<string, string>;
+  type Variables = Record<string, string>;
 
-  const SIZES: Env = { medium: '1', large: '1.7' };
+  const SIZES: Variables = { medium: '1', large: '1.7' };
 
-  class EnvDemo extends HTMLElement {
+  class VariablesDemo extends HTMLElement {
     private received = '';
 
     connectedCallback(): void {
-      const channelEnv = JSON.parse(this.dataset['env']!) as Env;
+      const channelVariables = JSON.parse(this.dataset['variables']!) as Variables;
       const buttons = this.querySelectorAll<HTMLElement>('[data-override]');
-      const show = (override: Env): void => {
-        const env = { ...channelEnv, ...override };
-        this.paint(env, override);
+      const show = (override: Variables): void => {
+        const variables = { ...channelVariables, ...override };
+        this.paint(variables, override);
         const status = this.querySelector('[role="status"]')!;
         if (this.received !== '') {
-          status.textContent = this.received === JSON.stringify(env)
+          status.textContent = this.received === JSON.stringify(variables)
             ? 'Same values: onChannelUpdate was not called.'
             : 'Values changed: onChannelUpdate was called.';
         }
-        this.received = JSON.stringify(env);
+        this.received = JSON.stringify(variables);
       };
       buttons.forEach((button) => {
         button.addEventListener('click', () => {
           buttons.forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
-          show(JSON.parse(button.dataset['override']!) as Env);
+          show(JSON.parse(button.dataset['override']!) as Variables);
         });
       });
       show({});
     }
 
-    private paint(env: Env, override: Env): void {
+    private paint(variables: Variables, override: Variables): void {
       const screen = this.querySelector<HTMLElement>('.screen')!;
-      screen.style.color = env['color']!;
-      screen.style.background = env['background']!;
-      screen.style.setProperty('--scale', SIZES[env['size']!]!);
+      screen.style.color = variables['color']!;
+      screen.style.background = variables['background']!;
+      screen.style.setProperty('--scale', SIZES[variables['size']!]!);
       this.querySelectorAll<HTMLElement>('[data-name]').forEach((row) => {
         const name = row.dataset['name']!;
-        row.querySelector('[data-value]')!.textContent = env[name]!;
+        row.querySelector('[data-value]')!.textContent = variables[name]!;
         row.querySelector('[data-from]')!.textContent = name in override ? 'override' : 'channel';
         row.classList.toggle('overridden', name in override);
       });
       const args = {
         output: 'main',
         channel: 'clock',
-        ...(Object.keys(override).length > 0 ? { env: override } : {}),
+        ...(Object.keys(override).length > 0 ? { variables: override } : {}),
       };
       this.querySelector('[data-command]')!.textContent
         = `catode command outputs:display '${JSON.stringify(args)}'`;
     }
   }
 
-  customElements.define('env-demo', EnvDemo);
+  customElements.define('variables-demo', VariablesDemo);
 </script>
 
 <style>
-  env-demo {
+  variables-demo {
     display: block;
     margin: 1.5rem 0 2rem;
     padding: 16px;

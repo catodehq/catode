@@ -39,7 +39,7 @@ it('shows the number on the board', async () => {
   await gateway.commands.execute(cmd('queue:next', {}));
 
   expect(gateway.store.slice('channels').get()).toMatchObject({
-    'queue:board': { env: { number: 1 } },
+    'queue:board': { variables: { number: 1 } },
   });
 });
 ```

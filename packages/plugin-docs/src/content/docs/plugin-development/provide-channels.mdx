@@ -5,7 +5,7 @@ description: Provide channels from a plugin and keep them up to date.
 
 A plugin can provide [channels](../../concepts/channels-outputs-layouts/). Users choose where and when a channel is displayed, like with the channels they create themselves.
 
-A channel can be any website, so its page only receives the values in its `env`. To show something regardless of what users have chosen, [extend the renderer](../extend-the-renderer/) with a layer instead.
+A channel can be any website, so its page only receives the `variables` of the channel. To show something regardless of what users have chosen, [extend the renderer](../extend-the-renderer/) with a layer instead.
 
 ## Add a channel
 
@@ -13,14 +13,14 @@ Add `channels` to `dependencies`, and provide the channels in `onStart`:
 
 ```ts
 context.methods.channels.provide(context, [
-  { name: 'board', url: 'index.html', env: { number: 8 } },
+  { name: 'board', url: 'index.html', variables: { number: 8 } },
   { name: 'website', url: 'https://example.com' },
 ]);
 ```
 
 A channel is available as `<plugin>:<name>`, here `queue:board` and `queue:website`. `url` is either a complete URL or the path of a file that the plugin [serves](../serve-files/).
 
-The other options are the same as for channels that users create, for example `env`, `css`, `script` and `interactive`. See [Customizing channels](../../concepts/customizing-channels/).
+The other options are the same as for channels that users create, for example `variables`, `css`, `script` and `interactive`. See [Customizing channels](../../concepts/customizing-channels/).
 
 A page with buttons can [run commands](../serve-files/#run-commands-from-a-page).
 
@@ -28,4 +28,4 @@ A page with buttons can [run commands](../serve-files/#run-commands-from-a-page)
 
 The list always contains all channels of the plugin. To change a channel, call `provide` again with the complete list. Channels that are missing from the new list are removed.
 
-If only `env` has changed, the page isn't reloaded. It receives the new values through `onChannelUpdate`. To keep a channel up to date, subscribe to the state and call `provide` on each change, as in [Create a plugin](../create-a-plugin/#write-the-plugin).
+If only the `variables` have changed, the page isn't reloaded. It receives the new values through `onChannelUpdate`. To keep a channel up to date, subscribe to the state and call `provide` on each change, as in [Create a plugin](../create-a-plugin/#write-the-plugin).
