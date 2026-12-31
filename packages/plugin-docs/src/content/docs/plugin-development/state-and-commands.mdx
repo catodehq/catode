@@ -114,7 +114,7 @@ number: 8
 | `channelRefSchema` | Name of a channel, also from another plugin |
 | `outputNameSchema`, `layoutNameSchema`, `areaNameSchema`, `rendererNameSchema` | Name of an output, a layout, an area or a renderer |
 | `nameSchema('desk name')` | Name for your own objects: lowercase letters, digits and single hyphens. The text is used in error messages. |
-| `intervalSchema` | Interval between 1 second and 24 days, for example `10m`. `durationMs` converts it to milliseconds. |
+| `intervalSchema` | Duration of at least 1 second, for example `10m`. `durationMs` converts it to milliseconds. |
 | `withDelay({ … })` | Object with your arguments and either `duration` or `until`. `resolveDelayMs` converts them to milliseconds. |
 | `withOptionalDelay({ … })` | The same, but `duration` and `until` can both be missing. See [Timers](../timers/#let-users-choose-the-time) for an example. |
 

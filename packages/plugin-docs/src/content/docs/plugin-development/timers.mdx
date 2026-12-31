@@ -8,7 +8,7 @@ A plugin can run its commands at a later time. Which way to use depends on when 
 | When | Use |
 |---|---|
 | Once, after a delay or at a specific time | [`context.scheduler`](#run-a-command-later) |
-| Repeatedly, for example every minute | [`setInterval`](#repeat-at-an-interval) |
+| Repeatedly, for example every minute | [`setIntervalEvery`](#repeat-at-an-interval) |
 | Every day at the same time | [`context.scheduler`](#repeat-every-day), with a command that schedules itself again |
 | At times that users choose | [Cron jobs](#let-users-create-a-schedule) |
 
@@ -56,7 +56,7 @@ context.commands.register({
 | Option | Description |
 |---|---|
 | `id` | Name of the timer. If a timer with this ID is already waiting, the new one replaces it. In the example, each call starts the hour again. |
-| `delayMs` | Delay in milliseconds, 24 days at most |
+| `delayMs` | Delay in milliseconds |
 | `command` | The command to run, created with `cmd` |
 | `persistence` | What happens [when the gateway restarts](#after-a-restart). The default is `memory`. |
 
@@ -126,14 +126,18 @@ npx catode command queue:reset '{"until":"18:00"}'
 
 ## Repeat at an interval
 
-For something that runs repeatedly while the gateway is running, use `setInterval` in `onStart`, and stop it with a [cleanup function](../plugin-structure/#clean-up). It can run any function, not only commands:
+For something that runs repeatedly while the gateway is running, use `setIntervalEvery` in `onStart`. It can run any function, not only commands:
 
 ```ts
+import { setIntervalEvery } from '@catode/catode';
+
 onStart(context) {
-  const interval = setInterval(() => refresh(context), 60_000);
-  context.onCleanup(() => clearInterval(interval));
+  const stop = setIntervalEvery(60_000, () => refresh(context));
+  context.onCleanup(stop);
 }
 ```
+
+The function runs for the first time after one interval. `setIntervalEvery` returns a function that stops it, which you can register as a [cleanup function](../plugin-structure/#clean-up).
 
 To let users set the interval in the configuration, use `intervalSchema` and `durationMs`:
 
@@ -141,9 +145,14 @@ To let users set the interval in the configuration, use `intervalSchema` and `du
 const configSchema = z.object({
   refresh: intervalSchema.default('1m'),
 });
-
-const interval = setInterval(() => refresh(context), durationMs(context.config.refresh));
 ```
+
+```ts
+const refreshMs = durationMs(context.config.refresh) ?? 60_000;
+context.onCleanup(setIntervalEvery(refreshMs, () => refresh(context)));
+```
+
+`setInterval` and `setTimeout` of Node.js also work, but only up to 24 days. With a longer time, they run immediately. `setIntervalEvery` doesn't have this limit. For a single run at a specific time, there is `setTimeoutAt(time, callback)`, which takes the time in milliseconds since 1970. Unlike the timers of the scheduler, both are lost when the gateway restarts.
 
 ## Repeat every day
 
