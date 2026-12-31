@@ -291,6 +291,16 @@ describe(
         );
 
         it(
+          'allows the $schema line an editor reads, as text',
+          () => {
+            const properties = new Config({ raw: {} }).describeJsonSchema().properties as Record<string, {
+              type?: string;
+            }>;
+            expect(properties['$schema']?.type).toBe('string');
+          },
+        );
+
+        it(
           'nested plugin objects also get additionalProperties: false',
           () => {
             const config = new Config({ raw: {} });

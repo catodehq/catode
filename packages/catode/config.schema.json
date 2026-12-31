@@ -2,6 +2,10 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "properties": {
+    "$schema": {
+      "description": "Path or URL of the JSON Schema of this file. Editors use it for completion and validation; catode ignores it.",
+      "type": "string"
+    },
     "data-dir": {
       "default": "./data",
       "type": "string"
