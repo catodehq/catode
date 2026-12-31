@@ -12,6 +12,7 @@ import {
   createTestHarness,
   removeTestDataDir,
 } from '@/core/testing';
+import type { SettingsHandle } from './types';
 
 const screenSettingsSchema = z.object({
   rotation: z.enum([
@@ -31,6 +32,25 @@ const buildHarness = (dataDir?: string): ReturnType<typeof createTestHarness> =>
         dataDir,
       }
     : { prefix: 'catode-settings-' });
+
+type Harness = Awaited<ReturnType<typeof createTestHarness>>;
+
+function screenSettingsOver(
+  harness: Harness,
+  stored: Record<string, unknown>,
+): SettingsHandle<ScreenSettings> {
+  harness.bus.emit(
+    'settings:changed',
+    {
+      plugin: 'screen',
+      previous: undefined,
+      next: stored,
+    },
+  );
+  return harness.settings
+    .forPlugin('screen')
+    .register<ScreenSettings>(screenSettingsSchema);
+}
 
 describe(
   'Settings',
@@ -117,6 +137,134 @@ describe(
           rotation: '0',
           defaultChannelId: '',
         });
+      },
+    );
+
+    describe(
+      'a patch with a key that names no setting',
+      () => {
+        it.each([
+          [
+            'with a value',
+            { rotaton: '90' },
+          ],
+          [
+            'that removes',
+            { rotaton: null },
+          ],
+        ])(
+          'is refused, %s, and nothing changes',
+          async (
+            _label,
+            patch,
+          ) => {
+            const harness = await buildHarness();
+            dataDir = harness.dataDir;
+            const handle = harness.settings
+              .forPlugin('screen')
+              .register<ScreenSettings>(screenSettingsSchema);
+            const changes: unknown[] = [];
+            harness.bus.on(
+              'settings:changed',
+              (change) => {
+                changes.push(change);
+              },
+            );
+
+            await expect(harness.settings.update(
+              'screen',
+              {
+                rotation: '180',
+                ...patch,
+              },
+            )).rejects.toMatchObject({
+              name: 'SettingsInvalidError',
+              kind: 'invalid',
+              message: expect.stringContaining('Unknown key: \'rotaton\'') as string,
+            });
+            expect(handle.get().rotation).toBe('0');
+            expect(changes).toEqual([]);
+          },
+        );
+
+        it(
+          'is refused inside a setting that is an object, and named with its path',
+          async () => {
+            const harness = await buildHarness();
+            dataDir = harness.dataDir;
+            const schema = z.object({ hours: z.object({ from: z.string().default('08:00') }).prefault({}) });
+            harness.settings.forPlugin('opening').register(schema);
+
+            await expect(harness.settings.update(
+              'opening',
+              { hours: { form: '09:00' } },
+            )).rejects.toMatchObject({
+              name: 'SettingsInvalidError',
+              message: expect.stringContaining('hours: Unknown key: \'form\'') as string,
+            });
+          },
+        );
+
+        it(
+          'is taken where the setting is a record, which has no fixed keys',
+          async () => {
+            const harness = await buildHarness();
+            dataDir = harness.dataDir;
+            const schema = z.object({
+              variables: z.record(
+                z.string(),
+                z.unknown(),
+              ).optional(),
+            });
+            const handle = harness.settings.forPlugin('lock').register<z.infer<typeof schema>>(schema);
+
+            await handle.update({ variables: { anything: 1 } });
+            expect(handle.get().variables).toEqual({ anything: 1 });
+          },
+        );
+
+        it(
+          'does not count a key the stored settings still hold from an older version of the plugin',
+          async () => {
+            const harness = await buildHarness();
+            dataDir = harness.dataDir;
+            const handle = screenSettingsOver(
+              harness,
+              {
+                rotation: '90',
+                brightness: 4,
+              },
+            );
+
+            await handle.update({ defaultChannelId: 'news' });
+            expect(handle.get()).toEqual({
+              rotation: '90',
+              defaultChannelId: 'news',
+            });
+          },
+        );
+      },
+    );
+
+    it(
+      'reads stored settings the same way every time: without a key the schema dropped, with the default of one it gained',
+      async () => {
+        const harness = await buildHarness();
+        dataDir = harness.dataDir;
+        const handle = screenSettingsOver(
+          harness,
+          {
+            rotation: '90',
+            brightness: 4,
+          },
+        );
+
+        const first = handle.get();
+        expect(first).toEqual({
+          rotation: '90',
+          defaultChannelId: '',
+        });
+        expect(handle.get()).toBe(first);
       },
     );
 
@@ -219,18 +367,10 @@ describe(
           'warn',
         );
 
-        harness.bus.emit(
-          'settings:changed',
-          {
-            plugin: 'screen',
-            previous: undefined,
-            next: { rotation: 'sideways' },
-          },
+        const handle = screenSettingsOver(
+          harness,
+          { rotation: 'sideways' },
         );
-
-        const handle = harness.settings
-          .forPlugin('screen')
-          .register<ScreenSettings>(screenSettingsSchema);
 
         expect(handle.get()).toEqual({
           rotation: '0',

@@ -3,6 +3,10 @@ import type { ZodType } from 'zod';
 import type { CommandRegistry } from '@/core/command';
 import type { EventBus } from '@/core/events';
 import type { Logger } from '@/core/logger';
+import {
+  parseStrictly,
+  unknownKeysIssue,
+} from '@/core/parseStrictly';
 import { applyPatch } from '@/core/patch';
 import { findReferences } from '@/core/reference';
 import { createReducer } from '@/core/storage';
@@ -11,7 +15,11 @@ import type {
   SliceHandle,
   Store,
 } from '@/core/storage';
-import { describeIssues } from '@/core/utils';
+import {
+  describeIssues,
+  inputJsonSchema,
+  isPlainObject,
+} from '@/core/utils';
 import { createError } from '@/lib/errors';
 import type {
   PluginSettingsApi,
@@ -24,7 +32,10 @@ const SLICE_NAME = 'settings';
 type Entry = {
   schema: ZodType<unknown>;
   defaults: unknown;
-  validated: unknown;
+  parsed: {
+    stored: unknown;
+    value: unknown;
+  } | undefined;
 };
 
 export type SettingsOptions = {
@@ -45,6 +56,37 @@ function invalidSettings(
     cause,
     metadata: { plugin },
   });
+}
+
+/**
+ * The keys of a patch that name no setting. Asked of the patch and not of the merged settings:
+ * a key that removes (`null`) leaves nothing behind to find there.
+ */
+function undeclaredKeys(
+  schema: ZodType<unknown>,
+  patch: Record<string, unknown>,
+): z.ZodError | undefined {
+  const {
+    properties,
+    additionalProperties,
+  } = inputJsonSchema(schema);
+  const takesAnyKey = additionalProperties !== undefined && additionalProperties !== false;
+  if (!isPlainObject(properties) || takesAnyKey) {
+    return undefined;
+  }
+  const keys = Object.keys(patch).filter((key) => patch[key] !== undefined && !Object.hasOwn(
+    properties,
+    key,
+  ));
+  return keys.length === 0
+    ? undefined
+    : new z.ZodError([
+        unknownKeysIssue(
+          keys,
+          [],
+          patch,
+        ),
+      ]);
 }
 
 function unknownSettings(plugin: string): Error {
@@ -133,12 +175,24 @@ export class Settings {
       throw unknownSettings(plugin);
     }
 
-    const previous = this.read<Record<string, unknown>>(plugin);
-    const merged = applyPatch(
-      previous,
+    const undeclared = undeclaredKeys(
+      entry.schema,
       patch,
     );
-    const result = entry.schema.safeParse(merged);
+    if (undeclared !== undefined) {
+      throw invalidSettings(
+        plugin,
+        undeclared,
+      );
+    }
+    const previous = this.read<Record<string, unknown>>(plugin);
+    const result = parseStrictly(
+      entry.schema,
+      applyPatch(
+        previous,
+        patch,
+      ),
+    );
     if (!result.success) {
       throw invalidSettings(
         plugin,
@@ -247,7 +301,7 @@ export class Settings {
         {
           schema: schema as ZodType<unknown>,
           defaults,
-          validated: undefined,
+          parsed: undefined,
         },
       );
     }
@@ -295,8 +349,8 @@ export class Settings {
     if (slot === undefined) {
       return entry.defaults as DeepReadonly<S>;
     }
-    if (entry.validated === slot) {
-      return slot as DeepReadonly<S>;
+    if (entry.parsed?.stored === slot) {
+      return entry.parsed.value as DeepReadonly<S>;
     }
 
     const result = entry.schema.safeParse(slot);
@@ -310,7 +364,10 @@ export class Settings {
       );
       return entry.defaults as DeepReadonly<S>;
     }
-    entry.validated = slot;
+    entry.parsed = {
+      stored: slot,
+      value: result.data,
+    };
     return result.data as DeepReadonly<S>;
   }
 }

@@ -856,6 +856,37 @@ describe(
         );
 
         it(
+          'PATCH with a setting that does not exist answers 400 and names it',
+          async () => {
+            const setup = await setupHarness();
+            harness = setup.harness;
+            api = setup.api;
+            harness.settings
+              .forPlugin('demo')
+              .register(z.object({ color: z.string().default('red') }));
+            const response = await api.inject({
+              method: 'PATCH',
+              url: '/api/v1/settings',
+              payload: { demo: { colour: 'blue' } },
+            });
+            expect(response.statusCode).toBe(400);
+            expect(response.json()).toMatchObject({
+              error: {
+                code: 'settings_invalid',
+                message: 'Invalid settings for \'demo\': Unknown key: \'colour\'',
+                issues: [
+                  {
+                    in: 'body',
+                    path: [],
+                    message: 'Unknown key: \'colour\'',
+                  },
+                ],
+              },
+            });
+          },
+        );
+
+        it(
           'PATCH for a plugin without settings returns 404',
           async () => {
             const setup = await setupHarness();
