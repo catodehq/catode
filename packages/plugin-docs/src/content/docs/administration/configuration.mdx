@@ -85,4 +85,10 @@ The gateway generates a JSON Schema that includes the options of all installed p
 
 ## Settings
 
-Some options can be changed while the gateway is running, for example the channel on the lock screen. These are called settings. You change them in the web UI or with the [`settings:set`](../../reference/commands/#settings:set) command, which requires the `admin` role. They are not part of the configuration file.
+Some options can be changed while the gateway is running, for example the channel on the lock screen. These are called settings. You change them in the web UI or with the [`settings:set`](../../reference/commands/#settings:set) command, which requires the `admin` role:
+
+```sh
+catode command settings:set '{"plugin":"lock","patch":{"channel":"clock"}}'
+```
+
+Settings are not part of the configuration file. The [plugin reference](../../reference/plugins/#lock) lists the settings of each built-in plugin.
