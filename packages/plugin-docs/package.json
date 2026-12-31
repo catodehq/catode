@@ -1,6 +1,6 @@
 {
   "name": "@catode/plugin-docs",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "The documentation of catode, as a plugin that serves it without an internet connection",
   "license": "MIT",
   "homepage": "https://catode.cloudflare3438.workers.dev/",
