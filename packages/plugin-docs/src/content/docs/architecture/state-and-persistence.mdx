@@ -77,3 +77,5 @@ At startup, the gateway reads each file, migrates it if it was saved by an older
 </Figure>
 
 If a file is invalid, the gateway renames it to `<slice>.json.invalid`, logs an error and starts this slice with its default values. Other slices are not affected.
+
+This also happens if a newer version of the plugin saved the file, for example after you go back to an older version. To restore the state after you update the plugin again, stop the gateway and rename the file back to `<slice>.json`.

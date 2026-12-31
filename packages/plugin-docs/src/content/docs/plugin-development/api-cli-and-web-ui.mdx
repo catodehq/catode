@@ -200,6 +200,8 @@ const queueServer: Tool = {
 
 This adds the subcommands `install`, `uninstall`, `start`, `stop`, `restart`, `status` and `logs`, for example `catode queue-server install`. The [web UI](https://github.com/catodehq/catode/tree/main/packages/plugin-webui) and the renderer are plugins that work this way.
 
+These subcommands only work in an installation made by the [installer](../../getting-started/installation/). With `npx catode`, start the program itself, for example `npx catode queue-server`.
+
 To read the configuration in a tool, build the app without starting it:
 
 ```ts

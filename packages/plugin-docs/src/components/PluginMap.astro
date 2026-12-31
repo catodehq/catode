@@ -5,9 +5,14 @@
  */
 import InlineCode from './InlineCode.astro';
 import { reference } from '@/reference';
+import { fieldsOf } from '@/reference/fields';
 import { pluginGroups } from '@/reference/pluginNotes';
 
 const pluginNamed = (name: string) => reference.plugins.find((plugin) => plugin.name === name)!;
+const settingsOf = (name: string) => {
+  const schema = reference.settings[name];
+  return schema === undefined ? [] : fieldsOf(schema);
+};
 const configured = new Set(Object.keys(reference.config.properties ?? {}));
 ---
 
@@ -34,6 +39,7 @@ const configured = new Set(Object.keys(reference.config.properties ?? {}));
       pluginGroups.flatMap((group) =>
         Object.entries(group.plugins).map(([name, notes]) => {
           const plugin = pluginNamed(name);
+          const settings = settingsOf(name);
           return (
             <section id={name}>
               <h2>{name}</h2>
@@ -96,6 +102,19 @@ const configured = new Set(Object.keys(reference.config.properties ?? {}));
                     <dd>
                       {[...new Set([...plugin.resources, ...plugin.tools].map((tool) => tool.name))].map((tool) => (
                         <span class="tag">catode {tool}</span>
+                      ))}
+                    </dd>
+                  </>
+                )}
+                {settings.length > 0 && (
+                  <>
+                    <dt>Settings</dt>
+                    <dd>
+                      {settings.map((setting) => (
+                        <span class="tag">
+                          {setting.path}
+                          {setting.description !== undefined && <small>{setting.description}</small>}
+                        </span>
                       ))}
                     </dd>
                   </>

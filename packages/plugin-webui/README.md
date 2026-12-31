@@ -45,6 +45,7 @@ and one page per operator-facing resource:
 | Channels  | `/channels` reads, `/managed-channels` writes                     | Create / edit / delete your own (script, CSS, variables as YAML); channels a plugin provides are listed under its name, read-only |
 | Outputs   | `/outputs` reads, `PUT /outputs/:name/channel`, `POST /commands`  | See what an output shows (channel, each variable marked as override or channel default); display or flash a channel on it with override variables, clear, reload the page, cancel flash |
 | Layouts   | `/layouts` CRUD, `GET /outputs`                                   | Create / edit / delete; area cards beside a live preview (above them when the pane is narrow); an area's output is typed or picked from the known outputs; show/hide |
+| Scripts   | `/scripts` CRUD, `POST /scripts/:name/run` and `/stop`            | Create / edit / delete; run; stop                                               |
 | Cron      | `/cron` CRUD, `POST /commands` → `cron:fire`                      | Create / edit / delete; enable/disable; fire now                                |
 | Webhooks  | `/webhooks` CRUD, `POST /webhooks/:name/trigger`                  | Create / edit / delete; enable/disable; trigger; shows the trigger URL          |
 | Settings  | `GET /settings`, `PATCH /settings`                                | Per-plugin form generated from the settings JSON Schema (see below)            |
@@ -53,10 +54,12 @@ Every list section is the same 3-column shape (nav | list | detail) built on
 [ResourceListLayout](src/components/listEditor/ResourceListLayout.tsx) +
 [createResourceContext](src/lib/resourceContext.ts): the list column owns a
 live resource and exposes `{ list }` through context; detail/create
-routes render into the third column. Cron and Webhooks share
-[AutomationForm](src/routes/automation/AutomationForm.tsx) — a webhook is a cron
-with a request instead of a clock. Commands are edited as YAML single-key
-mappings (`scripts:run: { name: … }`).
+routes render into the third column. Channels, Scripts, Cron and Webhooks
+share the generic routes in [src/routes/resource](src/routes/resource/): the
+gateway lists every resource whose plugin declares a `page`, and the list, the
+form and the action buttons are built from its description. An installed plugin
+gets a page in the same way. Commands are edited as YAML single-key mappings
+(`scripts:run: { name: … }`).
 
 Settings forms are generated at runtime by
 [SchemaForm](src/components/schemaForm/SchemaForm.tsx) from the JSON Schema the
