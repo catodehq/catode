@@ -861,7 +861,6 @@ describe(
             const setup = await setupHarness();
             harness = setup.harness;
             api = setup.api;
-            const { z } = await import('zod');
             harness.settings
               .forPlugin('demo')
               .register(z.object({ color: z.string().default('red') }));

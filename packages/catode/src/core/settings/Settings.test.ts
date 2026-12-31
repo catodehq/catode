@@ -12,6 +12,7 @@ import {
   createTestHarness,
   removeTestDataDir,
 } from '@/core/testing';
+import type { SettingsHandle } from './types';
 
 const screenSettingsSchema = z.object({
   rotation: z.enum([
@@ -31,6 +32,25 @@ const buildHarness = (dataDir?: string): ReturnType<typeof createTestHarness> =>
         dataDir,
       }
     : { prefix: 'catode-settings-' });
+
+type Harness = Awaited<ReturnType<typeof createTestHarness>>;
+
+function screenSettingsOver(
+  harness: Harness,
+  stored: Record<string, unknown>,
+): SettingsHandle<ScreenSettings> {
+  harness.bus.emit(
+    'settings:changed',
+    {
+      plugin: 'screen',
+      previous: undefined,
+      next: stored,
+    },
+  );
+  return harness.settings
+    .forPlugin('screen')
+    .register<ScreenSettings>(screenSettingsSchema);
+}
 
 describe(
   'Settings',
@@ -208,20 +228,13 @@ describe(
           async () => {
             const harness = await buildHarness();
             dataDir = harness.dataDir;
-            harness.bus.emit(
-              'settings:changed',
+            const handle = screenSettingsOver(
+              harness,
               {
-                plugin: 'screen',
-                previous: undefined,
-                next: {
-                  rotation: '90',
-                  brightness: 4,
-                },
+                rotation: '90',
+                brightness: 4,
               },
             );
-            const handle = harness.settings
-              .forPlugin('screen')
-              .register<ScreenSettings>(screenSettingsSchema);
 
             await handle.update({ defaultChannelId: 'news' });
             expect(handle.get()).toEqual({
@@ -238,20 +251,13 @@ describe(
       async () => {
         const harness = await buildHarness();
         dataDir = harness.dataDir;
-        harness.bus.emit(
-          'settings:changed',
+        const handle = screenSettingsOver(
+          harness,
           {
-            plugin: 'screen',
-            previous: undefined,
-            next: {
-              rotation: '90',
-              brightness: 4,
-            },
+            rotation: '90',
+            brightness: 4,
           },
         );
-        const handle = harness.settings
-          .forPlugin('screen')
-          .register<ScreenSettings>(screenSettingsSchema);
 
         const first = handle.get();
         expect(first).toEqual({
@@ -361,18 +367,10 @@ describe(
           'warn',
         );
 
-        harness.bus.emit(
-          'settings:changed',
-          {
-            plugin: 'screen',
-            previous: undefined,
-            next: { rotation: 'sideways' },
-          },
+        const handle = screenSettingsOver(
+          harness,
+          { rotation: 'sideways' },
         );
-
-        const handle = harness.settings
-          .forPlugin('screen')
-          .register<ScreenSettings>(screenSettingsSchema);
 
         expect(handle.get()).toEqual({
           rotation: '0',
