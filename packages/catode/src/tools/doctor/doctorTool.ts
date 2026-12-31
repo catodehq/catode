@@ -133,6 +133,12 @@ export async function runDoctor(
       status: 'pass',
       message: `Plugin config slices valid (${String(ctx.plugins.length)} plugins)`,
     });
+    checks.push(...app.config.unknownOptions().map((option): DoctorCheck => ({
+      name: `config-option:${option}`,
+      status: 'warn',
+      message: `Unknown option '${option}' in the config: neither catode nor a loaded plugin reads it, so it has `
+        + 'no effect',
+    })));
   } catch (error) {
     checks.push({
       name: 'plugin-config',

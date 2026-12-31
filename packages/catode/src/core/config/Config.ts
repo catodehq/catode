@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { ZodType } from 'zod';
 import type { Logger } from '@/core/logger';
+import { droppedKeyPaths } from '@/core/parseStrictly';
 import type { DeepReadonly } from '@/core/storage';
 import { createError } from '@/lib/errors';
 import { buildJsonSchema } from './buildJsonSchema.ts';
@@ -20,11 +21,14 @@ export class Config {
   private readonly raw: Record<string, unknown>;
   private readonly entries = new Map<string, Entry>();
   private readonly coreValue: DeepReadonly<CoreConfig>;
+  private readonly unknownInCore: string[];
+  private unknown: readonly string[] = [];
   private finalized = false;
 
   constructor(options: ConfigOptions) {
     this.raw = toRecord(options.raw);
-    const coreResult = coreConfigSchema.safeParse(stripPluginSlices(this.raw));
+    const rawCore = stripPluginSlices(this.raw);
+    const coreResult = coreConfigSchema.safeParse(rawCore);
     if (!coreResult.success) {
       throw createError({
         name: 'CoreConfigInvalidError',
@@ -34,6 +38,10 @@ export class Config {
       });
     }
     this.coreValue = coreResult.data as DeepReadonly<CoreConfig>;
+    this.unknownInCore = optionsDroppedFrom(
+      rawCore,
+      coreResult.data,
+    );
   }
 
   core(): DeepReadonly<CoreConfig> {
@@ -73,6 +81,14 @@ export class Config {
     return [...this.entries.keys()];
   }
 
+  /**
+   * The options the config holds that nothing reads, each as a dotted path (`foo`, `rest-api.prt`).
+   * Empty until `finalize` has run.
+   */
+  unknownOptions(): readonly string[] {
+    return this.unknown;
+  }
+
   finalize(logger: Logger): void {
     if (this.finalized) {
       return;
@@ -81,13 +97,7 @@ export class Config {
       ...CORE_KEYS,
       ...this.entries.keys(),
     ]);
-    const unknownKeys = Object.keys(this.raw).filter((key) => !knownKeys.has(key));
-    if (unknownKeys.length > 0) {
-      logger.warn(
-        { unknownKeys },
-        'unknown top-level config keys; ignored',
-      );
-    }
+    const unknownInSlices: string[] = [];
     for (const [
       plugin,
       entry,
@@ -105,6 +115,22 @@ export class Config {
         });
       }
       entry.value = result.data;
+      unknownInSlices.push(...optionsDroppedFrom(
+        rawSlice,
+        result.data,
+        plugin,
+      ));
+    }
+    this.unknown = [
+      ...Object.keys(this.raw).filter((key) => !knownKeys.has(key)),
+      ...this.unknownInCore,
+      ...unknownInSlices,
+    ];
+    if (this.unknown.length > 0) {
+      logger.warn(
+        { unknownOptions: this.unknown },
+        'unknown config options; ignored',
+      );
     }
     this.finalized = true;
   }
@@ -144,6 +170,20 @@ const CORE_KEYS: ReadonlySet<string> = new Set([
   'name',
   'plugins-dir',
 ]);
+
+function optionsDroppedFrom(
+  raw: unknown,
+  parsed: unknown,
+  section?: string,
+): string[] {
+  return droppedKeyPaths(
+    raw,
+    parsed,
+  ).map((path) => [
+    ...(section === undefined ? [] : [section]),
+    ...path,
+  ].join('.'));
+}
 
 function stripPluginSlices(raw: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(raw).filter(([key]) => CORE_KEYS.has(key)));

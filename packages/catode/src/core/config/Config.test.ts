@@ -208,7 +208,7 @@ describe(
     );
 
     describe(
-      'unknown top-level keys',
+      'options nothing reads',
       () => {
         it(
           'warns but does not throw',
@@ -232,11 +232,72 @@ describe(
             config.finalize(logger);
             expect(warn).toHaveBeenCalledOnce();
             const args = warn.mock.calls[0]!;
-            const ctx = args[0] as { unknownKeys: string[] };
-            expect(ctx.unknownKeys).toEqual([
+            const ctx = args[0] as { unknownOptions: string[] };
+            expect(ctx.unknownOptions).toEqual([
               'unknown-plugin',
               'another-typo',
             ]);
+          },
+        );
+
+        it(
+          'names an option that a section does not have, with its section, and still reads the section',
+          () => {
+            const warn = vi.fn();
+            const logger = {
+              ...silentLogger,
+              warn,
+            } as unknown as Parameters<Config['finalize']>[0];
+            const config = new Config({
+              raw: {
+                'data-dir': './x',
+                logger: {
+                  level: 'info',
+                  levl: 'debug',
+                },
+                foo: {},
+                'rest-api': {
+                  prt: 8080,
+                  host: '0.0.0.0',
+                  tls: {
+                    cert: './cert.pem',
+                    kee: './key.pem',
+                  },
+                  labels: { anything: 'goes' },
+                },
+              },
+            });
+            config.registerPluginSchema(
+              'rest-api',
+              z.object({
+                port: z.number().default(5040),
+                host: z.string().default('127.0.0.1'),
+                tls: z.object({ cert: z.string().optional() }).default({}),
+                labels: z.record(
+                  z.string(),
+                  z.string(),
+                ).default({}),
+              }),
+            );
+            expect(config.unknownOptions()).toEqual([]);
+            config.finalize(logger);
+            const unknownOptions = [
+              'foo',
+              'logger.levl',
+              'rest-api.prt',
+              'rest-api.tls.kee',
+            ];
+            expect(config.unknownOptions()).toEqual(unknownOptions);
+            expect(warn).toHaveBeenCalledExactlyOnceWith(
+              { unknownOptions },
+              'unknown config options; ignored',
+            );
+            expect(config.getPluginValue('rest-api')).toEqual({
+              port: 5040,
+              host: '0.0.0.0',
+              tls: { cert: './cert.pem' },
+              labels: { anything: 'goes' },
+            });
           },
         );
 

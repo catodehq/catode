@@ -130,6 +130,39 @@ describe(
     );
 
     it(
+      'warns of each option in the config that nothing reads, and still exits 0',
+      async () => {
+        const fooPlugin: Plugin = {
+          name: 'foo',
+          configSchema: z.object({ port: z.number().default(8080) }),
+        };
+
+        const result = await runDoctor(buildCtx(
+          [fooPlugin],
+          {
+            'data-dir': dataDir,
+            foo: { prt: 9090 },
+            bar: {},
+          },
+        ));
+
+        expect(result.exitCode).toBe(0);
+        expect(result.checks.filter((check) => check.name.startsWith('config-option:'))).toEqual([
+          {
+            name: 'config-option:bar',
+            status: 'warn',
+            message: expect.stringContaining('\'bar\'') as string,
+          },
+          {
+            name: 'config-option:foo.prt',
+            status: 'warn',
+            message: expect.stringContaining('\'foo.prt\'') as string,
+          },
+        ]);
+      },
+    );
+
+    it(
       'warns about a plugin the last gateway start left out, and not about one that is gone since',
       async () => {
         await recordPluginStartFailures(
