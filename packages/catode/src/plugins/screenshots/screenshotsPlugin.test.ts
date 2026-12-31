@@ -837,6 +837,7 @@ describe(
   () => {
     const MINUTE = 60_000;
     const HOUR = 60 * MINUTE;
+    const DAY = 24 * HOUR;
 
     let harness: TestHarness;
     let manager: PluginManager;
@@ -894,8 +895,9 @@ describe(
     beforeEach(() => {
       vi.useFakeTimers({
         toFake: [
-          'setInterval',
-          'clearInterval',
+          'setTimeout',
+          'clearTimeout',
+          'Date',
         ],
       });
     });
@@ -929,6 +931,22 @@ describe(
         expect(requests.count).toBe(1);
         await vi.advanceTimersByTimeAsync(20 * MINUTE);
         expect(requests.count).toBe(3);
+      },
+    );
+
+    it(
+      'asks for a capture once per interval when the interval is 30 days',
+      async () => {
+        await start({ capture: { every: '30d' } });
+        const requests = countRequests();
+        await manager.startAll();
+
+        await vi.advanceTimersByTimeAsync(30 * DAY - 1);
+        expect(requests.count).toBe(0);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(requests.count).toBe(1);
+        await vi.advanceTimersByTimeAsync(30 * DAY);
+        expect(requests.count).toBe(2);
       },
     );
 
@@ -1087,12 +1105,18 @@ describe(
     it.each([
       '10',
       '500ms',
-      '30d',
       'often',
     ])(
       'refuses the interval %s',
       (every) => {
-        expect(issuesOf({ capture: { every } })).toEqual(['capture.every: must be a duration between 1 second and 24 days (e.g. "10m", "6h")']);
+        expect(issuesOf({ capture: { every } })).toEqual(['capture.every: must be a duration of at least 1 second (e.g. "10m", "6h")']);
+      },
+    );
+
+    it(
+      'accepts an interval longer than the longest timer of Node.js',
+      () => {
+        expect(issuesOf({ capture: { every: '30d' } })).toEqual([]);
       },
     );
 
