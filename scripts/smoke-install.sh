@@ -14,6 +14,10 @@ trap 'rm -rf "$home"' EXIT
 export HOME="$home"
 export CATODE_HOME="$home/catode"
 
+# What npm sets for a script it runs. An installation reads neither this variable nor the file.
+printf 'registry=http://127.0.0.1:9/\n' > "$home/.npmrc"
+export npm_config_userconfig="$home/.npmrc"
+
 CATODE_PACKAGE="$catode_package" sh "$repo/install.sh"
 catode="$CATODE_HOME/bin/catode"
 

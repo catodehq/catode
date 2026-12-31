@@ -19,19 +19,26 @@ export type NpmInvocation = {
 // sharp compiles from source when the system has libvips, which needs a toolchain the box may not have.
 const PREBUILT_ONLY = { SHARP_IGNORE_GLOBAL_LIBVIPS: '1' };
 
-const USERCONFIG_VARIABLE = /^npm_config_userconfig$/iu;
+const isUserconfigVariable = (name: string): boolean => name.toLowerCase() === 'npm_config_userconfig';
 
 export const installationNpmrc = (home: string): string => join(
   home,
   'npmrc',
 );
 
-/** An installation has its own npm settings file, and the account's `~/.npmrc` is not read. */
-function ownSettings(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+/**
+ * An installation has its own npm settings file and reads no other. The variable is replaced
+ * and not kept: npm sets it to `~/.npmrc` for every script it runs.
+ */
+function withOwnSettings(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const home = catodeHome(env);
-  return home === undefined || Object.keys(env).some((name) => USERCONFIG_VARIABLE.test(name))
-    ? {}
-    : { NPM_CONFIG_USERCONFIG: installationNpmrc(home) };
+  if (home === undefined) {
+    return env;
+  }
+  return {
+    ...Object.fromEntries(Object.entries(env).filter(([name]) => !isUserconfigVariable(name))),
+    NPM_CONFIG_USERCONFIG: installationNpmrc(home),
+  };
 }
 
 /**
@@ -56,8 +63,7 @@ export async function resolveNpm(
   // Install scripts of a plugin's dependencies run `node`; it has to be this one.
   const env = {
     ...PREBUILT_ONLY,
-    ...ownSettings(processEnv),
-    ...processEnv,
+    ...withOwnSettings(processEnv),
     PATH: [
       nodeDir,
       processEnv['PATH'] ?? '',
