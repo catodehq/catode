@@ -369,15 +369,10 @@ export function ChannelView(props: Props) {
         sendVariablesToShownPage();
         return;
       }
-      const hasItsWebview = name === wantedName && name === currentName;
       wantedName = name;
       wantedUrl = url;
       clearTimeout(retryTimer);
       failuresInARow = 0;
-      if (hasItsWebview) {
-        navigate(props.channel);
-        return;
-      }
       show(props.channel);
     },
     { defer: true },
