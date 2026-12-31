@@ -69,7 +69,7 @@ The other plugin has your package in its `devDependencies` and imports the types
 import type {} from 'catode-plugin-queue';
 ```
 
-TypeScript then knows, for example, `context.methods.queue.currentNumber()` and the command `queue:next`. The import only affects the types. The other plugin also needs `queue` in its [`dependencies`](../plugin-structure/#use-other-plugins).
+TypeScript then knows, for example, `context.methods.queue.currentNumber()` and the command `queue:next`. The import only affects the types. The other plugin also needs `queue` in its [`dependencies`](../use-other-plugins/#add-the-dependency).
 
 ## Supported versions of Catode
 
