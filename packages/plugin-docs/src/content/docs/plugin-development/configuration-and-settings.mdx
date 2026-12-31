@@ -124,6 +124,8 @@ The web UI shows a form for the settings of each plugin. Clients can also use th
 npx catode command settings:set '{"plugin":"queue","patch":{"title":"Next, please"}}'
 ```
 
+The command fails if a value is invalid or the setting doesn't exist.
+
 To react to a change, subscribe to it. If `provideChannels` adds the title to the `variables` of the channel, this updates the page when the title changes:
 
 ```ts

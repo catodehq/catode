@@ -28,4 +28,4 @@ A page with buttons can [run commands](../serve-files/#run-commands-from-a-page)
 
 The list always contains all channels of the plugin. To change a channel, call `provide` again with the complete list. Channels that are missing from the new list are removed.
 
-If only the `variables` have changed, the page isn't reloaded. It receives the new values through `onChannelUpdate`. To keep a channel up to date, subscribe to the state and call `provide` on each change, as in [Create a plugin](../create-a-plugin/#write-the-plugin).
+If only the `variables` have changed, the page isn't reloaded. It receives the new values through `onChannelUpdate`. If the `url` has changed, the new page is loaded. To keep a channel up to date, subscribe to the state and call `provide` on each change, as in [Create a plugin](../create-a-plugin/#write-the-plugin).

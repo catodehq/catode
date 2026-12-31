@@ -28,7 +28,15 @@ If a value is invalid, the gateway doesn't start and the error message names the
 catode doctor
 ```
 
-Names that don't exist, for example because of a typo, are ignored. The gateway logs a warning if this is the name of a section, but not if it is an option within a section. [Editor support](#editor-support) helps you to find such mistakes.
+Options that don't exist, for example because of a typo, have no effect. The gateway starts anyway and logs a warning. `catode doctor` shows them too:
+
+```console
+$ catode doctor
+…
+⚠ Unknown option 'rest-api.prt' in the config: neither catode nor a loaded plugin reads it, so it has no effect
+```
+
+The options of a plugin that isn't loaded are also reported as unknown.
 
 ## Command-line flags
 
