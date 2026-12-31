@@ -42,6 +42,9 @@ const registerSinkCommand = (
   });
 };
 
+const BASE_TIME = 1_700_000_000_000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 describe(
   'Scheduler',
   () => {
@@ -84,6 +87,64 @@ describe(
             await vi.advanceTimersByTimeAsync(500);
             expect(spy).toHaveBeenCalledOnce();
             expect(spy).toHaveBeenCalledWith({ value: 42 });
+          },
+        );
+
+        it(
+          'fires a command that is due in more than 24.8 days when it is due',
+          async () => {
+            vi.useFakeTimers({ now: BASE_TIME });
+            const harness = await setup();
+            dataDir = harness.dataDir;
+            const spy = vi.fn();
+            registerSinkCommand(
+              harness,
+              'test:sink',
+              spy,
+            );
+
+            harness.scheduler.scheduleOnce({
+              id: 'far',
+              delayMs: 30 * DAY_MS,
+              command: { 'test:sink': { value: 30 } },
+            });
+            await vi.advanceTimersByTimeAsync(1_000);
+            expect(spy).not.toHaveBeenCalled();
+
+            await vi.advanceTimersByTimeAsync(30 * DAY_MS - 2_000);
+            expect(spy).not.toHaveBeenCalled();
+            expect(harness.scheduler.has('far')).toBe(true);
+            expect(harness.store.slice<SchedulerState>(SLICE_NAME).get().far?.fireAt).toBe(BASE_TIME + 30 * DAY_MS);
+
+            await vi.advanceTimersByTimeAsync(1_000);
+            expect(spy).toHaveBeenCalledExactlyOnceWith({ value: 30 });
+            expect(harness.scheduler.has('far')).toBe(false);
+          },
+        );
+
+        it(
+          'cancels a command that is due in more than 24.8 days after the first wait',
+          async () => {
+            vi.useFakeTimers({ now: BASE_TIME });
+            const harness = await setup();
+            dataDir = harness.dataDir;
+            const spy = vi.fn();
+            registerSinkCommand(
+              harness,
+              'test:sink',
+              spy,
+            );
+
+            harness.scheduler.scheduleOnce({
+              id: 'far',
+              delayMs: 60 * DAY_MS,
+              command: { 'test:sink': {} },
+            });
+            await vi.advanceTimersByTimeAsync(30 * DAY_MS);
+            harness.scheduler.cancel('far');
+            await vi.advanceTimersByTimeAsync(60 * DAY_MS);
+            expect(spy).not.toHaveBeenCalled();
+            expect(harness.scheduler.has('far')).toBe(false);
           },
         );
 
@@ -227,8 +288,6 @@ describe(
     describe(
       'persistence',
       () => {
-        const BASE_TIME = 1_700_000_000_000;
-
         it(
           'memory entries are dropped on rehydrate',
           async () => {
@@ -304,6 +363,46 @@ describe(
             await vi.advanceTimersByTimeAsync(1_000);
             expect(sinkSpy).toHaveBeenCalledOnce();
             expect(sinkSpy).toHaveBeenCalledWith({ tag: 'restart-survivor' });
+          },
+        );
+
+        it(
+          'persistent entries that are due in more than 24.8 days fire when they are due after a restart',
+          async () => {
+            vi.useFakeTimers({ now: BASE_TIME });
+            const first = await setup();
+            dataDir = first.dataDir;
+            registerSinkCommand(
+              first,
+              'test:sink',
+              () => undefined,
+            );
+            first.scheduler.scheduleOnce({
+              id: 'far',
+              delayMs: 40 * DAY_MS,
+              command: { 'test:sink': { tag: 'far' } },
+              persistence: 'persistent',
+            });
+            await first.store.flush();
+            first.scheduler.stop();
+
+            const second = await setup({ dataDir: first.dataDir });
+            const sinkSpy = vi.fn();
+            registerSinkCommand(
+              second,
+              'test:sink',
+              sinkSpy,
+            );
+            await second.store.rehydrate();
+            vi.setSystemTime(BASE_TIME + 5 * DAY_MS);
+            second.scheduler.rehydrate();
+
+            await vi.advanceTimersByTimeAsync(1_000);
+            expect(sinkSpy).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(35 * DAY_MS - 2_000);
+            expect(sinkSpy).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(1_000);
+            expect(sinkSpy).toHaveBeenCalledExactlyOnceWith({ tag: 'far' });
           },
         );
 

@@ -238,6 +238,7 @@ export {
 export {
   describeIssues,
   issueMessage,
+  setTimeoutAt,
 } from './core/utils';
 export type {
   AppError,

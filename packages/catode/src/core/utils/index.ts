@@ -3,6 +3,7 @@ export {
   isTimeoutError,
   runWithTimeout,
 } from './runWithTimeout';
+export { setTimeoutAt } from './setTimeoutAt';
 
 export function countOf(
   count: number,

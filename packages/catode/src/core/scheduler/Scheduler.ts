@@ -7,6 +7,7 @@ import type {
   SliceHandle,
   Store,
 } from '@/core/storage';
+import { setTimeoutAt } from '@/core/utils';
 import type {
   ScheduleOnceOptions,
   ScheduledTimer,
@@ -44,7 +45,7 @@ export class Scheduler implements SchedulerApi {
   private readonly commands: CommandRegistry;
   private readonly logger: Logger;
   private readonly slice: SliceHandle<SchedulerState>;
-  private readonly timers = new Map<string, NodeJS.Timeout>();
+  private readonly timers = new Map<string, () => void>();
 
   constructor(options: SchedulerOptions) {
     this.bus = options.bus;
@@ -107,7 +108,7 @@ export class Scheduler implements SchedulerApi {
     );
     this.armTimer(
       id,
-      delayMs,
+      fireAt,
     );
   }
 
@@ -145,8 +146,8 @@ export class Scheduler implements SchedulerApi {
   }
 
   stop(): void {
-    for (const handle of this.timers.values()) {
-      clearTimeout(handle);
+    for (const clear of this.timers.values()) {
+      clear();
     }
     this.timers.clear();
   }
@@ -190,11 +191,10 @@ export class Scheduler implements SchedulerApi {
       return;
     }
 
-    const remaining = entry.fireAt - now;
-    if (remaining > 0) {
+    if (entry.fireAt > now) {
       this.armTimer(
         id,
-        remaining,
+        entry.fireAt,
       );
       return;
     }
@@ -211,27 +211,20 @@ export class Scheduler implements SchedulerApi {
 
   private armTimer(
     id: string,
-    delayMs: number,
+    fireAt: number,
   ): void {
-    const handle = setTimeout(
-      () => this.fire(id),
-      Math.max(
-        0,
-        delayMs,
-      ),
-    );
     this.timers.set(
       id,
-      handle,
+      setTimeoutAt(
+        fireAt,
+        () => this.fire(id),
+      ),
     );
   }
 
   private clearTimer(id: string): void {
-    const handle = this.timers.get(id);
-    if (handle !== undefined) {
-      clearTimeout(handle);
-      this.timers.delete(id);
-    }
+    this.timers.get(id)?.();
+    this.timers.delete(id);
   }
 
   private fire(id: string): void {
