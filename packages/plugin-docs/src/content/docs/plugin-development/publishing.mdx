@@ -75,11 +75,11 @@ TypeScript then knows, for example, `context.methods.queue.currentNumber()` and 
 
 The gateway checks the peer dependency when the plugin is installed and at every start. If its version isn't in the range, the plugin is not loaded.
 
-While the version of Catode is below 1.0, each minor release can change the plugin API. Use a range such as `~0.6.0`, which allows 0.6.0 and all later patch releases. After you have tested the plugin with a new minor release, extend the range:
+While the version of Catode is below 1.0, each minor release can change the plugin API. Use a range such as `~0.7.0`, which allows 0.7.0 and all later patch releases. After you have tested the plugin with a new minor release, extend the range:
 
 ```json
 "peerDependencies": {
-  "@catode/catode": "~0.6.0 || ~0.7.0"
+  "@catode/catode": "~0.7.0 || ~0.8.0"
 }
 ```
 
