@@ -1,4 +1,3 @@
-import { cmd } from '@/core/command';
 import type { CommandDefinition } from '@/core/command';
 import type { HttpServer } from '@/core/http';
 import type { PluginContext } from '@/core/plugin';
@@ -122,10 +121,10 @@ export function mountResource(
         reply,
       ) => {
         const body = request.body as Record<string, unknown>;
-        await context.commands.execute(cmd(
+        await context.commands.execute(
           createCommand,
           body,
-        ));
+        );
         reply.code(201);
         return record()[String(body[key])];
       },
@@ -152,13 +151,13 @@ export function mountResource(
         reply,
       ) => {
         const id = idOf(request.params);
-        await context.commands.execute(cmd(
+        await context.commands.execute(
           updateCommand,
           {
             [key]: id,
             patch: request.body,
           },
-        ));
+        );
         reply.code(200); // PATCH updates an existing entity, not creates one — 200, not 204.
         return record()[id];
       },
@@ -181,13 +180,13 @@ export function mountResource(
         reply,
       ) => {
         const force = (request.query as { force?: string }).force === 'true';
-        await context.commands.execute(cmd(
+        await context.commands.execute(
           deleteCommand,
           {
             [key]: idOf(request.params),
             ...(force ? { force: true } : {}),
           },
-        ));
+        );
         reply.code(204).send();
       },
     );
@@ -206,10 +205,10 @@ export function mountResource(
       },
       async (request) => ({
         ok: true,
-        result: await context.commands.execute(cmd(
+        result: await context.commands.execute(
           command,
           { [argument]: idOf(request.params) },
-        )),
+        ),
       }),
     );
   }

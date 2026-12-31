@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { roleSchema } from '@/core/auth';
-import { cmd } from '@/core/command';
 import type { HttpServer } from '@/core/http';
 import type { PluginContext } from '@/core/plugin';
 import type { DeepReadonly } from '@/core/storage';
@@ -42,13 +41,13 @@ export function registerAuthRestRoutes(
       reply,
     ) => {
       const id = randomUUID();
-      await context.commands.execute(cmd(
+      await context.commands.execute(
         'auth:request',
         {
           id,
           ...request.body,
         },
-      ));
+      );
       reply.code(201);
       return {
         id,
@@ -93,13 +92,13 @@ export function registerAuthRestRoutes(
     },
     async (request) => {
       const { id } = request.params;
-      await request.commands.execute(cmd(
+      await request.commands.execute(
         'auth:approve',
         {
           id,
           role: request.body.role,
         },
-      ));
+      );
       return publicView(accessSlice(context)[id]!);
     },
   );
@@ -113,10 +112,10 @@ export function registerAuthRestRoutes(
       request,
       reply,
     ) => {
-      await request.commands.execute(cmd(
+      await request.commands.execute(
         'auth:reject',
         { id: request.params.id },
-      ));
+      );
       reply.code(204);
     },
   );
@@ -128,10 +127,10 @@ export function registerAuthRestRoutes(
     },
     async (request) => {
       const { id } = request.params;
-      await request.commands.execute(cmd(
+      await request.commands.execute(
         'auth:revoke',
         { id },
-      ));
+      );
       return publicView(accessSlice(context)[id]!);
     },
   );

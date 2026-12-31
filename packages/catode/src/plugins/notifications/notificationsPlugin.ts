@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { cmd } from '@/core/command';
+import { createCommand } from '@/core/command';
 import { serveDirectory } from '@/core/content';
 import { bundledPageDirectory } from '@/core/content/bundledPage';
 import type {
@@ -165,7 +165,7 @@ export const notificationsPlugin: Plugin = {
           context.scheduler.scheduleOnce({
             id: autoCancelTimerId(resolvedId),
             delayMs,
-            command: cmd(
+            command: createCommand(
               'notifications:cancel',
               { id: resolvedId },
             ),

@@ -6,7 +6,6 @@ import {
   expect,
   it,
 } from 'vitest';
-import { cmd } from '@/core/command';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { plugin as channelsPlugin } from '@/plugins/channels';
@@ -55,13 +54,13 @@ describe(
         'news',
         'clock',
       ]) {
-        await harness.commands.execute(cmd(
+        await harness.commands.execute(
           'managed-channels:create',
           {
             name,
             url: `https://example.com/${name}`,
           },
-        ));
+        );
       }
     });
 
@@ -80,21 +79,21 @@ describe(
     it(
       'refuses with every place that shows it, and changes nothing',
       async () => {
-        await harness!.commands.execute(cmd(
+        await harness!.commands.execute(
           'outputs:display',
           {
             output: 'main',
             channel: 'news',
           },
-        ));
-        await harness!.commands.execute(cmd(
+        );
+        await harness!.commands.execute(
           'outputs:flash',
           {
             output: 'side',
             channel: 'news',
             duration: '1h',
           },
-        ));
+        );
         await harness!.settings.update(
           'lock',
           { channel: 'news' },
@@ -116,29 +115,29 @@ describe(
     it(
       'with force, deletes it and removes it from where it was shown',
       async () => {
-        await harness!.commands.execute(cmd(
+        await harness!.commands.execute(
           'outputs:display',
           {
             output: 'main',
             channel: 'news',
             variables: { city: 'Bern' },
           },
-        ));
-        await harness!.commands.execute(cmd(
+        );
+        await harness!.commands.execute(
           'outputs:display',
           {
             output: 'side',
             channel: 'clock',
           },
-        ));
-        await harness!.commands.execute(cmd(
+        );
+        await harness!.commands.execute(
           'outputs:flash',
           {
             output: 'side',
             channel: 'news',
             duration: '1h',
           },
-        ));
+        );
         await harness!.settings.update(
           'lock',
           {
@@ -146,10 +145,7 @@ describe(
             variables: { theme: 'dark' },
           },
         );
-        await harness!.commands.execute(cmd(
-          'lock',
-          {},
-        ));
+        await harness!.commands.execute('lock');
 
         expect((await remove('?force=true')).statusCode).toBe(204);
 

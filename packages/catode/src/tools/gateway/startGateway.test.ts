@@ -21,7 +21,6 @@ import {
   it,
   vi,
 } from 'vitest';
-import { cmd } from '@/core/command';
 import type { Logger } from '@/core/logger';
 import { readPluginStartFailures } from '@/core/plugin';
 import type {
@@ -217,10 +216,7 @@ describe(
           },
         ]);
         expect(commandNames(app)).not.toContain('boom:noop');
-        await app.commands.execute(cmd(
-          'counter:increment',
-          {},
-        ));
+        await app.commands.execute('counter:increment');
         expect(app.store.slice<CounterState>('counter').get().count).toBe(1);
 
         expect(stderr).toEqual(['catode: plugin boom was left out (onStart): boom exploded\n']);

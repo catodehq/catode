@@ -95,6 +95,11 @@ export type CommandResult<N extends keyof CommandMap> = N extends keyof CommandM
   ? (CommandMap[N] extends { result: infer R } ? R : void)
   : never;
 
+/** What follows a command's name in a call: its args, which may be left out when every field of them may. */
+export type CommandArgsParameter<N extends keyof CommandMap> = Record<string, never> extends CommandArgs<N>
+  ? [args?: CommandArgs<N>]
+  : [args: CommandArgs<N>];
+
 /** What follows a query's name in a call: its args, which may be left out when every field of them may. */
 export type QueryArgsParameter<N extends keyof QueryMap> = Record<string, never> extends QueryMap[N]['args']
   ? [args?: QueryMap[N]['args']]

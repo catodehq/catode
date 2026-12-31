@@ -1,4 +1,3 @@
-import { cmd } from '@/core/command';
 import type { HttpServer } from '@/core/http';
 import type { PluginContext } from '@/core/plugin';
 import { z } from '@/core/zod';
@@ -97,7 +96,7 @@ export function registerOutputsRestRoutes(
       const isFlash = duration !== undefined || until !== undefined;
       if (isFlash) {
         // channel is non-null here: the schema refine above rejects null+delay combos
-        await request.commands.execute(cmd(
+        await request.commands.execute(
           'outputs:flash',
           {
             output: request.params.name,
@@ -106,16 +105,16 @@ export function registerOutputsRestRoutes(
             duration,
             until,
           },
-        ));
+        );
       } else {
-        await request.commands.execute(cmd(
+        await request.commands.execute(
           'outputs:display',
           {
             output: request.params.name,
             channel,
             variables,
           },
-        ));
+        );
       }
       reply.code(204).send();
     },

@@ -10,7 +10,6 @@ import {
   expect,
   it,
 } from 'vitest';
-import { cmd } from '@/core/command';
 import {
   renderUnit,
   unitName,
@@ -58,10 +57,10 @@ describe(
       );
     };
 
-    const restart = (args: { service?: string } = {}) => harness.commands.execute(cmd(
+    const restart = (args: { service?: string } = {}) => harness.commands.execute(
       'services:restart',
       args,
-    ));
+    );
 
     beforeEach(async () => {
       harness = await createTestHarness({ prefix: 'catode-services-' });

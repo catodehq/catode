@@ -12,6 +12,7 @@ export interface MethodMap {}
 
 export type {
   CommandArgs,
+  CommandArgsParameter,
   CommandMap,
   CommandResult,
   QueryArgsParameter,
@@ -38,7 +39,7 @@ export type {
 } from './core/events';
 export {
   CommandRegistry,
-  cmd,
+  createCommand,
 } from './core/command';
 export type {
   Command,

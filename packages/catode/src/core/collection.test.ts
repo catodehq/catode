@@ -5,7 +5,7 @@ import {
   expect,
   it,
 } from 'vitest';
-import { cmd } from '@/core/command';
+import { createCommand } from '@/core/command';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { z } from '@/core/zod';
@@ -78,10 +78,10 @@ describe(
       additions,
     );
 
-    const create = (desk: z.input<typeof deskSchema>) => harness.commands.execute(cmd(
+    const create = (desk: z.input<typeof deskSchema>) => harness.commands.execute(
       'desks:create',
       desk,
-    ));
+    );
 
     it(
       'describes the resource with its slice, key and commands',
@@ -144,7 +144,7 @@ describe(
           },
         });
 
-        await harness.commands.execute(cmd(
+        await harness.commands.execute(
           'desks:update',
           {
             name: 'desk-1',
@@ -153,17 +153,17 @@ describe(
               open: false,
             },
           },
-        ));
+        );
         expect(slice.get()['desk-1']).toEqual({
           name: 'desk-1',
           title: 'Front desk',
           open: false,
         });
 
-        await harness.commands.execute(cmd(
+        await harness.commands.execute(
           'desks:delete',
           { name: 'desk-1' },
-        ));
+        );
         expect(slice.get()).toEqual({});
         expect(events).toEqual([
           'created desk-1',
@@ -183,20 +183,20 @@ describe(
           open: false,
           note: 'by the door',
         });
-        await harness.commands.execute(cmd(
+        await harness.commands.execute(
           'desks:update',
           {
             name: 'desk-1',
             patch: { title: 'Front desk' },
           },
-        ));
+        );
         expect(slice.get()['desk-1']).toEqual({
           name: 'desk-1',
           title: 'Front desk',
           open: false,
           note: 'by the door',
         });
-        await harness.commands.execute(cmd(
+        await harness.commands.execute(
           'desks:update',
           {
             name: 'desk-1',
@@ -205,7 +205,7 @@ describe(
               note: null,
             },
           },
-        ));
+        );
         expect(slice.get()['desk-1']).toEqual({
           name: 'desk-1',
           title: 'Front desk',
@@ -244,17 +244,17 @@ describe(
           kind: 'not-found',
           metadata: { name: 'desk-9' },
         };
-        await expect(harness.commands.execute(cmd(
+        await expect(harness.commands.execute(
           'desks:update',
           {
             name: 'desk-9',
             patch: {},
           },
-        ))).rejects.toMatchObject(notFound);
-        await expect(harness.commands.execute(cmd(
+        )).rejects.toMatchObject(notFound);
+        await expect(harness.commands.execute(
           'desks:delete',
           { name: 'desk-9' },
-        ))).rejects.toMatchObject(notFound);
+        )).rejects.toMatchObject(notFound);
         expect(() => collection.require('desk-9')).toThrow(/Desk 'desk-9' not found/);
         expect(collection.get('desk-9')).toBeUndefined();
       },
@@ -282,20 +282,20 @@ describe(
           name: 'desk-1',
           title: 'Desk 1',
         });
-        await harness.commands.execute(cmd(
+        await harness.commands.execute(
           'desks:update',
           {
             name: 'desk-1',
             patch: { title: 'Front desk' },
           },
-        ));
-        await expect(harness.commands.execute(cmd(
+        );
+        await expect(harness.commands.execute(
           'desks:update',
           {
             name: 'desk-1',
             patch: { title: 'Closet' },
           },
-        ))).rejects.toThrow('not a desk');
+        )).rejects.toThrow('not a desk');
         await expect(create({
           name: 'desk-2',
           title: 'Closet',
@@ -338,10 +338,10 @@ describe(
           name: 'desk-1',
           title: 'Desk 1',
         });
-        await expect(harness.commands.execute(cmd(
+        await expect(harness.commands.execute(
           'desks:delete',
           { name: 'desk-1' },
-        ))).rejects.toThrow('still open');
+        )).rejects.toThrow('still open');
         expect(slice.get()['desk-1']).toBeDefined();
       },
     );
@@ -354,21 +354,21 @@ describe(
           'lockers:delete',
           () => 'it holds a coat',
         );
-        await harness.commands.execute(cmd(
+        await harness.commands.execute(
           'lockers:create',
           { name: 'locker-1' },
-        ));
-        await expect(harness.commands.execute(cmd(
+        );
+        await expect(harness.commands.execute(
           'lockers:delete',
           { name: 'locker-1' },
-        ))).rejects.toMatchObject({ name: 'CommandRefusedError' });
-        await harness.commands.execute(cmd(
+        )).rejects.toMatchObject({ name: 'CommandRefusedError' });
+        await harness.commands.execute(
           'lockers:delete',
           {
             name: 'locker-1',
             force: true,
           },
-        ));
+        );
         expect(slice.get()).toEqual({});
       },
     );
@@ -398,17 +398,17 @@ describe(
           name: 'desk-1',
           title: 'Desk 1',
         });
-        await harness.commands.execute(cmd(
+        await harness.commands.execute(
           'lockers:create',
           {
             name: 'locker-1',
             desk: 'desk-1',
           },
-        ));
-        await harness.commands.execute(cmd(
+        );
+        await harness.commands.execute(
           'desks:delete',
           { name: 'desk-1' },
-        ));
+        );
         expect(slice.get()).toEqual({ 'locker-1': { name: 'locker-1' } });
       },
     );
@@ -444,7 +444,7 @@ describe(
       'types the commands from the schema',
       () => {
         // @ts-expect-error -- the key cannot be patched
-        cmd(
+        createCommand(
           'desks:update',
           {
             name: 'desk-1',
@@ -452,7 +452,7 @@ describe(
           },
         );
         // @ts-expect-error -- a required field cannot be removed
-        cmd(
+        createCommand(
           'desks:update',
           {
             name: 'desk-1',
@@ -460,19 +460,19 @@ describe(
           },
         );
         // @ts-expect-error -- a desk needs a title
-        cmd(
+        createCommand(
           'desks:create',
           { name: 'desk-1' },
         );
         // @ts-expect-error -- force exists only with forceDelete
-        cmd(
+        createCommand(
           'desks:delete',
           {
             name: 'desk-1',
             force: true,
           },
         );
-        cmd(
+        createCommand(
           'lockers:delete',
           {
             name: 'locker-1',

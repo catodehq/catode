@@ -1,4 +1,3 @@
-import { cmd } from '@/core/command';
 import type { HttpServer } from '@/core/http';
 import type { PluginContext } from '@/core/plugin';
 import { z } from '@/core/zod';
@@ -27,10 +26,10 @@ export function registerCertsRestRoutes(
       request,
       reply,
     ) => {
-      await request.commands.execute(cmd(
+      await request.commands.execute(
         'certs:import',
         request.body,
-      ));
+      );
       reply.code(201);
       return context.store.slice<CertsState>('certs').get()[request.body.name];
     },

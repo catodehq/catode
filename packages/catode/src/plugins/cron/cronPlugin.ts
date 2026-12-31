@@ -3,7 +3,7 @@ import { Cron as CronExpression } from 'croner';
 import { hasRole } from '@/core/auth';
 import type { Role } from '@/core/auth';
 import { defineCollection } from '@/core/collection';
-import { cmd } from '@/core/command';
+import { createCommand } from '@/core/command';
 import type { Command } from '@/core/command';
 import type {
   Plugin,
@@ -111,7 +111,7 @@ function armNextFire(
   context.scheduler.scheduleOnce({
     id: cron.name,
     delayMs: delay,
-    command: cmd(
+    command: createCommand(
       'cron:fire',
       { name: cron.name },
     ),
@@ -287,13 +287,13 @@ export const cronPlugin: Plugin = {
         if (existing.enabled) {
           return;
         }
-        await context.commands.execute(cmd(
+        await context.commands.execute(
           'cron:update',
           {
             name,
             patch: { enabled: true },
           },
-        ));
+        );
       },
     });
 
@@ -306,13 +306,13 @@ export const cronPlugin: Plugin = {
         if (!existing.enabled) {
           return;
         }
-        await context.commands.execute(cmd(
+        await context.commands.execute(
           'cron:update',
           {
             name,
             patch: { enabled: false },
           },
-        ));
+        );
       },
     });
 

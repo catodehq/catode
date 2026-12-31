@@ -6,7 +6,6 @@ import {
   expect,
   it,
 } from 'vitest';
-import { cmd } from '@/core/command';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { buildServer } from '@/plugins/rest-api/runtime';
@@ -65,14 +64,14 @@ describe(
     });
 
     async function createWebhook(extra: Record<string, unknown> = {}): Promise<void> {
-      await built!.harness.commands.execute(cmd(
+      await built!.harness.commands.execute(
         'webhooks:create',
         {
           name: 'wh',
           command: { 'counter:increment': { by: 1 } },
           ...extra,
         },
-      ));
+      );
     }
 
     function count(): number {

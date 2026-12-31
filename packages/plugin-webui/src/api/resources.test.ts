@@ -35,7 +35,10 @@ describe(
           ok: true,
           result: { id: 'a' },
         });
-        await expect(commands.execute({ 'notifications:show': { title: 'Lunch' } })).resolves.toEqual({ id: 'a' });
+        await expect(commands.execute(
+          'notifications:show',
+          { title: 'Lunch' },
+        )).resolves.toEqual({ id: 'a' });
         expect(gateway.request).toHaveBeenCalledWith(
           'POST',
           '/commands',
@@ -48,7 +51,12 @@ describe(
       'returns undefined for a command without a result',
       async () => {
         gateway.request.mockResolvedValue({ ok: true });
-        await expect(commands.execute({ unlock: {} })).resolves.toBeUndefined();
+        await expect(commands.execute('unlock')).resolves.toBeUndefined();
+        expect(gateway.request).toHaveBeenCalledWith(
+          'POST',
+          '/commands',
+          { unlock: {} },
+        );
       },
     );
 
@@ -60,7 +68,7 @@ describe(
           result: { id: 'a' },
         });
         expectTypeOf(await notifications.show({ title: 'Lunch' })).toEqualTypeOf<{ id: string }>();
-        expectTypeOf(await commands.execute({ unlock: {} })).toEqualTypeOf<void>();
+        expectTypeOf(await commands.execute('unlock')).toEqualTypeOf<void>();
       },
     );
 
@@ -68,10 +76,18 @@ describe(
       'does not compile for a command that is not in CommandMap, or with wrong args',
       async () => {
         gateway.request.mockResolvedValue({ ok: true });
-        // @ts-expect-error -- no such command
-        await commands.execute({ 'notifications:shwo': { title: 'Lunch' } });
-        // @ts-expect-error -- `title` is a string
-        await commands.execute({ 'notifications:show': { title: 5 } });
+        await commands.execute(
+          // @ts-expect-error -- no such command
+          'notifications:shwo',
+          { title: 'Lunch' },
+        );
+        await commands.execute(
+          'notifications:show',
+          // @ts-expect-error -- `title` is a string
+          { title: 5 },
+        );
+        // @ts-expect-error -- `output` is required
+        await commands.execute('outputs:refresh');
       },
     );
   },

@@ -1,4 +1,4 @@
-import { cmd } from '@/core/command';
+import { createCommand } from '@/core/command';
 import type {
   Plugin,
   PluginContext,
@@ -158,11 +158,11 @@ async function showNotice(
 ): Promise<void> {
   const notice = NOTICES[status];
   await context.commands.execute(notice === undefined
-    ? cmd(
+    ? createCommand(
         'notifications:cancel',
         { id: NAME },
       )
-    : cmd(
+    : createCommand(
         'notifications:show',
         {
           id: NAME,

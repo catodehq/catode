@@ -19,6 +19,7 @@ import { describeAccess } from '@/core/auth';
 import type { AuthResult } from '@/core/auth';
 import { httpAuthnRequest } from '@/core/authn';
 import type { Operation } from '@/core/authz';
+import { commandFrom } from '@/core/command';
 import type { Command } from '@/core/command';
 import type {
   HttpRequest,
@@ -468,7 +469,14 @@ function installRequestCommands(
     {
       getter(this: FastifyRequest): RequestCommands {
         return {
-          execute: async (command: Command) => {
+          execute: async (
+            nameOrCommand: string | Command,
+            args?: unknown,
+          ) => {
+            const command = commandFrom(
+              nameOrCommand,
+              args,
+            );
             await authorizeRequest(
               context,
               authenticate,
