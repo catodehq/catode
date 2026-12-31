@@ -3,6 +3,10 @@ export {
   isTimeoutError,
   runWithTimeout,
 } from './runWithTimeout';
+export {
+  setIntervalEvery,
+  setTimeoutAt,
+} from './longTimers';
 
 export function countOf(
   count: number,

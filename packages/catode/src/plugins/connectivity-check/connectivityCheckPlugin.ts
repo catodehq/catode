@@ -5,6 +5,7 @@ import type {
 } from '@/core/plugin';
 import type { ResourceDescriptor } from '@/core/resource';
 import { createReducer } from '@/core/storage';
+import { setIntervalEvery } from '@/core/utils';
 import type { NotificationInput } from '@/plugins/notifications';
 import { durationMs } from '@/schemas';
 import { checkConnectivity } from './check';
@@ -90,7 +91,8 @@ export const connectivityCheckPlugin: Plugin<ConnectivityCheckConfig> = {
       every,
       targets,
     } = context.config;
-    if (every === undefined) {
+    const everyMs = every === undefined ? undefined : durationMs(every);
+    if (everyMs === undefined) {
       return;
     }
     const stop = new AbortController();
@@ -121,7 +123,8 @@ export const connectivityCheckPlugin: Plugin<ConnectivityCheckConfig> = {
       );
     };
 
-    const timer = setInterval(
+    context.onCleanup(setIntervalEvery(
+      everyMs,
       () => {
         if (checking) {
           return;
@@ -141,9 +144,7 @@ export const connectivityCheckPlugin: Plugin<ConnectivityCheckConfig> = {
             checking = false;
           });
       },
-      durationMs(every),
-    );
-    context.onCleanup(() => clearInterval(timer));
+    ));
   },
 };
 

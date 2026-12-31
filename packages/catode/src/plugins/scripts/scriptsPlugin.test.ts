@@ -544,6 +544,45 @@ describe(
         );
 
         it(
+          'pauses for a scripts:sleep of more than 24.8 days',
+          async () => {
+            vi.useFakeTimers({ now: BASE_TIME });
+            const { harness } = await setup();
+            dataDir = harness.dataDir;
+            const mark = vi.fn();
+            harness.commands.register({
+              name: 'test:mark',
+              description: 'spy',
+              schema: z.object({}),
+              handler: mark,
+            });
+
+            await harness.commands.execute({
+              'scripts:create': {
+                name: 's',
+                steps: [
+                  { 'scripts:sleep': { duration: '30d' } },
+                  { 'test:mark': {} },
+                ],
+              },
+            });
+            const done = waitForRunToEnd(
+              harness,
+              's',
+            );
+            await harness.commands.execute({ 'scripts:run': { name: 's' } });
+
+            await vi.advanceTimersByTimeAsync(29 * 24 * 60 * 60 * 1000);
+            expect(mark).not.toHaveBeenCalled();
+            expect(getRuns(harness).s?.status).toBe('running');
+
+            await vi.advanceTimersByTimeAsync(24 * 60 * 60 * 1000);
+            await done;
+            expect(mark).toHaveBeenCalledOnce();
+          },
+        );
+
+        it(
           'runs scripts:parallel branches concurrently',
           async () => {
             vi.useFakeTimers({ now: BASE_TIME });

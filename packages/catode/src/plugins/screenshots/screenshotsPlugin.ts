@@ -7,6 +7,7 @@ import type {
   PluginContext,
 } from '@/core/plugin';
 import { createReducer } from '@/core/storage';
+import { setIntervalEvery } from '@/core/utils';
 import { z } from '@/core/zod';
 import {
   durationMs,
@@ -323,16 +324,19 @@ function runEvery(
   every: string,
   command: Command,
 ): void {
-  const timer = setInterval(
+  const everyMs = durationMs(every);
+  if (everyMs === undefined) {
+    return;
+  }
+  context.onCleanup(setIntervalEvery(
+    everyMs,
     () => {
       runLogged(
         context,
         command,
       );
     },
-    durationMs(every),
-  );
-  context.onCleanup(() => clearInterval(timer));
+  ));
 }
 
 function runLogged(
