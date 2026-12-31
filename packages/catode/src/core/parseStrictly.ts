@@ -33,13 +33,26 @@ export function parseStrictly<S extends z.ZodType>(
       path,
       keys,
       from,
-    }) => ({
-      code: 'unrecognized_keys',
+    }) => unknownKeysIssue(
       keys,
       path,
-      message: `Unknown ${keys.length === 1 ? 'key' : 'keys'}: ${keys.map((key) => `'${key}'`).join(', ')}`,
-      input: from,
-    }))) as z.ZodError<z.output<S>>,
+      from,
+    ))) as z.ZodError<z.output<S>>,
+  };
+}
+
+/** The issue `parseStrictly` reports for keys a schema does not declare, for a caller that finds such keys itself. */
+export function unknownKeysIssue(
+  keys: string[],
+  path: (string | number)[],
+  input: Record<string, unknown>,
+): z.core.$ZodIssue {
+  return {
+    code: 'unrecognized_keys',
+    keys,
+    path,
+    message: `Unknown ${keys.length === 1 ? 'key' : 'keys'}: ${keys.map((key) => `'${key}'`).join(', ')}`,
+    input,
   };
 }
 
