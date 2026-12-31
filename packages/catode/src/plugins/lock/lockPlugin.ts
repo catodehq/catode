@@ -9,7 +9,7 @@ import { z } from '@/core/zod';
 import type { LayerDefinition } from '@/plugins/layers';
 import {
   channelRefSchema,
-  envSchema,
+  variablesSchema,
   resolveDelayMs,
   withOptionalDelay,
 } from '@/schemas';
@@ -19,7 +19,7 @@ import type { LockState } from './types';
 export const lockStateSchema = z.object({
   locked: z.boolean(),
   channel: channelRefSchema.optional(),
-  env: envSchema.optional(),
+  variables: variablesSchema.optional(),
 });
 
 const lockSettingsSchema = z.object({
@@ -27,8 +27,8 @@ const lockSettingsSchema = z.object({
     title: 'Channel',
     description: 'Channel to show on the lock screen',
   }),
-  env: envSchema.optional().meta({
-    title: 'Env',
+  variables: variablesSchema.optional().meta({
+    title: 'Variables',
     description: 'Values that are passed to the channel on the lock screen',
   }),
 });
@@ -48,7 +48,7 @@ const LOCK_COLOR = 'rgb(0, 170, 212)';
 function lockLayers({
   locked,
   channel,
-  env,
+  variables,
 }: LockState): LayerDefinition[] {
   if (!locked) {
     return [];
@@ -71,7 +71,7 @@ function lockLayers({
       order: 1,
       interactive: true,
       channel,
-      env,
+      variables,
     },
   ];
 }
@@ -105,24 +105,24 @@ export const lockPlugin: Plugin = {
           state,
           {
             channel,
-            env,
+            variables,
           },
         ) => {
           state.locked = true;
           if (channel) {
             state.channel = channel;
-            if (env) {
-              state.env = env;
+            if (variables) {
+              state.variables = variables;
             }
           } else {
             delete state.channel;
-            delete state.env;
+            delete state.variables;
           }
         },
         'lock:unlocked': (state) => {
           state.locked = false;
           delete state.channel;
-          delete state.env;
+          delete state.variables;
         },
         'managed-channels:deleted': (
           state,
@@ -130,7 +130,7 @@ export const lockPlugin: Plugin = {
         ) => {
           if (state.channel === name) {
             delete state.channel;
-            delete state.env;
+            delete state.variables;
           }
         },
       }),
@@ -168,7 +168,7 @@ export const lockPlugin: Plugin = {
       if (settings.get().channel === name) {
         await settings.update({
           channel: null,
-          env: null,
+          variables: null,
         });
       }
     };
@@ -214,7 +214,7 @@ export const lockPlugin: Plugin = {
 
         const {
           channel,
-          env,
+          variables,
         } = settings.get();
 
         if (channel === undefined) {
@@ -239,7 +239,7 @@ export const lockPlugin: Plugin = {
           'lock:locked',
           {
             channel,
-            env,
+            variables,
           },
         );
       },

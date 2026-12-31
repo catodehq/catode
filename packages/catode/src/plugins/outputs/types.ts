@@ -15,7 +15,7 @@ declare module '@catode/catode' {
     'outputs:displayed': {
       output: string;
       channel: string | null;
-      env?: Record<string, unknown>;
+      variables?: Record<string, unknown>;
     };
     'outputs:refreshed': { output: string };
   }

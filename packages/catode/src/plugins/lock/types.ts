@@ -8,7 +8,7 @@ declare module '@catode/catode' {
   interface EventMap {
     'lock:locked': {
       channel?: string;
-      env?: Record<string, unknown>;
+      variables?: Record<string, unknown>;
     };
     'lock:unlocked': void;
   }

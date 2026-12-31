@@ -4,7 +4,7 @@ import { createReducer } from '@/core/storage';
 import { z } from '@/core/zod';
 import {
   channelRefSchema,
-  envSchema,
+  variablesSchema,
   nameSchema,
   outputNameSchema,
   resolveDelayMs,
@@ -20,19 +20,19 @@ const flashedOutputNameSchema = nameSchema('output name');
 
 export const outputStateSchema = z.object({
   channel: channelRefSchema,
-  env: envSchema.optional(),
+  variables: variablesSchema.optional(),
 });
 
 export const displaySchema = z.object({
   output: outputNameSchema,
   channel: channelRefSchema.nullable(),
-  env: envSchema.optional(),
+  variables: variablesSchema.optional(),
 });
 
 export const flashSchema = withDelay({
   output: flashedOutputNameSchema,
   channel: channelRefSchema,
-  env: envSchema.optional(),
+  variables: variablesSchema.optional(),
 });
 
 function outputsShowing(
@@ -85,7 +85,7 @@ export const outputsPlugin: Plugin = {
           {
             output,
             channel,
-            env,
+            variables,
           },
         ) => {
           if (channel === null) {
@@ -93,8 +93,8 @@ export const outputsPlugin: Plugin = {
             return;
           }
           state[output] = { channel };
-          if (env !== undefined) {
-            state[output].env = env;
+          if (variables !== undefined) {
+            state[output].variables = variables;
           }
         },
         'managed-channels:deleted': (
@@ -133,7 +133,7 @@ export const outputsPlugin: Plugin = {
       handler: ({
         output,
         channel,
-        env,
+        variables,
       }) => {
         if (output.startsWith(FLASH_PREFIX)) {
           context.scheduler.cancel(flashTimerId(output));
@@ -154,7 +154,7 @@ export const outputsPlugin: Plugin = {
           {
             output,
             channel,
-            env,
+            variables,
           },
         );
       },
@@ -167,7 +167,7 @@ export const outputsPlugin: Plugin = {
       handler: ({
         output,
         channel,
-        env,
+        variables,
         duration,
         until,
       }) => {
@@ -184,7 +184,7 @@ export const outputsPlugin: Plugin = {
           {
             output: flashOutput,
             channel,
-            env,
+            variables,
           },
         );
 

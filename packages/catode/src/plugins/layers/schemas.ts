@@ -5,7 +5,7 @@ import {
 import { z } from '@/core/zod';
 import {
   channelRefSchema,
-  envSchema,
+  variablesSchema,
   nameSchema,
   percentPositionSchema,
   percentSizeSchema,
@@ -34,7 +34,7 @@ export const layerDefinitionSchema = z.object({
   background: z.string().min(1)
     .max(256)
     .optional(),
-  env: envSchema.optional(),
+  variables: variablesSchema.optional(),
   slices: z.array(z.string().min(1)).optional(),
 }).superRefine((
   {
@@ -54,7 +54,7 @@ export const layerDefinitionSchema = z.object({
     ctx.addIssue({
       code: 'custom',
       path: ['slices'],
-      message: 'only a page receives slices; a channel receives `env`',
+      message: 'only a page receives slices; a channel receives `variables`',
     });
   }
 });

@@ -117,7 +117,7 @@ describe(
       'accepts any key where the schema takes any: a record, a loose object, an unknown value',
       () => {
         const schema = z.object({
-          env: z.record(
+          variables: z.record(
             z.string(),
             z.unknown(),
           ),
@@ -127,7 +127,7 @@ describe(
         expect(failure(
           schema,
           {
-            env: { room: 'a' },
+            variables: { room: 'a' },
             loose: {
               known: 'a',
               other: 1,
