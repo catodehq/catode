@@ -1274,13 +1274,14 @@ describe(
     it(
       'gives each plugin timer ids of its own',
       async () => {
+        const command: string = 'nothing:here';
         const schedulesReset = (name: string): Plugin => ({
           name,
           onStart: (context) => {
             context.scheduler.scheduleOnce({
               id: 'reset',
               delayMs: 60_000,
-              command: { 'nothing:here': {} },
+              command,
             });
           },
         });

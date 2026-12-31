@@ -3,7 +3,6 @@ import { Cron as CronExpression } from 'croner';
 import { hasRole } from '@/core/auth';
 import type { Role } from '@/core/auth';
 import { defineCollection } from '@/core/collection';
-import { createCommand } from '@/core/command';
 import type { Command } from '@/core/command';
 import type {
   Plugin,
@@ -111,10 +110,8 @@ function armNextFire(
   context.scheduler.scheduleOnce({
     id: cron.name,
     delayMs: delay,
-    command: createCommand(
-      'cron:fire',
-      { name: cron.name },
-    ),
+    command: 'cron:fire',
+    args: { name: cron.name },
     persistence: 'memory',
   });
 }

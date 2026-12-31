@@ -1,4 +1,3 @@
-import { createCommand } from '@/core/command';
 import type { Plugin } from '@/core/plugin';
 import { createReducer } from '@/core/storage';
 import { z } from '@/core/zod';
@@ -191,10 +190,8 @@ export const outputsPlugin: Plugin = {
         context.scheduler.scheduleOnce({
           id: flashTimerId(flashOutput),
           delayMs,
-          command: createCommand(
-            'outputs:cancel-flash',
-            { output },
-          ),
+          command: 'outputs:cancel-flash',
+          args: { output },
           persistence: 'memory',
         });
       },

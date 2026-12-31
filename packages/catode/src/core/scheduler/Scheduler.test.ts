@@ -14,6 +14,18 @@ import {
 import type { TestHarness } from '@/core/testing';
 import type { SchedulerState } from './types';
 
+type AnyArgs = { args: Record<string, unknown> };
+
+declare module '@catode/catode/wire' {
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
+  interface CommandMap {
+    'nope:not-registered': AnyArgs;
+    'sink:run': AnyArgs;
+    'test:explode': AnyArgs;
+    'test:sink': AnyArgs;
+  }
+}
+
 const SLICE_NAME = 'scheduler';
 
 const setup = async (options?: { dataDir?: string }): Promise<TestHarness> => {
@@ -80,13 +92,84 @@ describe(
             harness.scheduler.scheduleOnce({
               id: 'one',
               delayMs: 500,
-              command: { 'test:sink': { value: 42 } },
+              command: 'test:sink',
+              args: { value: 42 },
             });
             expect(spy).not.toHaveBeenCalled();
 
             await vi.advanceTimersByTimeAsync(500);
             expect(spy).toHaveBeenCalledOnce();
             expect(spy).toHaveBeenCalledWith({ value: 42 });
+          },
+        );
+
+        it(
+          'keeps the command as { name: args }, with empty args when they are left out',
+          async () => {
+            vi.useFakeTimers();
+            const harness = await setup();
+            dataDir = harness.dataDir;
+            const name: string = 'test:'.concat('sink');
+
+            harness.scheduler.scheduleOnce({
+              id: 'with-args',
+              delayMs: 500,
+              command: 'outputs:cancel-flash',
+              args: { output: 'main' },
+            });
+            harness.scheduler.scheduleOnce({
+              id: 'without-args',
+              delayMs: 500,
+              command: 'unlock',
+            });
+            harness.scheduler.scheduleOnce({
+              id: 'by-name',
+              delayMs: 500,
+              command: name,
+              args: { value: 1 },
+            });
+
+            const timers = harness.store.slice<SchedulerState>(SLICE_NAME).get();
+            expect(timers['with-args']?.command).toEqual({ 'outputs:cancel-flash': { output: 'main' } });
+            expect(timers['without-args']?.command).toEqual({ unlock: {} });
+            expect(timers['by-name']?.command).toEqual({ 'test:sink': { value: 1 } });
+          },
+        );
+
+        it(
+          'does not compile for a name that is no command or args that do not fit',
+          async () => {
+            const harness = await setup();
+            dataDir = harness.dataDir;
+            const neverCalled = (): void => {
+              harness.scheduler.scheduleOnce({
+                id: 'one',
+                delayMs: 500,
+                // @ts-expect-error -- no command has this name
+                command: 'outputs:cancel-flsh',
+                args: { output: 'main' },
+              });
+              // @ts-expect-error -- `output` is a string
+              harness.scheduler.scheduleOnce({
+                id: 'one',
+                delayMs: 500,
+                command: 'outputs:cancel-flash',
+                args: { output: 5 },
+              });
+              // @ts-expect-error -- `output` is required
+              harness.scheduler.scheduleOnce({
+                id: 'one',
+                delayMs: 500,
+                command: 'outputs:cancel-flash',
+              });
+              harness.scheduler.scheduleOnce({
+                id: 'one',
+                delayMs: 500,
+                // @ts-expect-error -- a command is given by its name
+                command: { unlock: {} },
+              });
+            };
+            expect(neverCalled).toBeTypeOf('function');
           },
         );
 
@@ -106,7 +189,8 @@ describe(
             harness.scheduler.scheduleOnce({
               id: 'far',
               delayMs: 30 * DAY_MS,
-              command: { 'test:sink': { value: 30 } },
+              command: 'test:sink',
+              args: { value: 30 },
             });
             await vi.advanceTimersByTimeAsync(1_000);
             expect(spy).not.toHaveBeenCalled();
@@ -138,7 +222,7 @@ describe(
             harness.scheduler.scheduleOnce({
               id: 'far',
               delayMs: 60 * DAY_MS,
-              command: { 'test:sink': {} },
+              command: 'test:sink',
             });
             await vi.advanceTimersByTimeAsync(30 * DAY_MS);
             harness.scheduler.cancel('far');
@@ -163,7 +247,7 @@ describe(
             harness.scheduler.scheduleOnce({
               id: 'one',
               delayMs: 500,
-              command: { 'test:sink': {} },
+              command: 'test:sink',
             });
             expect(harness.store.slice<SchedulerState>(SLICE_NAME).get().one)
               .toMatchObject({ persistence: 'memory' });
@@ -191,13 +275,15 @@ describe(
             harness.scheduler.scheduleOnce({
               id: 'one',
               delayMs: 1000,
-              command: { 'test:sink': { which: 'first' } },
+              command: 'test:sink',
+              args: { which: 'first' },
             });
             await vi.advanceTimersByTimeAsync(500);
             harness.scheduler.scheduleOnce({
               id: 'one',
               delayMs: 1000,
-              command: { 'test:sink': { which: 'second' } },
+              command: 'test:sink',
+              args: { which: 'second' },
             });
 
             // Old deadline (500ms remaining) — the first should NOT fire.
@@ -232,7 +318,7 @@ describe(
             harness.scheduler.scheduleOnce({
               id: 'one',
               delayMs: 1000,
-              command: { 'test:sink': {} },
+              command: 'test:sink',
             });
             harness.scheduler.cancel('one');
 
@@ -274,7 +360,7 @@ describe(
             harness.scheduler.scheduleOnce({
               id: 'one',
               delayMs: 1000,
-              command: { 'test:sink': {} },
+              command: 'test:sink',
             });
             await harness.commands.execute({ 'scheduler:cancel': { id: 'one' } });
 
@@ -302,7 +388,7 @@ describe(
             first.scheduler.scheduleOnce({
               id: 'mem',
               delayMs: 10_000,
-              command: { 'test:sink': {} },
+              command: 'test:sink',
             });
             expect(first.store.slice<SchedulerState>(SLICE_NAME).get().mem).toBeDefined();
             await first.store.flush();
@@ -339,7 +425,8 @@ describe(
             first.scheduler.scheduleOnce({
               id: 'pers',
               delayMs: 10_000,
-              command: { 'test:sink': { tag: 'restart-survivor' } },
+              command: 'test:sink',
+              args: { tag: 'restart-survivor' },
               persistence: 'persistent',
             });
             await first.store.flush();
@@ -380,7 +467,8 @@ describe(
             first.scheduler.scheduleOnce({
               id: 'far',
               delayMs: 40 * DAY_MS,
-              command: { 'test:sink': { tag: 'far' } },
+              command: 'test:sink',
+              args: { tag: 'far' },
               persistence: 'persistent',
             });
             await first.store.flush();
@@ -420,7 +508,7 @@ describe(
             first.scheduler.scheduleOnce({
               id: 'pers-missed',
               delayMs: 5_000,
-              command: { 'test:sink': {} },
+              command: 'test:sink',
               persistence: 'persistent',
             });
             await first.store.flush();
@@ -457,7 +545,8 @@ describe(
             first.scheduler.scheduleOnce({
               id: 'catchup-missed',
               delayMs: 5_000,
-              command: { 'test:sink': { tag: 'caught-up' } },
+              command: 'test:sink',
+              args: { tag: 'caught-up' },
               persistence: 'catchup',
             });
             await first.store.flush();
@@ -494,7 +583,7 @@ describe(
             first.scheduler.scheduleOnce({
               id: 'catchup-future',
               delayMs: 10_000,
-              command: { 'test:sink': {} },
+              command: 'test:sink',
               persistence: 'catchup',
             });
             await first.store.flush();
@@ -539,7 +628,7 @@ describe(
             harness.scheduler.scheduleOnce({
               id: 'one',
               delayMs: 100,
-              command: { 'test:explode': {} },
+              command: 'test:explode',
             });
 
             await vi.advanceTimersByTimeAsync(100);
@@ -558,7 +647,7 @@ describe(
             harness.scheduler.scheduleOnce({
               id: 'unknown-cmd',
               delayMs: 100,
-              command: { 'nope:not-registered': {} },
+              command: 'nope:not-registered',
             });
 
             await vi.advanceTimersByTimeAsync(100);
@@ -590,12 +679,14 @@ describe(
             queue.scheduleOnce({
               id: 'reset',
               delayMs: 100,
-              command: { 'sink:run': { from: 'queue' } },
+              command: 'sink:run',
+              args: { from: 'queue' },
             });
             tickets.scheduleOnce({
               id: 'reset',
               delayMs: 100,
-              command: { 'sink:run': { from: 'tickets' } },
+              command: 'sink:run',
+              args: { from: 'tickets' },
             });
 
             expect(Object.keys(harness.store.slice<SchedulerState>(SLICE_NAME).get())).toEqual([
@@ -629,12 +720,14 @@ describe(
             queue.scheduleOnce({
               id: 'reset',
               delayMs: 100,
-              command: { 'sink:run': { attempt: 1 } },
+              command: 'sink:run',
+              args: { attempt: 1 },
             });
             queue.scheduleOnce({
               id: 'reset',
               delayMs: 200,
-              command: { 'sink:run': { attempt: 2 } },
+              command: 'sink:run',
+              args: { attempt: 2 },
             });
 
             await vi.advanceTimersByTimeAsync(200);
@@ -653,7 +746,7 @@ describe(
             queue.scheduleOnce({
               id: 'reset',
               delayMs: 100,
-              command: { 'sink:run': {} },
+              command: 'sink:run',
             });
             expect(harness.scheduler.has('queue:reset')).toBe(true);
 

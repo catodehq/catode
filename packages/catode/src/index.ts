@@ -86,6 +86,7 @@ export type {
 export { Scheduler } from './core/scheduler';
 export type {
   PersistenceMode,
+  ScheduleOnceByNameOptions,
   ScheduleOnceOptions,
   ScheduledCommand,
   ScheduledTimer,

@@ -23,8 +23,8 @@ import type {
 } from './types';
 
 /**
- * A command as a value, for one that is not run where it is written: handed to the scheduler, stored, or run more
- * than once. To run a command now, pass its name and args to `execute`.
+ * A command as a value, for one that is stored or passed around before it is run. To run a command now, pass its
+ * name and args to `execute`; to run it later, pass them to `scheduler.scheduleOnce`.
  */
 export function createCommand<N extends string>(
   name: string extends N ? N : never,

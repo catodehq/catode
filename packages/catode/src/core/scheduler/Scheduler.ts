@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { commandFrom } from '@/core/command';
 import type { CommandRegistry } from '@/core/command';
 import type { EventBus } from '@/core/events';
 import type { Logger } from '@/core/logger';
@@ -8,12 +9,20 @@ import type {
   Store,
 } from '@/core/storage';
 import { setTimeoutAt } from '@/core/utils';
+import type { CommandMap } from '@catode/catode/wire';
 import type {
+  ScheduleOnceByNameOptions,
   ScheduleOnceOptions,
   ScheduledTimer,
   SchedulerApi,
   SchedulerState,
+  TimerOptions,
 } from './types';
+
+type Timer = TimerOptions & {
+  command: string;
+  args?: unknown;
+};
 
 const SLICE_NAME = 'scheduler';
 
@@ -88,12 +97,19 @@ export class Scheduler implements SchedulerApi {
     });
   }
 
-  scheduleOnce({
+  scheduleOnce<N extends string>(options: ScheduleOnceByNameOptions<N>): void;
+  scheduleOnce<K extends keyof CommandMap>(options: ScheduleOnceOptions<K>): void;
+  scheduleOnce(timer: Timer): void {
+    this.schedule(timer);
+  }
+
+  private schedule({
     id,
     delayMs,
     command,
+    args,
     persistence = 'memory',
-  }: ScheduleOnceOptions): void {
+  }: Timer): void {
     this.clearTimer(id);
 
     const fireAt = Date.now() + delayMs;
@@ -101,7 +117,10 @@ export class Scheduler implements SchedulerApi {
       'scheduler:scheduled',
       {
         id,
-        command,
+        command: commandFrom(
+          command,
+          args,
+        ),
         fireAt,
         persistence,
       },
@@ -132,12 +151,12 @@ export class Scheduler implements SchedulerApi {
   forPlugin(plugin: string): SchedulerApi {
     const timerId = (id: string): string => `${plugin}:${id}`;
     return {
-      scheduleOnce: (options) => {
-        this.scheduleOnce({
+      scheduleOnce: ((options: Timer) => {
+        this.schedule({
           ...options,
           id: timerId(options.id),
         });
-      },
+      }) as SchedulerApi['scheduleOnce'],
       cancel: (id) => {
         this.cancel(timerId(id));
       },
