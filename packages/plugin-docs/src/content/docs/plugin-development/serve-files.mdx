@@ -33,7 +33,7 @@ Pages load their own scripts, styles and images with relative URLs. Files whose 
 
 ## Generate files
 
-To generate the response to a request, define a route. `app` is a [Fastify](https://fastify.dev/) instance:
+To generate the response to a request, define a route. `app` is a [Fastify](https://fastify.dev/) instance. A plugin can only call `mount` once, so add all files and routes in the same function:
 
 ```ts
 context.content.mount(async (app) => {

@@ -35,7 +35,7 @@ Use the same Catode release on the gateway and on all renderer computers.
 catode doctor
 ```
 
-This validates the configuration and checks all plugins. The exit code is 1 if there is a problem.
+This validates the configuration and checks all plugins. The exit code is 1 if a check fails. Warnings don't change the exit code, for example if an installed plugin can't be loaded.
 
 ## Files
 
@@ -73,6 +73,7 @@ The server listens on the same address as the REST API (`rest-api.host`), so a g
 1. Uninstall the services that you installed:
 
    ```sh
+   catode docs uninstall
    catode renderer uninstall
    catode webui uninstall
    catode gateway uninstall

@@ -1,6 +1,6 @@
 ---
 title: State and commands
-description: Store data, and add commands, events, queries and timers to a plugin.
+description: Store data, and add commands, events and queries to a plugin.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -9,7 +9,7 @@ The examples on this page extend the plugin from [Create a plugin](../create-a-p
 
 ## State
 
-A plugin stores its data in slices. Register each slice in `onRegister`:
+A plugin stores its data in slices. For a list of objects that users manage, [`defineCollection`](../collections/) creates the slice and its commands. For other data, register a slice in `onRegister`:
 
 ```ts
 type QueueState = { number: number };
@@ -29,7 +29,7 @@ const queue = context.store.register<QueueState>({
 
 | Property | Description |
 |---|---|
-| `name` | Name of the slice. Use the plugin name, or a name that starts with it. |
+| `name` | Name of the slice. Use the plugin name, or a name that starts with it. A [collection](../collections/) has its own name. |
 | `initialState` | State before the first event |
 | `persistent` | `true` saves the slice to disk. `false` resets it at each start, for example for the status of a connection. |
 | `stateSchema` | Schema of the state. It is required for persistent slices and used to check the saved file. |
@@ -75,7 +75,7 @@ The key is the version that the migration starts from. The first version is `1`.
 
 ## Commands
 
-Commands make a plugin do something, for example change its state. Every command is available in the REST API, the CLI, over MQTT, and in schedules, scripts and webhooks.
+Commands make a plugin do something, for example change its state. Every command is available in the REST API, in the CLI and over MQTT. Commands that don't require the `admin` role can also be used in cron jobs, scripts and webhooks.
 
 ```ts
 context.commands.register({
@@ -114,9 +114,9 @@ number: 8
 | `channelRefSchema` | Name of a channel, also from another plugin |
 | `outputNameSchema`, `layoutNameSchema`, `areaNameSchema`, `rendererNameSchema` | Name of an output, a layout, an area or a renderer |
 | `nameSchema('desk name')` | Name for your own objects: lowercase letters, digits and single hyphens. The text is used in error messages. |
-| `intervalSchema` | Interval between 1 second and 24 days, for example `10m`. `durationMs` converts it to milliseconds. |
+| `intervalSchema` | Duration of at least 1 second, for example `10m`. `durationMs` converts it to milliseconds. |
 | `withDelay({ … })` | Object with your arguments and either `duration` or `until`. `resolveDelayMs` converts them to milliseconds. |
-| `withOptionalDelay({ … })` | The same, but `duration` and `until` can both be missing. See [Timers](#timers) for an example. |
+| `withOptionalDelay({ … })` | The same, but `duration` and `until` can both be missing. See [Timers](../timers/#let-users-choose-the-time) for an example. |
 
 For example, this command shows the board on an output:
 
@@ -182,7 +182,7 @@ $ npx catode managed-channels delete waiting-room
 error: Refused: the queue plugin uses this channel
 ```
 
-The command can offer a way to skip its guards, see [Forced deletion](../api-cli-and-web-ui/#forced-deletion).
+The command can offer a way to skip its guards, see [Forced deletion](../collections/#forced-deletion).
 
 ## Events
 
@@ -264,55 +264,6 @@ The reference lists the [queries of the built-in plugins](../../reference/querie
 
 To make a slice available as it is, use a [resource](../api-cli-and-web-ui/#resources) instead.
 
-## Timers
-
-The scheduler runs a command after a delay. Unlike `setTimeout`, a timer can continue after a restart of the gateway. This command resets the queue immediately, or later if `duration` or `until` is set:
-
-```ts
-import { cmd, resolveDelayMs, withOptionalDelay, z } from '@catode/catode';
-
-declare module '@catode/catode/wire' {
-  interface CommandMap {
-    'queue:reset': { args: { duration?: string; until?: string } };
-  }
-}
-
-context.commands.register({
-  name: 'queue:reset',
-  description: 'Reset the queue. Set `duration` or `until` to reset it later.',
-  requiredRole: 'admin',
-  schema: withOptionalDelay({}),
-  handler: ({ duration, until }) => {
-    if (duration === undefined && until === undefined) {
-      context.bus.emit('queue:called', { number: 0 });
-      return;
-    }
-    context.scheduler.scheduleOnce({
-      id: 'reset',
-      delayMs: resolveDelayMs({ duration, until }),
-      command: cmd('queue:reset', {}),
-      persistence: 'catchup',
-    });
-  },
-});
-```
-
-```sh
-npx catode command queue:reset '{"until":"18:00"}'
-```
-
-`persistence` controls what happens when the gateway restarts:
-
-| Value | Description |
-|---|---|
-| `memory` | The timer is discarded. |
-| `persistent` | The timer continues. If its time has passed while the gateway was stopped, it is discarded. |
-| `catchup` | The timer continues. If its time has passed, the command runs at startup. |
-
-A new timer replaces the timer with the same `id`. `context.scheduler.cancel(id)` cancels it. The IDs belong to your plugin, so they can't conflict with the timers of other plugins.
-
-For repeated actions, use `setInterval` with a [cleanup function](../plugin-structure/#clean-up), or let users create a [schedule](../../reference/plugins/) for your command.
-
 ## Type declarations
 
 The types of commands, events and other items are collected in these interfaces. A plugin adds its own items with `declare module`:
@@ -320,7 +271,7 @@ The types of commands, events and other items are collected in these interfaces.
 | Interface | Module | Content |
 |---|---|---|
 | `EventMap` | `@catode/catode` | Payload of each event |
-| `MethodMap` | `@catode/catode` | [Methods](../plugin-structure/#use-other-plugins) of each plugin |
+| `MethodMap` | `@catode/catode` | [Methods](../use-other-plugins/#provide-methods) of each plugin |
 | `CommandMap` | `@catode/catode/wire` | Arguments and result of each command |
 | `QueryMap` | `@catode/catode/wire` | Arguments and result of each query |
 | `RendererStateMap` | `@catode/catode/wire` | Slices that are [sent to the renderers](../extend-the-renderer/#read-the-state) |

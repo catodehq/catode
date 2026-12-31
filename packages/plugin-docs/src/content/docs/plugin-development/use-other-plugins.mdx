@@ -1,0 +1,136 @@
+---
+title: Use other plugins
+description: Run commands of other plugins, read their data, react to their changes and call their methods.
+---
+
+A plugin can use the other plugins of the gateway, both built-in and installed ones. The [reference](../../reference/plugins/) lists what each built-in plugin offers.
+
+| Use | To |
+|---|---|
+| [Commands](#run-commands) | Do something, for example show a notification or display a channel |
+| [Queries and slices](#read-data) | Read the current data of a plugin |
+| [Subscriptions and events](#react-to-changes) | Do something when another plugin changes |
+| [Guards](#reject-commands) | Prevent a command from running |
+| [Methods](#call-methods) | Call functions that a plugin offers only to other plugins, for example to provide channels |
+
+## Add the dependency
+
+Add the name of each plugin that you use to `dependencies`:
+
+```ts
+export const plugin: Plugin = {
+  name: 'queue',
+  dependencies: ['channels', 'notifications', 'outputs'],
+  // …
+};
+```
+
+The gateway then registers and starts these plugins first. If one of them is missing, your plugin is not loaded.
+
+For the types of a plugin that is not built in, see [Include types for other plugins](../publishing/#include-types-for-other-plugins).
+
+## Run commands
+
+Run commands of other plugins in the same way as your own, with `context.commands.execute`:
+
+```ts
+await context.commands.execute(cmd('outputs:display', {
+  output: 'main',
+  channel: 'queue:board',
+}));
+```
+
+If the command fails, `execute` throws the error. See [Run a command](../state-and-commands/#run-a-command) and the [commands of the built-in plugins](../../reference/commands/).
+
+## Read data
+
+If the plugin has a [query](../state-and-commands/#queries) for the data, use it:
+
+```ts
+const channel = context.queries.read('channels:get', { name: 'queue:board' });
+```
+
+You can also read the slices of a plugin directly. The types of the built-in slices are in `@catode/catode/wire`:
+
+```ts
+import type { OutputsState } from '@catode/catode/wire';
+
+const outputs = context.store.slice<OutputsState>('outputs').get();
+context.logger.info({ channel: outputs['main']?.channel }, 'current channel');
+```
+
+Only read the slices of other plugins. To change their data, run their commands.
+
+## React to changes
+
+Subscribe to a slice to do something when its data changes. This example runs when another channel is displayed on the output `main`:
+
+```ts
+const unsubscribe = context.store.slice<OutputsState>('outputs').subscribe(
+  (state) => state['main']?.channel,
+  (channel) => context.logger.info({ channel }, 'channel changed'),
+);
+context.onCleanup(unsubscribe);
+```
+
+You can also listen to the [events](../state-and-commands/#events) of a plugin. Use them if you need to know what happened and not the new state, for example that a page was reloaded with `outputs:refreshed`. See the [events of the built-in plugins](../../reference/events/).
+
+## Reject commands
+
+A guard can prevent a command of another plugin from running, for example the deletion of a channel that your plugin uses. See [Reject a command of another plugin](../state-and-commands/#reject-a-command-of-another-plugin).
+
+## Call methods
+
+Methods are functions that a plugin offers to other plugins. They are only available inside the gateway, not through the REST API. Call them with `context.methods.<plugin>`.
+
+These built-in plugins have methods:
+
+| Method | Purpose |
+|---|---|
+| `channels.provide(context, channels)` | Provide [channels](../provide-channels/) |
+| `layers.provide(context, layers)` | [Extend the renderer](../extend-the-renderer/) with layers |
+| `addresses.provide(context, addresses)` | Add the URLs of the plugin's own servers to `catode addresses list` |
+
+Each call replaces everything that your plugin provided with this method before.
+
+For example, a plugin that serves its own website on port 8080 can add the address like this:
+
+```ts
+context.methods.addresses.provide(context, [
+  {
+    name: 'tickets',
+    title: 'Ticket page',
+    protocol: 'http',
+    host: '0.0.0.0',
+    port: 8080,
+    path: '/tickets',
+    ui: true,
+  },
+]);
+```
+
+`host` is the address that the server listens on. With `0.0.0.0`, the gateway shows the URL with its own IP address, for example `http://192.168.1.20:8080/tickets`. With `ui: true`, the start screen of the renderer shows the URL too. Use it for pages that users open in a browser.
+
+## Provide methods
+
+To offer methods to other plugins, declare their types and call `provideMethods` once in `onRegister`:
+
+```ts
+declare module '@catode/catode' {
+  interface MethodMap {
+    queue: { currentNumber: () => number };
+  }
+}
+```
+
+```ts
+onRegister(context) {
+  context.provideMethods({
+    currentNumber: () => context.store.slice<QueueState>('queue').get().number,
+  });
+}
+```
+
+Plugins that have `queue` in their `dependencies` can then call `context.methods.queue.currentNumber()`.
+
+Use a method if other plugins need a function that clients should not have access to. In other cases, use a command or a query. They are also available to clients.

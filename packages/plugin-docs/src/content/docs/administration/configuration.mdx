@@ -10,7 +10,7 @@ Catode reads its configuration from `~/.catode/config.json`. The file is optiona
 ```json title="~/.catode/config.json"
 {
   "name": "lobby",
-  "rest-api": { "port": 6000 }
+  "rest-api": { "port": 8080 }
 }
 ```
 
@@ -22,19 +22,23 @@ Restart the gateway after you change the file:
 catode gateway restart
 ```
 
-If a value is invalid, the gateway doesn't start and the error message names the option. If the value belongs to a plugin that you installed, the gateway starts without this plugin. An unknown section is ignored and logged as a warning. To check the file before you restart, run:
+If a value is invalid, the gateway doesn't start and the error message names the option. If the value belongs to a plugin that you installed, the gateway starts without this plugin. To check the file before you restart, run:
 
 ```sh
 catode doctor
 ```
+
+Names that don't exist, for example because of a typo, are ignored. The gateway logs a warning if this is the name of a section, but not if it is an option within a section. [Editor support](#editor-support) helps you to find such mistakes.
 
 ## Command-line flags
 
 You can also set options as flags of `catode gateway`. This is useful for testing:
 
 ```sh
-catode gateway --rest-api.port 6000
+catode gateway --rest-api.port 8080
 ```
+
+A flag only affects the process that you start with it. In this example, other `catode` commands and the web UI still use the port in the configuration file.
 
 Flags override the configuration file, and the configuration file overrides the default values.
 
@@ -45,7 +49,7 @@ Flags override the configuration file, and the configuration file overrides the 
 | `CATODE_HOME` | Directory that contains the configuration file, the plugins and the data. Set it when you [install Catode](../../getting-started/installation/#use-a-different-directory). |
 | `CATODE_TOKEN` | [Access token](../remote-access/) for commands that connect to the gateway |
 
-The installed `catode` command always uses the directory that it was installed in, even if `CATODE_HOME` is set to a different one. `npx catode`, which is used for [plugin development](../../plugin-development/create-a-plugin/), uses `CATODE_HOME` if it is set. Otherwise it stores its data in the directory `data` in the current directory.
+The installed `catode` command always uses the directory that it was installed in, even if `CATODE_HOME` is set to a different one. `npx catode`, which is used for [plugin development](../../plugin-development/create-a-plugin/), uses `CATODE_HOME` if it is set. Otherwise it stores its data in the directory `data` in the current directory, and only reads a configuration file if you specify it with `--config`.
 
 ## npm settings
 

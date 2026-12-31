@@ -16,7 +16,7 @@ The entry file of the package exports the plugin as `plugin`. Its type is `Plugi
 | Property | Purpose |
 |---|---|
 | `name` | Name of the plugin. It is also the plugin's section in the configuration file and the prefix of its channels. |
-| `dependencies` | Names of the plugins that this plugin uses |
+| `dependencies` | Names of the [other plugins](../use-other-plugins/) that this plugin uses |
 | `onRegister`, `onStart`, `onStop` | Functions that the gateway calls, see [Lifecycle](#lifecycle) |
 | `configSchema` | [Configuration](../configuration-and-settings/) options |
 | `checks` | [Checks](../configuration-and-settings/#checks) for `catode doctor` |
@@ -76,79 +76,22 @@ Each function receives a `context` with the API of the gateway:
 | Property | Purpose |
 |---|---|
 | `store`, `bus`, `commands`, `queries` | [State, events, commands and queries](../state-and-commands/) |
-| `scheduler` | [Timers](../state-and-commands/#timers) that run a command later |
+| `scheduler` | [Timers](../timers/) that run a command later |
 | `config` | The plugin's [configuration](../configuration-and-settings/) |
 | `settings` | [Settings](../configuration-and-settings/#settings) that can be changed while the gateway is running |
 | `content` | [Files](../serve-files/) that the gateway serves to the renderers |
-| `methods`, `provideMethods` | [Functions](#use-other-plugins) that plugins offer to each other |
+| `methods`, `provideMethods` | [Functions](../use-other-plugins/#call-methods) that plugins offer to each other |
 | `onCleanup` | Registers a [cleanup function](#clean-up) |
 | `logger` | Writes to the log of the gateway, for example `context.logger.info({ number }, 'number called')` |
 | `createError` | Creates an [error](../state-and-commands/#errors) with a name |
 | `dataDir` | Data directory of the gateway |
 | `deviceName` | Name of the gateway |
 
-## Use other plugins
-
-If your plugin uses another plugin, add its name to `dependencies`. The gateway then registers and starts the other plugin first. If it is missing, your plugin is not loaded.
-
-There are three ways to work with another plugin:
-
-- **Run its commands**, for example `notifications:show` to display a message. See [Commands](../state-and-commands/#run-a-command).
-- **Listen to its events or subscribe to its state.** See [Events](../state-and-commands/#events).
-- **Call its methods.** Methods are functions that a plugin provides to other plugins, for example `context.methods.channels.provide()`.
-
-To provide methods, declare their types and call `provideMethods` once in `onRegister`:
-
-```ts
-declare module '@catode/catode' {
-  interface MethodMap {
-    queue: { currentNumber: () => number };
-  }
-}
-```
-
-```ts
-onRegister(context) {
-  context.provideMethods({
-    currentNumber: () => context.store.slice<QueueState>('queue').get().number,
-  });
-}
-```
-
-Plugins that have `queue` in their `dependencies` can then call `context.methods.queue.currentNumber()`. Methods are only available inside the gateway, not through the REST API.
-
-The built-in plugins `channels`, `layers` and `addresses` provide these methods:
-
-| Method | Purpose |
-|---|---|
-| `channels.provide(context, channels)` | Provide [channels](../provide-channels/) |
-| `layers.provide(context, layers)` | [Extend the renderer](../extend-the-renderer/) with layers |
-| `addresses.provide(context, addresses)` | Add the URLs of the plugin's own servers to `catode addresses list` and the web UI |
-
-Each call replaces everything that the plugin provided with this method before.
-
-For example, a plugin that serves its own website on port 8080 can add the address like this:
-
-```ts
-context.methods.addresses.provide(context, [
-  {
-    name: 'tickets',
-    title: 'Ticket page',
-    protocol: 'http',
-    host: '0.0.0.0',
-    port: 8080,
-    path: '/tickets',
-  },
-]);
-```
-
-`host` is the address that the server listens on. With `0.0.0.0`, the gateway shows the URL with its own IP address, for example `http://192.168.1.20:8080/tickets`.
-
 ## Failures
 
 If the plugin throws an error in `onRegister` or `onStart`, the gateway starts without it. `catode plugins list` and `catode doctor` show the error. See [Debugging](../debugging/).
 
-Errors that occur later, for example in an event handler or an interval, are logged, and the gateway continues to run.
+Errors that occur later, for example in an event handler, a subscription or an interval, are logged, and the gateway continues to run. If a reducer function throws an error, the slice keeps its previous state.
 
 <Aside type="caution">
   Plugins are not isolated. They run in the gateway process with the same permissions, and can read all files that the gateway can read. Only install plugins that you trust.
