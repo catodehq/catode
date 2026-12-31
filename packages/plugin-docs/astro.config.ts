@@ -58,6 +58,7 @@ export default defineConfig({
             'plugin-development/create-a-plugin',
             'plugin-development/plugin-structure',
             'plugin-development/state-and-commands',
+            'plugin-development/timers',
             'plugin-development/collections',
             'plugin-development/use-other-plugins',
             'plugin-development/configuration-and-settings',

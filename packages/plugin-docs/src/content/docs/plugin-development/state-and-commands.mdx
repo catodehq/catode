@@ -1,6 +1,6 @@
 ---
 title: State and commands
-description: Store data, and add commands, events, queries and timers to a plugin.
+description: Store data, and add commands, events and queries to a plugin.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
@@ -116,7 +116,7 @@ number: 8
 | `nameSchema('desk name')` | Name for your own objects: lowercase letters, digits and single hyphens. The text is used in error messages. |
 | `intervalSchema` | Interval between 1 second and 24 days, for example `10m`. `durationMs` converts it to milliseconds. |
 | `withDelay({ … })` | Object with your arguments and either `duration` or `until`. `resolveDelayMs` converts them to milliseconds. |
-| `withOptionalDelay({ … })` | The same, but `duration` and `until` can both be missing. See [Timers](#timers) for an example. |
+| `withOptionalDelay({ … })` | The same, but `duration` and `until` can both be missing. See [Timers](../timers/#let-users-choose-the-time) for an example. |
 
 For example, this command shows the board on an output:
 
@@ -263,55 +263,6 @@ declare module '@catode/catode/wire' {
 The reference lists the [queries of the built-in plugins](../../reference/queries/). For example, `channels:get` returns a channel, or `undefined` if it doesn't exist.
 
 To make a slice available as it is, use a [resource](../api-cli-and-web-ui/#resources) instead.
-
-## Timers
-
-The scheduler runs a command after a delay. Unlike `setTimeout`, a timer can continue after a restart of the gateway. This command resets the queue immediately, or later if `duration` or `until` is set:
-
-```ts
-import { cmd, resolveDelayMs, withOptionalDelay, z } from '@catode/catode';
-
-declare module '@catode/catode/wire' {
-  interface CommandMap {
-    'queue:reset': { args: { duration?: string; until?: string } };
-  }
-}
-
-context.commands.register({
-  name: 'queue:reset',
-  description: 'Reset the queue. Set `duration` or `until` to reset it later.',
-  requiredRole: 'admin',
-  schema: withOptionalDelay({}),
-  handler: ({ duration, until }) => {
-    if (duration === undefined && until === undefined) {
-      context.bus.emit('queue:called', { number: 0 });
-      return;
-    }
-    context.scheduler.scheduleOnce({
-      id: 'reset',
-      delayMs: resolveDelayMs({ duration, until }),
-      command: cmd('queue:reset', {}),
-      persistence: 'catchup',
-    });
-  },
-});
-```
-
-```sh
-npx catode command queue:reset '{"until":"18:00"}'
-```
-
-`persistence` controls what happens when the gateway restarts:
-
-| Value | Description |
-|---|---|
-| `memory` | The timer is discarded. |
-| `persistent` | The timer continues. If its time has passed while the gateway was stopped, it is discarded. |
-| `catchup` | The timer continues. If its time has passed, the command runs at startup. |
-
-A new timer replaces the timer with the same `id`. `context.scheduler.cancel(id)` cancels it. The IDs belong to your plugin, so they can't conflict with the timers of other plugins.
-
-For repeated actions, use `setInterval` with a [cleanup function](../plugin-structure/#clean-up), or let users create a [schedule](../../reference/plugins/) for your command.
 
 ## Type declarations
 

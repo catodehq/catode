@@ -1,0 +1,199 @@
+---
+title: Timers
+description: Run commands later, at fixed times or repeatedly.
+---
+
+A plugin can run its commands at a later time. Which way to use depends on when the command should run:
+
+| When | Use |
+|---|---|
+| Once, after a delay or at a specific time | [`context.scheduler`](#run-a-command-later) |
+| Repeatedly, for example every minute | [`setInterval`](#repeat-at-an-interval) |
+| Every day at the same time | [`context.scheduler`](#repeat-every-day), with a command that schedules itself again |
+| At times that users choose | [Cron jobs](#let-users-create-a-schedule) |
+
+The examples on this page extend the plugin from [Create a plugin](../create-a-plugin/) with a command that resets the queue:
+
+```ts
+declare module '@catode/catode/wire' {
+  interface CommandMap {
+    'queue:reset': { args: Record<string, never> };
+  }
+}
+
+context.commands.register({
+  name: 'queue:reset',
+  description: 'Reset the queue',
+  schema: z.object({}),
+  handler: () => {
+    context.bus.emit('queue:called', { number: 0 });
+  },
+});
+```
+
+## Run a command later
+
+`scheduleOnce` runs a command once after a delay. This example resets the queue if no number is called for an hour:
+
+```ts
+context.commands.register({
+  name: 'queue:next',
+  description: 'Call the next number',
+  schema: z.object({}),
+  handler: () => {
+    const number = queue.get().number + 1;
+    context.bus.emit('queue:called', { number });
+    context.scheduler.scheduleOnce({
+      id: 'inactive',
+      delayMs: 60 * 60_000,
+      command: cmd('queue:reset', {}),
+    });
+    return { number };
+  },
+});
+```
+
+| Option | Description |
+|---|---|
+| `id` | Name of the timer. If a timer with this ID is already waiting, the new one replaces it. In the example, each call starts the hour again. |
+| `delayMs` | Delay in milliseconds, 24 days at most |
+| `command` | The command to run, created with `cmd` |
+| `persistence` | What happens [when the gateway restarts](#after-a-restart). The default is `memory`. |
+
+The IDs belong to your plugin, so they can't conflict with the timers of other plugins.
+
+Use the scheduler in commands, in subscriptions or in `onStart`. Don't use it in `onRegister`, because the saved timers are not loaded yet.
+
+If the command fails, the error is logged. The timer doesn't try again.
+
+### Cancel a timer
+
+```ts
+context.scheduler.cancel('inactive');
+context.scheduler.has('inactive'); // false
+```
+
+`cancel` does nothing if the timer doesn't exist.
+
+### After a restart
+
+`persistence` controls what happens to a waiting timer when the gateway restarts:
+
+| Value | Description |
+|---|---|
+| `memory` | The timer is discarded. |
+| `persistent` | The timer continues. If its time has passed while the gateway was stopped, it is discarded. |
+| `catchup` | The timer continues. If its time has passed, the command runs at startup. |
+
+Use `memory` for something that is over after a restart anyway, for example hiding a message. Use `catchup` if the command must run in any case, for example to unlock the displays again.
+
+### Let users choose the time
+
+`withDelay` and `withOptionalDelay` add the arguments `duration` and `until` to a command. `resolveDelayMs` converts them to milliseconds. This version of `queue:reset` resets the queue immediately, or later if one of them is set:
+
+```ts
+import { cmd, resolveDelayMs, withOptionalDelay } from '@catode/catode';
+
+declare module '@catode/catode/wire' {
+  interface CommandMap {
+    'queue:reset': { args: { duration?: string; until?: string } };
+  }
+}
+
+context.commands.register({
+  name: 'queue:reset',
+  description: 'Reset the queue. Set `duration` or `until` to reset it later.',
+  schema: withOptionalDelay({}),
+  handler: ({ duration, until }) => {
+    if (duration === undefined && until === undefined) {
+      context.bus.emit('queue:called', { number: 0 });
+      return;
+    }
+    context.scheduler.scheduleOnce({
+      id: 'reset',
+      delayMs: resolveDelayMs({ duration, until }),
+      command: cmd('queue:reset', {}),
+      persistence: 'catchup',
+    });
+  },
+});
+```
+
+```sh
+npx catode command queue:reset '{"duration":"30m"}'
+npx catode command queue:reset '{"until":"18:00"}'
+```
+
+## Repeat at an interval
+
+For something that runs repeatedly while the gateway is running, use `setInterval` in `onStart`, and stop it with a [cleanup function](../plugin-structure/#clean-up). It can run any function, not only commands:
+
+```ts
+onStart(context) {
+  const interval = setInterval(() => refresh(context), 60_000);
+  context.onCleanup(() => clearInterval(interval));
+}
+```
+
+To let users set the interval in the configuration, use `intervalSchema` and `durationMs`:
+
+```ts
+const configSchema = z.object({
+  refresh: intervalSchema.default('1m'),
+});
+
+const interval = setInterval(() => refresh(context), durationMs(context.config.refresh));
+```
+
+## Repeat every day
+
+The scheduler runs a command only once. To repeat it, the command schedules itself again. This example resets the queue every day at midnight:
+
+```ts
+onRegister(context) {
+  context.commands.register({
+    name: 'queue:reset-daily',
+    description: 'Reset the queue and schedule the next reset',
+    schema: z.object({}),
+    handler: () => {
+      scheduleReset(context);
+      context.bus.emit('queue:called', { number: 0 });
+    },
+  });
+},
+onStart(context) {
+  if (!context.scheduler.has('daily-reset')) {
+    scheduleReset(context);
+  }
+},
+```
+
+```ts
+function scheduleReset(context: PluginContext): void {
+  const midnight = new Date();
+  midnight.setHours(24, 0, 0, 0); // The next midnight
+
+  context.scheduler.scheduleOnce({
+    id: 'daily-reset',
+    delayMs: midnight.getTime() - Date.now(),
+    command: cmd('queue:reset-daily', {}),
+    persistence: 'catchup',
+  });
+}
+```
+
+Add `queue:reset-daily` to `CommandMap` as well.
+
+`onStart` only schedules the first reset. After a restart, the saved timer continues. If the gateway was stopped at midnight, `catchup` resets the queue at the next start.
+
+The time is in the time zone of the computer that runs the gateway.
+
+## Let users create a schedule
+
+Users can run every command that requires the `operator` role or lower in a [cron job](../../reference/plugins/#cron). Your plugin doesn't need code for that, only a command that does the work. For example, this cron job resets the queue from Monday to Friday at 18:00:
+
+```sh
+npx catode cron create '{"name":"reset-queue","schedule":"0 18 * * 1-5","command":{"queue:reset":{}}}'
+```
+
+Commands that require the `admin` role can't be used in cron jobs.
