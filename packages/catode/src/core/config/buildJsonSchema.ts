@@ -12,7 +12,12 @@ const asWritten = (schema: ZodType<unknown>): unknown => z.toJSONSchema(
 );
 
 export function buildJsonSchema(pluginSchemas: Map<string, ZodType<unknown>>): Record<string, unknown> {
-  const properties: Record<string, unknown> = {};
+  const properties: Record<string, unknown> = {
+    $schema: {
+      description: 'Path or URL of the JSON Schema of this file. Editors use it for completion and validation; catode ignores it.',
+      type: 'string',
+    },
+  };
   const coreJson = asWritten(coreConfigSchema) as Record<string, unknown> & {
     properties?: Record<string, unknown>;
   };
