@@ -1,9 +1,14 @@
 ---
 title: Collections
-description: Let users create, change and delete objects of a plugin, with the helper defineCollection or without it.
+description: Let users create, change and delete objects of a plugin with defineCollection.
 ---
 
-Many plugins let users manage a list of objects, for example schedules, webhooks or channels. `defineCollection` creates everything that such a list needs from the schema of the object: the state, the commands, the events, and the access through the REST API, the CLI and the web UI.
+Many plugins let users manage a list of objects, for example schedules, webhooks or channels. `defineCollection` creates everything that such a list needs from the schema of the object:
+
+- The state, the commands and the events
+- The access through the REST API, the CLI and the web UI
+
+If you need something that it can't do, for example a collection without an update command, see [Custom collections](../custom-collections/).
 
 The examples on this page add desks to the plugin from [Create a plugin](../create-a-plugin/).
 
@@ -234,7 +239,7 @@ It works like the [reducer of a slice](../state-and-commands/#state). The events
 
 ### Store additional data
 
-`defineCollection` stores what users enter. For other data about the objects, for example the time of the last call, register a separate [slice](../state-and-commands/#state). For data that combines several slices, add a [query](../state-and-commands/#queries).
+`defineCollection` stores what users enter. For other data about the objects, for example the time of the last call, register a separate [slice](../state-and-commands/#state). For data that combines several slices, add a [query](../queries-types-and-errors/#queries).
 
 ## Forced deletion
 
@@ -258,152 +263,3 @@ removed desk-1
 In the REST API, the parameter is `?force=true`. The web UI shows the reason and offers to delete the object anyway.
 
 `force` only skips guards, not `beforeDelete`. A plugin with a guard has to handle that the object can still be deleted, for example with a [reducer function](#change-objects-after-other-events) for the event `desks:deleted`.
-
-## Without the helper
-
-`defineCollection` always creates all three commands, with the names, descriptions and roles described above. If you need something else, for example a collection without an update command, write the parts yourself. You can also use this approach for only some of the parts.
-
-This example creates the same desks by hand.
-
-### Store the objects
-
-Store the objects in a slice, with the name of each object as the key:
-
-```ts
-import { applyPatch, createReducer, patchSchema, z } from '@catode/catode';
-
-const deskPatchSchema = patchSchema(deskSchema, 'name');
-
-type DesksState = Record<string, Desk>;
-
-declare module '@catode/catode' {
-  interface EventMap {
-    'desks:saved': Desk;
-    'desks:deleted': { name: string };
-  }
-}
-
-declare module '@catode/catode/wire' {
-  interface CommandMap {
-    'desks:create': { args: z.input<typeof deskSchema> };
-    'desks:update': { args: { name: string; patch: z.input<typeof deskPatchSchema> } };
-    'desks:delete': { args: { name: string } };
-  }
-}
-```
-
-```ts
-const desks = context.store.register<DesksState>({
-  name: 'desks',
-  initialState: {},
-  persistent: true,
-  stateSchema: z.record(z.string(), deskSchema),
-  reducer: createReducer<DesksState>({
-    'desks:saved': (state, desk) => {
-      state[desk.name] = desk;
-    },
-    'desks:deleted': (state, { name }) => {
-      delete state[name];
-    },
-  }),
-});
-```
-
-### Add the commands
-
-```ts
-const requireDesk = (name: string) => {
-  const desk = desks.get()[name];
-  if (desk === undefined) {
-    throw context.createError({
-      name: 'DeskNotFoundError',
-      kind: 'not-found',
-      message: `Desk '${name}' not found`,
-    });
-  }
-  return desk;
-};
-
-context.commands.register({
-  name: 'desks:create',
-  description: 'Create a desk',
-  schema: deskSchema,
-  handler: (desk) => {
-    if (desks.get()[desk.name] !== undefined) {
-      throw context.createError({
-        name: 'DeskAlreadyExistsError',
-        kind: 'conflict',
-        message: `Desk '${desk.name}' already exists`,
-      });
-    }
-    context.bus.emit('desks:saved', desk);
-  },
-});
-
-context.commands.register({
-  name: 'desks:update',
-  description: 'Update a desk. Only the specified fields change.',
-  schema: z.object({ name: deskSchema.shape.name, patch: deskPatchSchema }),
-  handler: ({ name, patch }) => {
-    const desk = deskSchema.parse(applyPatch(requireDesk(name), patch));
-    context.bus.emit('desks:saved', desk);
-  },
-});
-
-context.commands.register({
-  name: 'desks:delete',
-  description: 'Delete a desk',
-  schema: z.object({ name: deskSchema.shape.name }),
-  handler: ({ name }) => {
-    requireDesk(name);
-    context.bus.emit('desks:deleted', { name });
-  },
-});
-```
-
-An update command takes the name of the object and a `patch` with the changes. `patchSchema` makes all fields optional except the name, which can't be changed. `applyPatch` applies the changes, and removes fields that are set to `null`.
-
-### Declare the resource
-
-A [resource](../api-cli-and-web-ui/#resources) makes the slice and the commands available in the REST API, the CLI and the web UI:
-
-```ts
-export const plugin: Plugin = {
-  name: 'queue',
-  resources: [
-    {
-      name: 'desks',
-      slice: 'desks',
-      key: 'name',
-      keySchema: deskSchema.shape.name,
-      commands: {
-        create: 'desks:create',
-        update: 'desks:update',
-        delete: 'desks:delete',
-      },
-      page: { label: 'Desks', noun: 'desk', icon: 'desk', text: 'title', badges: ['open'] },
-    },
-  ],
-  // …
-};
-```
-
-Operations without a command are not offered to clients. To make a collection that can't be updated, leave out `update`.
-
-To support forced deletion, set `forceDelete: true` in the resource. The delete command also needs the argument `force`, and `overridesGuards` to skip the guards if it is set:
-
-```ts
-context.commands.register({
-  name: 'desks:delete',
-  description: 'Delete a desk',
-  schema: z.object({
-    name: deskSchema.shape.name,
-    force: z.boolean().optional(),
-  }),
-  overridesGuards: ({ force }) => force === true,
-  handler: ({ name }) => {
-    requireDesk(name);
-    context.bus.emit('desks:deleted', { name });
-  },
-});
-```

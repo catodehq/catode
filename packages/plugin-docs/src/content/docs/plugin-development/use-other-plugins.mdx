@@ -44,7 +44,7 @@ If the command fails, `execute` throws the error. See [Run a command](../state-a
 
 ## Read data
 
-If the plugin has a [query](../state-and-commands/#queries) for the data, use it:
+If the plugin has a [query](../queries-types-and-errors/#queries) for the data, use it:
 
 ```ts
 const channel = context.queries.read('channels:get', { name: 'queue:board' });

@@ -11,7 +11,7 @@ The commands and queries of a plugin are available to all clients without additi
 
 ## Resources
 
-A resource makes a slice available to clients. The easiest way to get one is [`defineCollection`](../collections/), which creates the resource `desks.resource` together with the state and the commands. This page describes what a resource can do, and how to declare one yourself:
+A resource makes a slice available to clients. The easiest way to get one is [`defineCollection`](../collections/), which creates the resource `desks.resource` together with the state and the commands. This page describes what a resource can do, and how to declare one yourself. [Custom collections](../custom-collections/) contains a complete example. This is the resource for the desks:
 
 ```ts
 export const plugin: Plugin = {

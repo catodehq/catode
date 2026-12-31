@@ -41,11 +41,18 @@ A directory is copied when you install it. After a change, install it again. Dur
 
 ## Requirements for the package
 
-- The package is an ES module (`"type": "module"`) and its entry file exports `plugin`.
-- The entry file is compiled JavaScript. With the `prepack` script from [Create a plugin](../create-a-plugin/#create-the-project), the plugin is built automatically when you install its directory, create a package file or publish it.
-- `files` contains everything that the plugin needs at run time, including its pages.
-- `@catode/catode` is in `peerDependencies`, not in `dependencies`. Otherwise the plugin can't be installed. It must not be bundled either, because the plugin has to use the same instance as the gateway. tsup leaves out peer dependencies automatically.
-- Other packages that the plugin uses are in `dependencies`. They are installed together with the plugin.
+In `package.json`:
+
+| Field | Requirement |
+|---|---|
+| `type` | `module`, because the package has to be an ES module |
+| `exports` | The entry file. It is compiled JavaScript and exports `plugin`. |
+| `scripts.prepack` | Builds the plugin, as in [Create a plugin](../create-a-plugin/#create-the-project). It runs automatically when you install the plugin's directory, create a package file or publish the plugin. |
+| `files` | Everything that the plugin needs at run time, including its pages |
+| `peerDependencies` | `@catode/catode`. If it is in `dependencies`, the plugin can't be installed. |
+| `dependencies` | Other packages that the plugin uses. They are installed together with the plugin. |
+
+Don't bundle `@catode/catode`, because the plugin has to use the same instance as the gateway. tsup leaves out peer dependencies automatically.
 
 To see which files the package contains, run:
 
@@ -92,9 +99,11 @@ While the version of Catode is below 1.0, each minor release can change the plug
 npm publish
 ```
 
-Users can then install the plugin by its package name. If you publish it in a private registry, they have to add the registry to the [npm settings](../../administration/configuration/#npm-settings) of Catode first. `catode update` and `catode plugins update` install new versions. Plugins that were installed with a version, from a file or from a directory are not updated.
+Users can then install the plugin by its package name.
 
-If you change the structure of a persistent slice in a new version, add a [migration](../state-and-commands/#change-the-structure-of-the-state).
+- **Private registry:** users have to add the registry to the [npm settings](../../administration/configuration/#npm-settings) of Catode first.
+- **Updates:** `catode update` and `catode plugins update` install new versions. They skip plugins that were installed with a version, from a file or from a directory.
+- **Changed state:** if a new version changes the structure of a persistent slice, add a [migration](../state-and-commands/#change-the-structure-of-the-state).
 
 ## Name conflicts
 
@@ -104,4 +113,10 @@ A plugin can't be installed if one of these names is already in use:
 - the name of a tool or a resource
 - a path in the REST API. The paths `changes`, `commands`, `queries`, `resources` and `settings` are reserved.
 
-The names of commands, queries, slices and events include the name of your plugin by convention. This prevents conflicts with other plugins. For a [collection](../collections/), they include the name of the collection instead. For channels, layers and timers, the gateway adds the name automatically.
+These prefixes prevent conflicts with other plugins:
+
+| Names of | Start with |
+|---|---|
+| Commands, queries, slices and events | The name of your plugin, by convention |
+| The slice, commands and events of a [collection](../collections/) | The name of the collection |
+| Channels, layers and timers | The name of your plugin, which the gateway adds automatically |
