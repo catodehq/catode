@@ -46,7 +46,7 @@ context.commands.register({
     context.scheduler.scheduleOnce({
       id: 'inactive',
       delayMs: 60 * 60_000,
-      command: cmd('queue:reset', {}),
+      command: 'queue:reset',
     });
     return { number };
   },
@@ -57,7 +57,8 @@ context.commands.register({
 |---|---|
 | `id` | Name of the timer. If a timer with this ID is already waiting, the new one replaces it. In the example, each call starts the hour again. |
 | `delayMs` | Delay in milliseconds |
-| `command` | The command to run, created with `cmd` |
+| `command` | Name of the command to run |
+| `args` | Arguments of the command. You can leave them out if all of them are optional. |
 | `persistence` | What happens [when the gateway restarts](#after-a-restart). The default is `memory`. |
 
 The IDs belong to your plugin, so they can't conflict with the timers of other plugins.
@@ -92,7 +93,7 @@ Use `memory` for something that is over after a restart anyway, for example hidi
 `withDelay` and `withOptionalDelay` add the arguments `duration` and `until` to a command. `resolveDelayMs` converts them to milliseconds. This version of `queue:reset` resets the queue immediately, or later if one of them is set:
 
 ```ts
-import { cmd, resolveDelayMs, withOptionalDelay } from '@catode/catode';
+import { resolveDelayMs, withOptionalDelay } from '@catode/catode';
 
 declare module '@catode/catode/wire' {
   interface CommandMap {
@@ -112,7 +113,7 @@ context.commands.register({
     context.scheduler.scheduleOnce({
       id: 'reset',
       delayMs: resolveDelayMs({ duration, until }),
-      command: cmd('queue:reset', {}),
+      command: 'queue:reset',
       persistence: 'catchup',
     });
   },
@@ -193,7 +194,7 @@ function scheduleReset(context: PluginContext): void {
   context.scheduler.scheduleOnce({
     id: 'daily-reset',
     delayMs: midnight.getTime() - Date.now(),
-    command: cmd('queue:reset-daily', {}),
+    command: 'queue:reset-daily',
     persistence: 'catchup',
   });
 }

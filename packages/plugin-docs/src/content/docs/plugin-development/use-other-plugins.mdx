@@ -34,10 +34,10 @@ For the types of a plugin that is not built in, see [Include types for other plu
 Run commands of other plugins in the same way as your own, with `context.commands.execute`:
 
 ```ts
-await context.commands.execute(cmd('outputs:display', {
+await context.commands.execute('outputs:display', {
   output: 'main',
   channel: 'queue:board',
-}));
+});
 ```
 
 If the command fails, `execute` throws the error. See [Run a command](../state-and-commands/#run-a-command) and the [commands of the built-in plugins](../../reference/commands/).

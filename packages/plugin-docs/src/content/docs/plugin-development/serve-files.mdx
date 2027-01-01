@@ -47,11 +47,11 @@ context.content.mount(async (app) => {
 A page can contain controls, for example a button on a touch display. Add a route that runs the command:
 
 ```ts
-import { cmd, serveDirectory } from '@catode/catode';
+import { serveDirectory } from '@catode/catode';
 
 context.content.mount(async (app) => {
   await serveDirectory(app, PAGE);
-  app.post('/next', async () => context.commands.execute(cmd('queue:next', {})));
+  app.post('/next', async () => context.commands.execute('queue:next'));
 });
 ```
 
