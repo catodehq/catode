@@ -174,6 +174,7 @@ export async function createTestHarness(options: TestHarnessOptions = {}): Promi
     content,
     dataDir,
     deviceName: options.deviceName ?? hostname(),
+    labels: config.core().labels,
   };
   const pluginContextFor = <S = unknown>(plugin: string): PluginContext<S> => ({
     ...managerContext,

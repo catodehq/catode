@@ -16,12 +16,17 @@ import type { CommandRegistry } from '@/core/command';
 import type { EventBus } from '@/core/events';
 import type { Logger } from '@/core/logger';
 import type { Store } from '@/core/storage';
+import {
+  isSelected,
+  parseSharedCommand,
+} from './sharedCommand';
 import { readTlsFiles } from './tls';
 import {
   commandResultTopic,
   commandTopic,
   rootTopic,
   sanitizeTopicLevel,
+  sharedCommandTopic,
   stateTopic,
   statusTopic,
 } from './topics';
@@ -30,6 +35,7 @@ import type { MqttConfig } from './types';
 export type MqttClientOptions = {
   config: MqttConfig;
   deviceName: string;
+  labels: readonly string[];
   store: Store;
   commands: CommandRegistry;
   bus: EventBus;
@@ -46,6 +52,7 @@ export function startMqttClient(options: MqttClientOptions): MqttRuntime {
   const {
     config,
     deviceName,
+    labels,
     store,
     commands,
     bus,
@@ -66,6 +73,7 @@ export function startMqttClient(options: MqttClientOptions): MqttRuntime {
   );
   const status = statusTopic(root);
   const inbound = commandTopic(root);
+  const sharedInbound = sharedCommandTopic(config.baseTopic);
   const resultTopic = commandResultTopic(root);
   const commandQos = config.qos.command;
   const stateQos = config.qos.state;
@@ -151,7 +159,10 @@ export function startMqttClient(options: MqttClientOptions): MqttRuntime {
         },
       );
       client.subscribe(
-        inbound,
+        [
+          inbound,
+          sharedInbound,
+        ],
         { qos: commandQos },
       );
       for (const slice of slices) {
@@ -160,31 +171,39 @@ export function startMqttClient(options: MqttClientOptions): MqttRuntime {
     },
   );
 
+  const dispatch: CommandDispatch = {
+    execute: (command) => commands.execute(command),
+    enabled: config.command.enabled,
+    allow: config.command.allow,
+    authorize,
+    logger,
+    onResult: (result) =>
+      client.publish(
+        resultTopic,
+        JSON.stringify(result),
+        { qos: commandQos },
+      ),
+  };
+
   client.on(
     'message',
     (
       topic,
       payload,
     ) => {
-      if (topic !== inbound) {
-        return;
+      if (topic === inbound) {
+        void handleCommandMessage(
+          payload.toString(),
+          dispatch,
+        );
       }
-      void handleCommandMessage(
-        payload.toString(),
-        {
-          execute: (command) => commands.execute(command),
-          enabled: config.command.enabled,
-          allow: config.command.allow,
-          authorize,
-          logger,
-          onResult: (result) =>
-            client.publish(
-              resultTopic,
-              JSON.stringify(result),
-              { qos: commandQos },
-            ),
-        },
-      );
+      if (topic === sharedInbound) {
+        void handleSharedCommandMessage(
+          payload.toString(),
+          labels,
+          dispatch,
+        );
+      }
     },
   );
 
@@ -250,21 +269,83 @@ export async function handleCommandMessage(
   raw: string,
   dispatch: CommandDispatch,
 ): Promise<void> {
-  if (!dispatch.enabled) {
-    dispatch.logger.debug('mqtt: inbound command ignored (command.enabled=false)');
+  const parsed = parseMessage(
+    raw,
+    dispatch,
+  );
+  if (parsed !== undefined) {
+    await runCommand(
+      parsed.value,
+      dispatch,
+    );
+  }
+}
+
+/**
+ * A message on the topic every gateway reads. A gateway it does not select does nothing and reports nothing; a
+ * message that cannot be read is reported by every gateway, since none can tell whether it was meant.
+ */
+export async function handleSharedCommandMessage(
+  raw: string,
+  labels: readonly string[],
+  dispatch: CommandDispatch,
+): Promise<void> {
+  const parsed = parseMessage(
+    raw,
+    dispatch,
+  );
+  if (parsed === undefined) {
     return;
   }
-  let parsed: unknown;
+  const shared = parseSharedCommand(parsed.value);
+  if (!shared.ok) {
+    fail(
+      dispatch,
+      undefined,
+      `invalid message for many gateways: ${shared.error}`,
+    );
+    return;
+  }
+  if (!isSelected(
+    shared.message.select,
+    labels,
+  )) {
+    dispatch.logger.debug(
+      { select: shared.message.select },
+      'mqtt: command for many gateways does not select this one',
+    );
+    return;
+  }
+  await runCommand(
+    shared.message.command,
+    dispatch,
+  );
+}
+
+function parseMessage(
+  raw: string,
+  dispatch: CommandDispatch,
+): { value: unknown } | undefined {
+  if (!dispatch.enabled) {
+    dispatch.logger.debug('mqtt: inbound command ignored (command.enabled=false)');
+    return undefined;
+  }
   try {
-    parsed = JSON.parse(raw);
+    return { value: JSON.parse(raw) as unknown };
   } catch (error) {
     fail(
       dispatch,
       undefined,
       `invalid JSON: ${errorMessage(error)}`,
     );
-    return;
+    return undefined;
   }
+}
+
+async function runCommand(
+  parsed: unknown,
+  dispatch: CommandDispatch,
+): Promise<void> {
   const name = envelopeName(parsed);
   if (
     name !== undefined

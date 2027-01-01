@@ -24,6 +24,7 @@ import { mqttPlugin } from './mqttPlugin';
 import {
   commandAuthorizer,
   handleCommandMessage,
+  handleSharedCommandMessage,
   startMqttClient,
 } from './runtime';
 import type { CommandDispatch } from './runtime';
@@ -32,6 +33,7 @@ import {
   commandTopic,
   rootTopic,
   sanitizeTopicLevel,
+  sharedCommandTopic,
   stateTopic,
   statusTopic,
 } from './topics';
@@ -88,6 +90,26 @@ describe(
           root,
           'outputs',
         )).toBe('catode/lobby-pi/state/outputs');
+      },
+    );
+
+    it(
+      'has one command topic for all gateways, which no gateway\'s own tree contains',
+      () => {
+        expect(sharedCommandTopic('catode')).toBe('catode/command');
+        const root = rootTopic(
+          'catode',
+          'command',
+        );
+        expect([
+          statusTopic(root),
+          commandTopic(root),
+          commandResultTopic(root),
+          stateTopic(
+            root,
+            'outputs',
+          ),
+        ]).not.toContain(sharedCommandTopic('catode'));
       },
     );
 
@@ -283,6 +305,239 @@ describe(
 );
 
 describe(
+  'handleSharedCommandMessage',
+  () => {
+    const LABELS = [
+      'lobby',
+      'floor-2',
+    ];
+    const refresh = { 'outputs:refresh': { output: 'main' } };
+    const message = (select: unknown): string => JSON.stringify({
+      select,
+      command: refresh,
+    });
+
+    it(
+      'runs the command of a message for all gateways',
+      async () => {
+        const {
+          dispatch,
+          execute,
+          onResult,
+        } = dispatchStub();
+        await handleSharedCommandMessage(
+          message('all'),
+          [],
+          dispatch,
+        );
+        expect(execute).toHaveBeenCalledWith(refresh);
+        expect(onResult).not.toHaveBeenCalled();
+      },
+    );
+
+    it(
+      'runs the command when the gateway has every label of the selection',
+      async () => {
+        const {
+          dispatch,
+          execute,
+        } = dispatchStub();
+        await handleSharedCommandMessage(
+          message({ labels: ['lobby'] }),
+          LABELS,
+          dispatch,
+        );
+        await handleSharedCommandMessage(
+          message({
+            labels: [
+              'floor-2',
+              'lobby',
+            ],
+          }),
+          LABELS,
+          dispatch,
+        );
+        expect(execute).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it(
+      'does nothing and reports nothing when the gateway lacks a label of the selection',
+      async () => {
+        const {
+          dispatch,
+          execute,
+          onResult,
+        } = dispatchStub();
+        await handleSharedCommandMessage(
+          message({
+            labels: [
+              'lobby',
+              'kitchen',
+            ],
+          }),
+          LABELS,
+          dispatch,
+        );
+        await handleSharedCommandMessage(
+          message({ labels: ['lobby'] }),
+          [],
+          dispatch,
+        );
+        expect(execute).not.toHaveBeenCalled();
+        expect(onResult).not.toHaveBeenCalled();
+      },
+    );
+
+    it(
+      'applies the allowlist and the role check to a command it is selected for',
+      async () => {
+        const denied = dispatchStub({ allow: ['lock'] });
+        await handleSharedCommandMessage(
+          message('all'),
+          LABELS,
+          denied.dispatch,
+        );
+        expect(denied.execute).not.toHaveBeenCalled();
+        expect(denied.onResult).toHaveBeenCalledWith({
+          ok: false,
+          command: 'outputs:refresh',
+          error: 'command \'outputs:refresh\' is not in the MQTT allowlist',
+        });
+
+        const forbidden = dispatchStub({
+          authorize: () => ({
+            allowed: false,
+            reason: 'forbidden',
+          }),
+        });
+        await handleSharedCommandMessage(
+          message('all'),
+          LABELS,
+          forbidden.dispatch,
+        );
+        expect(forbidden.execute).not.toHaveBeenCalled();
+        expect(forbidden.onResult).toHaveBeenCalledWith(expect.objectContaining({
+          ok: false,
+          command: 'outputs:refresh',
+        }));
+      },
+    );
+
+    it(
+      'ignores the message entirely when command.enabled is false',
+      async () => {
+        const {
+          dispatch,
+          execute,
+          onResult,
+        } = dispatchStub({ enabled: false });
+        await handleSharedCommandMessage(
+          message('all'),
+          LABELS,
+          dispatch,
+        );
+        await handleSharedCommandMessage(
+          'not json{',
+          LABELS,
+          dispatch,
+        );
+        expect(execute).not.toHaveBeenCalled();
+        expect(onResult).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      [
+        'is not JSON',
+        'not json{',
+        'invalid JSON',
+      ],
+      [
+        'has no selection',
+        JSON.stringify({ command: refresh }),
+        'invalid message for many gateways: select:',
+      ],
+      [
+        'selects by an empty list of labels',
+        message({ labels: [] }),
+        'invalid message for many gateways: select',
+      ],
+      [
+        'has a misspelled key',
+        JSON.stringify({
+          select: 'all',
+          comand: refresh,
+        }),
+        'invalid message for many gateways: command: Required',
+      ],
+      [
+        'has a key the message does not take',
+        JSON.stringify({
+          select: 'all',
+          command: refresh,
+          lables: ['lobby'],
+        }),
+        'Unknown key: \'lables\'',
+      ],
+      [
+        'is the command alone, as a gateway\'s own topic takes it',
+        JSON.stringify(refresh),
+        'invalid message for many gateways:',
+      ],
+    ])(
+      'reports a message that %s, whatever the gateway\'s labels',
+      async (
+        _case,
+        raw,
+        error,
+      ) => {
+        const {
+          dispatch,
+          execute,
+          onResult,
+        } = dispatchStub();
+        await handleSharedCommandMessage(
+          raw,
+          [],
+          dispatch,
+        );
+        expect(execute).not.toHaveBeenCalled();
+        expect(onResult).toHaveBeenCalledWith({
+          ok: false,
+          command: undefined,
+          error: expect.stringContaining(error) as string,
+        });
+      },
+    );
+
+    it(
+      'reports a command that fails on the gateway it ran on',
+      async () => {
+        const {
+          dispatch,
+          onResult,
+        } = dispatchStub({
+          execute: vi.fn(async () => {
+            throw new Error('Unknown command');
+          }),
+        });
+        await handleSharedCommandMessage(
+          message('all'),
+          LABELS,
+          dispatch,
+        );
+        expect(onResult).toHaveBeenCalledWith({
+          ok: false,
+          command: 'outputs:refresh',
+          error: 'Unknown command',
+        });
+      },
+    );
+  },
+);
+
+describe(
   'commandAuthorizer',
   () => {
     const COMMAND_ROLES: Record<string, 'viewer' | 'operator' | 'admin'> = {
@@ -421,6 +676,7 @@ describe(
         expect(() => startMqttClient({
           config,
           deviceName: 'tls-test',
+          labels: [],
           store: h.store,
           commands: h.commands,
           bus: h.bus,

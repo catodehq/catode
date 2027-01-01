@@ -88,7 +88,7 @@ export const mqttConfigSchema = z.object({
     .object({
       enabled: z.boolean().default(true).meta({
         title: 'Accept commands',
-        description: 'Run commands that are received on the topic `<baseTopic>/<name>/command`',
+        description: 'Run commands that are received on the topic `<baseTopic>/<name>/command`, and on `<baseTopic>/command` when they select this gateway',
       }),
       allow: z.array(z.string()).optional().meta({
         title: 'Command allowlist',

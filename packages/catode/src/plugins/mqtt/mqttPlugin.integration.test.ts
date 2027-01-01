@@ -26,6 +26,7 @@ import {
   commandResultTopic,
   commandTopic,
   rootTopic,
+  sharedCommandTopic,
   stateTopic,
   statusTopic,
 } from './topics';
@@ -40,6 +41,10 @@ describe(
     let harness: TestHarness | undefined;
     let runtime: MqttRuntime | undefined;
     const clients: MqttClient[] = [];
+    const gateways: {
+      harness: TestHarness;
+      runtime: MqttRuntime;
+    }[] = [];
 
     beforeAll(async () => {
       // `new Aedes()` isn't ready synchronously; QoS-1 publishes never ack.
@@ -78,6 +83,10 @@ describe(
         await harness.cleanup();
         harness = undefined;
       }
+      for (const gateway of gateways.splice(0)) {
+        await gateway.runtime.stop();
+        await gateway.harness.cleanup();
+      }
     });
 
     async function setup(): Promise<TestHarness> {
@@ -94,6 +103,34 @@ describe(
         state: ['counter'],
         ...overrides,
       });
+    }
+
+    async function startGateway(
+      deviceName: string,
+      labels: string[],
+    ): Promise<TestHarness> {
+      const built = await createTestHarness({ prefix: 'catode-mqtt-int-' });
+      await counterPlugin.onRegister?.(built.pluginContextFor('counter'));
+      const subscribed = waitForSubscribe(
+        broker,
+        sharedCommandTopic('site'),
+      );
+      gateways.push({
+        harness: built,
+        runtime: startMqttClient({
+          config: config({ baseTopic: 'site' }),
+          deviceName,
+          labels,
+          store: built.store,
+          commands: built.commands,
+          bus: built.bus,
+          logger: built.logger,
+          authn: built.authn,
+          authz: built.authz,
+        }),
+      });
+      await subscribed;
+      return built;
     }
 
     async function connectClient(): Promise<MqttClient> {
@@ -120,6 +157,7 @@ describe(
         runtime = startMqttClient({
           config: config(),
           deviceName: 'dev-online',
+          labels: [],
           store: h.store,
           commands: h.commands,
           bus: h.bus,
@@ -148,6 +186,7 @@ describe(
         runtime = startMqttClient({
           config: config(),
           deviceName: 'dev-rt',
+          labels: [],
           store: h.store,
           commands: h.commands,
           bus: h.bus,
@@ -211,6 +250,7 @@ describe(
             },
           }),
           deviceName: 'dev-deny',
+          labels: [],
           store: h.store,
           commands: h.commands,
           bus: h.bus,
@@ -264,6 +304,7 @@ describe(
         runtime = startMqttClient({
           config: config({ command: { role: 'viewer' } }),
           deviceName: 'dev-role',
+          labels: [],
           store: h.store,
           commands: h.commands,
           bus: h.bus,
@@ -307,6 +348,119 @@ describe(
     );
 
     it(
+      'runs a command from the topic of all gateways on the gateways it selects, and on no other',
+      async () => {
+        const counterOf = (gateway: TestHarness): number => gateway.store.slice<CounterState>('counter').get().count;
+        const counterTopic = (deviceName: string): string => stateTopic(
+          rootTopic(
+            'site',
+            deviceName,
+          ),
+          'counter',
+        );
+        const lobbyOne = await startGateway(
+          'lobby-1',
+          [
+            'lobby',
+            'floor-1',
+          ],
+        );
+        const lobbyTwo = await startGateway(
+          'lobby-2',
+          [
+            'lobby',
+            'floor-2',
+          ],
+        );
+        const kitchen = await startGateway(
+          'kitchen',
+          [
+            'kitchen',
+            'floor-2',
+          ],
+        );
+        const names = [
+          'lobby-1',
+          'lobby-2',
+          'kitchen',
+        ];
+
+        const subscriber = await connectClient();
+        const inbox = watchClient(subscriber);
+        await subscriber.subscribeAsync(
+          [
+            'site/+/state/counter',
+            'site/+/command/result',
+          ],
+          { qos: 1 },
+        );
+        await Promise.all(names.map((name) => inbox.waitFor(counterTopic(name))));
+
+        const publisher = await connectClient();
+        const send = (
+          select: unknown,
+          command: Record<string, unknown>,
+        ): Promise<unknown> => publisher.publishAsync(
+          sharedCommandTopic('site'),
+          JSON.stringify({
+            select,
+            command,
+          }),
+          { qos: 1 },
+        );
+
+        await send(
+          { labels: ['lobby'] },
+          { 'counter:increment': { by: 1 } },
+        );
+        await inbox.waitFor(counterTopic('lobby-1'));
+        await inbox.waitFor(counterTopic('lobby-2'));
+
+        await send(
+          {
+            labels: [
+              'floor-2',
+              'lobby',
+            ],
+          },
+          { 'counter:increment': { by: 10 } },
+        );
+        await inbox.waitFor(counterTopic('lobby-2'));
+
+        await send(
+          'all',
+          { 'counter:increment': { by: 100 } },
+        );
+        await Promise.all(names.map((name) => inbox.waitFor(counterTopic(name))));
+
+        expect(counterOf(lobbyOne)).toBe(101);
+        expect(counterOf(lobbyTwo)).toBe(111);
+        expect(counterOf(kitchen)).toBe(100);
+
+        await send(
+          { labels: ['kitchen'] },
+          { 'nope:nothing': {} },
+        );
+        const failure = await inbox.waitFor(commandResultTopic(rootTopic(
+          'site',
+          'kitchen',
+        )));
+        expect(JSON.parse(failure.payload)).toMatchObject({
+          ok: false,
+          command: 'nope:nothing',
+        });
+        await expect(inbox.waitFor(
+          commandResultTopic(rootTopic(
+            'site',
+            'lobby-1',
+          )),
+          300,
+        )).rejects.toThrow('timeout');
+      },
+      15000,
+    );
+
+    it(
       'publishes a retained offline status on graceful stop',
       async () => {
         const h = await setup();
@@ -318,6 +472,7 @@ describe(
         runtime = startMqttClient({
           config: config(),
           deviceName: 'dev-offline',
+          labels: [],
           store: h.store,
           commands: h.commands,
           bus: h.bus,

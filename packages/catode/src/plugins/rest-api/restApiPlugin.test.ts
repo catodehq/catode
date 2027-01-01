@@ -56,6 +56,7 @@ async function setupHarness(cors = false): Promise<{
     prefix: 'catode-restapi-',
     plugins: dataPlugins,
     deviceName: 'rest-test-host',
+    configRaw: { labels: ['lobby'] },
   });
 
   for (const plugin of dataPlugins) {
@@ -136,11 +137,13 @@ describe(
         expect(response.statusCode).toBe(200);
         const body = response.json() as {
           name: string;
+          labels: string[];
           hostname: string;
           uptime: number;
           networks: Record<string, unknown>;
         };
         expect(body.name).toBe('rest-test-host');
+        expect(body.labels).toEqual(['lobby']);
         expect(typeof body.hostname).toBe('string');
         expect(typeof body.uptime).toBe('number');
         expect(typeof body.networks).toBe('object');

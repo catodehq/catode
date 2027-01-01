@@ -75,6 +75,7 @@ export const mqttPlugin: Plugin<MqttConfig> = {
       const client = startMqttClient({
         config,
         deviceName: context.deviceName,
+        labels: context.labels,
         store: context.store,
         commands: context.commands,
         bus: context.bus,

@@ -19,6 +19,16 @@
       "type": "string",
       "minLength": 1
     },
+    "labels": {
+      "default": [],
+      "description": "Labels of this gateway, for example `lobby` and `floor-2`. A command that is sent to many gateways at once selects them by their labels.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 256,
+        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+      }
+    },
     "logger": {
       "default": {
         "level": "info",
@@ -379,7 +389,7 @@
             "enabled": {
               "default": true,
               "title": "Accept commands",
-              "description": "Run commands that are received on the topic `<baseTopic>/<name>/command`",
+              "description": "Run commands that are received on the topic `<baseTopic>/<name>/command`, and on `<baseTopic>/command` when they select this gateway",
               "type": "boolean"
             },
             "allow": {

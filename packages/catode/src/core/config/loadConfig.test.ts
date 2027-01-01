@@ -197,6 +197,34 @@ describe(
     );
 
     it(
+      'reads --labels as a list, given once or more than once',
+      async () => {
+        expect(await loadConfigRaw({
+          argv: [
+            '--labels',
+            'lobby',
+          ],
+        })).toEqual({ labels: ['lobby'] });
+        expect(await loadConfigRaw({
+          argv: [
+            '--labels',
+            'lobby',
+            '--labels',
+            'floor-2',
+            '--name',
+            'kitchen',
+          ],
+        })).toEqual({
+          labels: [
+            'lobby',
+            'floor-2',
+          ],
+          name: 'kitchen',
+        });
+      },
+    );
+
+    it(
       'reads true and false given as the value of a flag as booleans, at any depth',
       async () => {
         const raw = await loadConfigRaw({
