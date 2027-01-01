@@ -16,10 +16,8 @@ import type { CommandRegistry } from '@/core/command';
 import type { EventBus } from '@/core/events';
 import type { Logger } from '@/core/logger';
 import type { Store } from '@/core/storage';
-import {
-  isSelected,
-  parseSharedCommand,
-} from './sharedCommand';
+import { readSharedCommand } from './sharedCommand';
+import type { GatewayIdentity } from './sharedCommand';
 import { readTlsFiles } from './tls';
 import {
   commandResultTopic,
@@ -200,7 +198,10 @@ export function startMqttClient(options: MqttClientOptions): MqttRuntime {
       if (topic === sharedInbound) {
         void handleSharedCommandMessage(
           payload.toString(),
-          labels,
+          {
+            name: deviceName,
+            labels,
+          },
           dispatch,
         );
       }
@@ -287,7 +288,7 @@ export async function handleCommandMessage(
  */
 export async function handleSharedCommandMessage(
   raw: string,
-  labels: readonly string[],
+  gateway: GatewayIdentity,
   dispatch: CommandDispatch,
 ): Promise<void> {
   const parsed = parseMessage(
@@ -297,7 +298,10 @@ export async function handleSharedCommandMessage(
   if (parsed === undefined) {
     return;
   }
-  const shared = parseSharedCommand(parsed.value);
+  const shared = readSharedCommand(
+    parsed.value,
+    gateway,
+  );
   if (!shared.ok) {
     fail(
       dispatch,
@@ -306,18 +310,12 @@ export async function handleSharedCommandMessage(
     );
     return;
   }
-  if (!isSelected(
-    shared.message.select,
-    labels,
-  )) {
-    dispatch.logger.debug(
-      { select: shared.message.select },
-      'mqtt: command for many gateways does not select this one',
-    );
+  if (!shared.selected) {
+    dispatch.logger.debug('mqtt: command for many gateways does not select this one');
     return;
   }
   await runCommand(
-    shared.message.command,
+    shared.command,
     dispatch,
   );
 }

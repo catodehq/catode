@@ -307,10 +307,13 @@ describe(
 describe(
   'handleSharedCommandMessage',
   () => {
-    const LABELS = [
-      'lobby',
-      'floor-2',
-    ];
+    const GATEWAY = {
+      name: 'lobby-2',
+      labels: [
+        'lobby',
+        'floor-2',
+      ],
+    };
     const refresh = { 'outputs:refresh': { output: 'main' } };
     const message = (select: unknown): string => JSON.stringify({
       select,
@@ -327,7 +330,10 @@ describe(
         } = dispatchStub();
         await handleSharedCommandMessage(
           message('all'),
-          [],
+          {
+            name: 'spare',
+            labels: [],
+          },
           dispatch,
         );
         expect(execute).toHaveBeenCalledWith(refresh);
@@ -335,53 +341,178 @@ describe(
       },
     );
 
-    it(
-      'runs the command when the gateway has every label of the selection',
-      async () => {
-        const {
-          dispatch,
-          execute,
-        } = dispatchStub();
-        await handleSharedCommandMessage(
-          message({ labels: ['lobby'] }),
-          LABELS,
-          dispatch,
-        );
-        await handleSharedCommandMessage(
-          message({
-            labels: [
+    it.each([
+      [
+        'its name',
+        { name: 'lobby-2' },
+      ],
+      [
+        'one of several names',
+        {
+          name: {
+            $in: [
+              'lobby-1',
+              'lobby-2',
+            ],
+          },
+        },
+      ],
+      [
+        'the beginning of its name',
+        { name: { $regex: '^lobby-' } },
+      ],
+      [
+        'its name in other letter case',
+        {
+          name: {
+            $regex: '^LOBBY-',
+            $options: 'i',
+          },
+        },
+      ],
+      [
+        'a name it does not have',
+        { name: { $ne: 'kitchen' } },
+      ],
+      [
+        'names it does not begin with',
+        { name: { $not: { $regex: '^kitchen' } } },
+      ],
+      [
+        'one of its labels',
+        { labels: 'lobby' },
+      ],
+      [
+        'several labels it has',
+        {
+          labels: {
+            $all: [
               'floor-2',
               'lobby',
             ],
-          }),
-          LABELS,
-          dispatch,
-        );
-        expect(execute).toHaveBeenCalledTimes(2);
-      },
-    );
-
-    it(
-      'does nothing and reports nothing when the gateway lacks a label of the selection',
-      async () => {
+          },
+        },
+      ],
+      [
+        'several labels of which it has one',
+        {
+          labels: {
+            $in: [
+              'kitchen',
+              'lobby',
+            ],
+          },
+        },
+      ],
+      [
+        'labels it does not have',
+        { labels: { $nin: ['kitchen'] } },
+      ],
+      [
+        'the beginning of a label',
+        { labels: { $regex: '^floor-' } },
+      ],
+      [
+        'the number of its labels',
+        { labels: { $size: 2 } },
+      ],
+      [
+        'exactly its list of labels',
+        {
+          labels: [
+            'lobby',
+            'floor-2',
+          ],
+        },
+      ],
+      [
+        'one of two queries',
+        {
+          $or: [
+            { name: 'kitchen' },
+            { labels: 'floor-2' },
+          ],
+        },
+      ],
+      [
+        'its name and a label',
+        {
+          name: 'lobby-2',
+          labels: 'lobby',
+        },
+      ],
+    ])(
+      'runs the command when the query selects the gateway by %s',
+      async (
+        _case,
+        select,
+      ) => {
         const {
           dispatch,
           execute,
           onResult,
         } = dispatchStub();
         await handleSharedCommandMessage(
-          message({
-            labels: [
+          message(select),
+          GATEWAY,
+          dispatch,
+        );
+        expect(execute).toHaveBeenCalledWith(refresh);
+        expect(onResult).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      [
+        'names another gateway',
+        { name: 'lobby-1' },
+      ],
+      [
+        'names a label the gateway lacks',
+        { labels: 'kitchen' },
+      ],
+      [
+        'asks for two labels of which the gateway has one',
+        {
+          labels: {
+            $all: [
               'lobby',
               'kitchen',
             ],
-          }),
-          LABELS,
+          },
+        },
+      ],
+      [
+        'gives a list of labels that is not the whole list of the gateway',
+        { labels: ['lobby'] },
+      ],
+      [
+        'asks for its name and a label it lacks',
+        {
+          $and: [
+            { name: 'lobby-2' },
+            { labels: 'kitchen' },
+          ],
+        },
+      ],
+      [
+        'excludes a label the gateway has',
+        { $nor: [{ labels: 'lobby' }] },
+      ],
+    ])(
+      'does nothing and reports nothing when the query %s',
+      async (
+        _case,
+        select,
+      ) => {
+        const {
           dispatch,
-        );
+          execute,
+          onResult,
+        } = dispatchStub();
         await handleSharedCommandMessage(
-          message({ labels: ['lobby'] }),
-          [],
+          message(select),
+          GATEWAY,
           dispatch,
         );
         expect(execute).not.toHaveBeenCalled();
@@ -395,7 +526,7 @@ describe(
         const denied = dispatchStub({ allow: ['lock'] });
         await handleSharedCommandMessage(
           message('all'),
-          LABELS,
+          GATEWAY,
           denied.dispatch,
         );
         expect(denied.execute).not.toHaveBeenCalled();
@@ -413,7 +544,7 @@ describe(
         });
         await handleSharedCommandMessage(
           message('all'),
-          LABELS,
+          GATEWAY,
           forbidden.dispatch,
         );
         expect(forbidden.execute).not.toHaveBeenCalled();
@@ -434,12 +565,12 @@ describe(
         } = dispatchStub({ enabled: false });
         await handleSharedCommandMessage(
           message('all'),
-          LABELS,
+          GATEWAY,
           dispatch,
         );
         await handleSharedCommandMessage(
           'not json{',
-          LABELS,
+          GATEWAY,
           dispatch,
         );
         expect(execute).not.toHaveBeenCalled();
@@ -459,9 +590,54 @@ describe(
         'invalid message for many gateways: select:',
       ],
       [
-        'selects by an empty list of labels',
-        message({ labels: [] }),
-        'invalid message for many gateways: select',
+        'selects with an empty query',
+        message({}),
+        'select: An empty query would select every gateway',
+      ],
+      [
+        'selects with something that is neither "all" nor a query',
+        message(['lobby']),
+        'select: Must be "all" or a query over `name` and `labels`',
+      ],
+      [
+        'asks about something a gateway does not have',
+        message({ nme: { $ne: 'kitchen' } }),
+        'select: Unknown key: \'nme\'',
+      ],
+      [
+        'asks about something a gateway does not have inside $or',
+        message({ $or: [{ label: 'lobby' }] }),
+        'select.$or.0: Unknown key: \'label\'',
+      ],
+      [
+        'uses $where',
+        message({ $where: 'process.exit(1)' }),
+        'select: Unknown key: \'$where\'',
+      ],
+      [
+        'uses $where for a field',
+        message({ name: { $where: 'process.exit(1)' } }),
+        'select.name: Unknown key: \'$where\'',
+      ],
+      [
+        'uses an operator that is not offered',
+        message({ name: { $lt: 'm' } }),
+        'select.name: Unknown key: \'$lt\'',
+      ],
+      [
+        'gives $in a text where a list belongs',
+        message({ name: { $in: 'lobby-2' } }),
+        'select.name.$in: Invalid input: expected array, received string',
+      ],
+      [
+        'compares a name with a number',
+        message({ name: 5 }),
+        'select.name: Must be text or a list of texts',
+      ],
+      [
+        'has a pattern that is not a regular expression',
+        message({ name: { $regex: '(' } }),
+        'select: Invalid regular expression',
       ],
       [
         'has a misspelled key',
@@ -486,7 +662,7 @@ describe(
         'invalid message for many gateways:',
       ],
     ])(
-      'reports a message that %s, whatever the gateway\'s labels',
+      'reports a message that %s, whether or not it was meant for the gateway',
       async (
         _case,
         raw,
@@ -499,7 +675,7 @@ describe(
         } = dispatchStub();
         await handleSharedCommandMessage(
           raw,
-          [],
+          GATEWAY,
           dispatch,
         );
         expect(execute).not.toHaveBeenCalled();
@@ -524,7 +700,7 @@ describe(
         });
         await handleSharedCommandMessage(
           message('all'),
-          LABELS,
+          GATEWAY,
           dispatch,
         );
         expect(onResult).toHaveBeenCalledWith({

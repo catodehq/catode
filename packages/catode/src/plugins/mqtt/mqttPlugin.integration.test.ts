@@ -410,7 +410,7 @@ describe(
         );
 
         await send(
-          { labels: ['lobby'] },
+          { labels: 'lobby' },
           { 'counter:increment': { by: 1 } },
         );
         await inbox.waitFor(counterTopic('lobby-1'));
@@ -418,14 +418,30 @@ describe(
 
         await send(
           {
-            labels: [
-              'floor-2',
-              'lobby',
-            ],
+            labels: {
+              $all: [
+                'floor-2',
+                'lobby',
+              ],
+            },
           },
           { 'counter:increment': { by: 10 } },
         );
         await inbox.waitFor(counterTopic('lobby-2'));
+
+        await send(
+          {
+            name: {
+              $in: [
+                'lobby-1',
+                'kitchen',
+              ],
+            },
+          },
+          { 'counter:increment': { by: 1000 } },
+        );
+        await inbox.waitFor(counterTopic('lobby-1'));
+        await inbox.waitFor(counterTopic('kitchen'));
 
         await send(
           'all',
@@ -433,12 +449,12 @@ describe(
         );
         await Promise.all(names.map((name) => inbox.waitFor(counterTopic(name))));
 
-        expect(counterOf(lobbyOne)).toBe(101);
+        expect(counterOf(lobbyOne)).toBe(1101);
         expect(counterOf(lobbyTwo)).toBe(111);
-        expect(counterOf(kitchen)).toBe(100);
+        expect(counterOf(kitchen)).toBe(1100);
 
         await send(
-          { labels: ['kitchen'] },
+          { name: 'kitchen' },
           { 'nope:nothing': {} },
         );
         const failure = await inbox.waitFor(commandResultTopic(rootTopic(
