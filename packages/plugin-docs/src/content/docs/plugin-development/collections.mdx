@@ -151,7 +151,7 @@ context.commands.register({
   schema: z.object({ name: deskSchema.shape.name }),
   handler: async ({ name }) => {
     if (require(name).open) {
-      await context.commands.execute(cmd('desks:update', { name, patch: { open: false } }));
+      await context.commands.execute('desks:update', { name, patch: { open: false } });
     }
   },
 });

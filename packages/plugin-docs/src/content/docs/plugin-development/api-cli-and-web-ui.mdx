@@ -120,7 +120,7 @@ httpRoutes: (app, context) => {
     return String(context.store.slice<QueueState>('queue').get().number);
   });
 
-  app.post('/next', async (request) => request.commands.execute(cmd('queue:next', {})));
+  app.post('/next', async (request) => request.commands.execute('queue:next'));
 },
 ```
 
@@ -146,7 +146,7 @@ Paths of a resource and routes can't overlap: with a resource named `queue`, don
 A resource already adds a `catode` subcommand. For anything else, add a tool. A tool runs in its own process, not in the gateway. Use `gatewayClient` to run commands in the gateway:
 
 ```ts
-import { cmd, gatewayClient } from '@catode/catode';
+import { gatewayClient } from '@catode/catode';
 import type { Tool } from '@catode/catode';
 
 const queueNext: Tool = {
@@ -154,7 +154,7 @@ const queueNext: Tool = {
   description: 'Call the next number',
   async run(argv, ctx) {
     const gateway = await gatewayClient(ctx.argv);
-    const response = await gateway.commands.execute(cmd('queue:next', {}));
+    const response = await gateway.commands.execute('queue:next');
     if (!response.ok) {
       console.error(`error: ${response.error}`);
       return 1;

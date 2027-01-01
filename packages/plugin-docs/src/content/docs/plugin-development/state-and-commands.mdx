@@ -121,14 +121,14 @@ number: 8
 For example, this command shows the board on an output:
 
 ```ts
-import { cmd, outputNameSchema, z } from '@catode/catode';
+import { outputNameSchema, z } from '@catode/catode';
 
 context.commands.register({
   name: 'queue:show',
   description: 'Show the board on an output',
   schema: z.object({ output: outputNameSchema }),
   handler: async ({ output }) => {
-    await context.commands.execute(cmd('outputs:display', { output, channel: 'queue:board' }));
+    await context.commands.execute('outputs:display', { output, channel: 'queue:board' });
   },
 });
 ```
@@ -150,22 +150,65 @@ declare module '@catode/catode/wire' {
 
 TypeScript also reports an error if the `schema` or the result of the command doesn't match its declaration.
 
-A plugin can only run commands that are declared. The commands of the built-in plugins are already declared.
+The commands of the built-in plugins are already declared. TypeScript reports an error if you run a command that is not declared.
 
 ### Run a command
 
-Use `cmd` to create a command and `execute` to run it. This example shows a [notification](../../reference/commands/#notifications:show):
+`execute` runs a command by its name and arguments. This example shows a [notification](../../reference/commands/#notifications:show):
 
 ```ts
-import { cmd } from '@catode/catode';
-
-await context.commands.execute(cmd('notifications:show', {
+await context.commands.execute('notifications:show', {
   title: 'The queue is closed',
   duration: '30s',
-}));
+});
 ```
 
-Add the plugin that owns the command to `dependencies`. Roles don't apply to commands that a plugin runs.
+You can leave out the arguments if all of them are optional:
+
+```ts
+await context.commands.execute('unlock');
+```
+
+- Add the plugin that owns the command to `dependencies`.
+- `execute` returns the result of the command. If the command fails, it throws the error.
+- Roles don't apply to commands that a plugin runs.
+
+If the name is only known at run time, so that its type is `string`, TypeScript can't check the arguments, and the type of the result is `unknown`.
+
+### When to use `createCommand`
+
+To run a command, you don't need `createCommand`. It creates a command as an object, for example `{ 'outputs:refresh': { output: 'main' } }`. Use it if your plugin stores the command or passes it on, and something else runs it:
+
+| Your plugin | Use |
+|---|---|
+| Runs a command now | `context.commands.execute(name, args)` |
+| Runs a command later | [`context.scheduler.scheduleOnce`](../timers/#run-a-command-later) with `command` and `args` |
+| Stores a command, or passes it to another function | `createCommand(name, args)` |
+| Runs a command that was stored or received | [`context.commands.execute(command)`](#run-a-stored-command) |
+
+For example, a [cron job](../../reference/commands/#cron:create) contains the command that it runs:
+
+```ts
+import { createCommand } from '@catode/catode';
+
+await context.commands.execute('cron:create', {
+  name: 'refresh-main',
+  schedule: '0 3 * * *',
+  command: createCommand('outputs:refresh', { output: 'main' }),
+});
+```
+
+You could also write the object yourself, but TypeScript checks the name and the arguments only with `createCommand`.
+
+### Run a stored command
+
+`execute` also accepts a command as an object. Use this if your plugin receives the command from somewhere else, for example if users can enter a command for each desk:
+
+```ts
+await context.commands.execute(desk.command, { maxRole: 'operator' });
+```
+
+`maxRole` refuses commands that require a higher role. Set it to the role that users need to store the command. Without it, they could run commands that their own role doesn't allow.
 
 ### Reject a command of another plugin
 

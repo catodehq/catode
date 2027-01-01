@@ -15,7 +15,6 @@ This test is for the plugin from [Create a plugin](../create-a-plugin/). It runs
 
 ```ts title="src/index.test.ts"
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { cmd } from '@catode/catode';
 import { startTestGateway } from '@catode/catode/testing';
 import type { TestGateway } from '@catode/catode/testing';
 import { plugin } from './index';
@@ -29,14 +28,14 @@ beforeEach(async () => {
 afterEach(() => gateway.stop());
 
 it('calls the next number', async () => {
-  const result = await gateway.commands.execute(cmd('queue:next', {}));
+  const result = await gateway.commands.execute('queue:next');
 
   expect(result).toEqual({ number: 1 });
   expect(gateway.store.slice('queue').get()).toEqual({ number: 1 });
 });
 
 it('shows the number on the board', async () => {
-  await gateway.commands.execute(cmd('queue:next', {}));
+  await gateway.commands.execute('queue:next');
 
   expect(gateway.store.slice('channels').get()).toMatchObject({
     'queue:board': { variables: { number: 1 } },
@@ -66,10 +65,10 @@ gateway = await startTestGateway({
 To change a [setting](../configuration-and-settings/) during a test, run the command `settings:set`:
 
 ```ts
-await gateway.commands.execute(cmd('settings:set', {
+await gateway.commands.execute('settings:set', {
   plugin: 'queue',
   patch: { title: 'Next number' },
-}));
+});
 ```
 
 ## Test a restart
@@ -84,7 +83,7 @@ import { join } from 'node:path';
 const dataDir = await mkdtemp(join(tmpdir(), 'queue-test-'));
 
 const first = await startTestGateway({ plugins: [plugin], dataDir });
-await first.commands.execute(cmd('queue:next', {}));
+await first.commands.execute('queue:next');
 await first.stop();
 
 const second = await startTestGateway({ plugins: [plugin], dataDir });
