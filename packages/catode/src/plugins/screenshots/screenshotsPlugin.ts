@@ -1,6 +1,6 @@
 import { unlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import { cmd } from '@/core/command';
+import { createCommand } from '@/core/command';
 import type { Command } from '@/core/command';
 import type {
   Plugin,
@@ -292,14 +292,11 @@ export const screenshotsPlugin: Plugin<ScreenshotsConfig> = {
       runEvery(
         context,
         capture.every,
-        cmd(
-          'screenshots:capture',
-          {},
-        ),
+        createCommand('screenshots:capture'),
       );
     }
     if (cleanup !== undefined) {
-      const removeOld = cmd(
+      const removeOld = createCommand(
         'screenshots:cleanup',
         {
           keepLast: cleanup['keep-last'],

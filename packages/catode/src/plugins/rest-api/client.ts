@@ -1,7 +1,9 @@
+import { commandFrom } from '@/core/command';
 import type { Command } from '@/core/command';
 import { loadConfigRaw } from '@/core/config';
 import type {
   CommandArgs,
+  CommandArgsParameter,
   CommandMap,
   CommandResult,
   QueryArgsParameter,
@@ -27,8 +29,10 @@ export type GatewayClient = {
   /** Runs a command of the gateway and gives what it returned. Typed from `CommandMap`, like `context.commands.execute`. */
   commands: {
     execute: {
+      <N extends string>(name: string extends N ? N : never, args?: Record<string, unknown>): Promise<GatewayResult>;
       <K extends keyof CommandMap>(command: Record<K, CommandArgs<K>>): Promise<GatewayResult<CommandResult<K>>>;
       (command: Command): Promise<GatewayResult>;
+      <K extends keyof CommandMap>(name: K, ...args: CommandArgsParameter<K>): Promise<GatewayResult<CommandResult<K>>>;
     };
   };
   /** Reads a query of the gateway. Typed from `QueryMap`, like `context.queries.read`. */
@@ -105,16 +109,16 @@ export async function gatewayClient(
       : response;
   };
 
-  function execute<K extends keyof CommandMap>(
-    command: Record<K, CommandArgs<K>>,
-  ): Promise<GatewayResult<CommandResult<K>>>;
-  function execute(command: Command): Promise<GatewayResult>;
-  function execute(command: Command): Promise<GatewayResult> {
-    return resultOf(
-      '/commands',
+  const execute = (
+    command: string | Command,
+    args?: unknown,
+  ): Promise<GatewayResult> => resultOf(
+    '/commands',
+    commandFrom(
       command,
-    );
-  }
+      args,
+    ),
+  );
 
   function read<K extends keyof QueryMap>(
     name: K,
@@ -136,7 +140,7 @@ export async function gatewayClient(
 
   return {
     request,
-    commands: { execute },
+    commands: { execute: execute as GatewayClient['commands']['execute'] },
     queries: { read },
   };
 }

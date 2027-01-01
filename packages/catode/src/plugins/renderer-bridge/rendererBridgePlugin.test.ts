@@ -8,7 +8,6 @@ import {
   vi,
 } from 'vitest';
 import WebSocket from 'ws';
-import { cmd } from '@/core/command';
 import { PluginManager } from '@/core/plugin';
 import type { Plugin } from '@/core/plugin';
 import {
@@ -883,14 +882,11 @@ describe(
       'asks every renderer, or the one that is named',
       async () => {
         const requested = await register({});
-        await harness.commands.execute(cmd(
-          'renderer-bridge:restart-renderers',
-          {},
-        ));
-        await harness.commands.execute(cmd(
+        await harness.commands.execute('renderer-bridge:restart-renderers');
+        await harness.commands.execute(
           'renderer-bridge:restart-renderers',
           { renderer: 'kitchen' },
-        ));
+        );
         expect(requested).toEqual([
           {},
           { renderer: 'kitchen' },
@@ -947,17 +943,14 @@ describe(
       'asks every renderer for 30 seconds, or the one that is named for the duration given',
       async () => {
         const requested = await register({});
-        await harness.commands.execute(cmd(
-          'renderer-bridge:identify-renderers',
-          {},
-        ));
-        await harness.commands.execute(cmd(
+        await harness.commands.execute('renderer-bridge:identify-renderers');
+        await harness.commands.execute(
           'renderer-bridge:identify-renderers',
           {
             renderer: 'kitchen',
             duration: '2m',
           },
-        ));
+        );
         expect(requested).toEqual([
           { durationMs: 30_000 },
           {

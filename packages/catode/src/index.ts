@@ -12,6 +12,7 @@ export interface MethodMap {}
 
 export type {
   CommandArgs,
+  CommandArgsParameter,
   CommandMap,
   CommandResult,
   QueryArgsParameter,
@@ -38,7 +39,7 @@ export type {
 } from './core/events';
 export {
   CommandRegistry,
-  cmd,
+  createCommand,
 } from './core/command';
 export type {
   Command,
@@ -85,6 +86,7 @@ export type {
 export { Scheduler } from './core/scheduler';
 export type {
   PersistenceMode,
+  ScheduleOnceByNameOptions,
   ScheduleOnceOptions,
   ScheduledCommand,
   ScheduledTimer,

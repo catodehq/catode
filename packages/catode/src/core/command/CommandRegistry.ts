@@ -10,6 +10,7 @@ import { z } from '@/core/zod';
 import { createError } from '@/lib/errors';
 import type {
   CommandArgs,
+  CommandArgsParameter,
   CommandMap,
   CommandResult,
 } from '@catode/catode/wire';
@@ -21,19 +22,33 @@ import type {
   ExecuteOptions,
 } from './types';
 
-export function cmd<K extends keyof CommandMap>(
-  name: K,
-  args: CommandArgs<K>,
-): Record<K, CommandArgs<K>>;
-export function cmd<N extends string>(
+/**
+ * A command as a value, for one that is stored or passed around before it is run. To run a command now, pass its
+ * name and args to `execute`; to run it later, pass them to `scheduler.scheduleOnce`.
+ */
+export function createCommand<N extends string>(
   name: string extends N ? N : never,
-  args: Record<string, unknown>,
+  args?: Record<string, unknown>,
 ): Command;
-export function cmd(
+export function createCommand<K extends keyof CommandMap>(
+  name: K,
+  ...args: CommandArgsParameter<K>
+): Record<K, CommandArgs<K>>;
+export function createCommand(
   name: string,
-  args: unknown,
+  args: unknown = {},
 ): Record<string, unknown> {
   return { [name]: args };
+}
+
+/** The command a call of `execute` names: a name with its args, or a command that already is a value. */
+export function commandFrom(
+  command: string | Command,
+  args: unknown,
+): Command {
+  return typeof command === 'string'
+    ? { [command]: args ?? {} }
+    : command;
 }
 
 export class CommandRegistry {
@@ -68,6 +83,14 @@ export class CommandRegistry {
     );
   }
 
+  /**
+   * Runs a command: by its name and args, or one that already is a value (a stored command, a request body, what
+   * `createCommand` made), which also takes `options`.
+   */
+  async execute<N extends string>(
+    name: string extends N ? N : never,
+    args?: Record<string, unknown>,
+  ): Promise<unknown>;
   async execute<K extends keyof CommandMap>(
     command: Record<K, CommandArgs<K>>,
     options?: ExecuteOptions,
@@ -76,14 +99,22 @@ export class CommandRegistry {
     command: Command,
     options?: ExecuteOptions,
   ): Promise<unknown>;
+  async execute<K extends keyof CommandMap>(
+    name: K,
+    ...args: CommandArgsParameter<K>
+  ): Promise<CommandResult<K>>;
   async execute(
-    command: Command,
-    options?: ExecuteOptions,
+    command: string | Command,
+    argsOrOptions?: unknown,
   ): Promise<unknown> {
     const {
       name,
       args,
-    } = parseCommand(command);
+    } = parseCommand(commandFrom(
+      command,
+      argsOrOptions,
+    ));
+    const options = typeof command === 'string' ? undefined : argsOrOptions as ExecuteOptions | undefined;
     const definition = this.definitions.get(name);
     if (!definition) {
       throw createError({

@@ -22,7 +22,7 @@ import type {
   Webhook,
 } from '@/api/types';
 import type {
-  CommandArgs,
+  CommandArgsParameter,
   CommandMap,
   CommandResult,
 } from '@catode/catode/wire';
@@ -43,11 +43,14 @@ export const hostInfo = {
   ),
 };
 
-async function execute<K extends keyof CommandMap>(envelope: Record<K, CommandArgs<K>>): Promise<CommandResult<K>> {
+async function execute<K extends keyof CommandMap>(
+  name: K,
+  ...args: CommandArgsParameter<K>
+): Promise<CommandResult<K>> {
   const { result } = await request<{ result: CommandResult<K> }>(
     'POST',
     '/commands',
-    envelope,
+    { [name]: args[0] ?? {} },
   );
   return result;
 }
@@ -135,8 +138,14 @@ export const outputs = {
     `/outputs/${encode(name)}/channel`,
     body,
   ),
-  refresh: (name: string) => commands.execute({ 'outputs:refresh': { output: name } }),
-  cancelFlash: (name: string) => commands.execute({ 'outputs:cancel-flash': { output: name } }),
+  refresh: (name: string) => commands.execute(
+    'outputs:refresh',
+    { output: name },
+  ),
+  cancelFlash: (name: string) => commands.execute(
+    'outputs:cancel-flash',
+    { output: name },
+  ),
 };
 
 export const layouts = entries<Layout, LayoutInput, LayoutPatch>('layouts');
@@ -186,7 +195,7 @@ export const settings = {
 };
 
 export const screenshots = {
-  capture: () => commands.execute({ 'screenshots:capture': {} }),
+  capture: () => commands.execute('screenshots:capture'),
   image: (id: string): Promise<Blob> => requestBlob(`/screenshots/${encode(id)}`),
 };
 
@@ -195,8 +204,11 @@ export const lock = {
     'GET',
     '/lock',
   ),
-  lock: (delay?: { duration: string } | { until: string }) => commands.execute({ lock: delay ?? {} }),
-  unlock: () => commands.execute({ unlock: {} }),
+  lock: (delay?: { duration: string } | { until: string }) => commands.execute(
+    'lock',
+    delay ?? {},
+  ),
+  unlock: () => commands.execute('unlock'),
 };
 
 export const notifications = {
@@ -208,5 +220,8 @@ export const notifications = {
     'DELETE',
     `/notifications/${encode(id)}`,
   ),
-  show: (input: NotificationInput) => commands.execute({ 'notifications:show': input }),
+  show: (input: NotificationInput) => commands.execute(
+    'notifications:show',
+    input,
+  ),
 };

@@ -1,4 +1,3 @@
-import { cmd } from '@/core/command';
 import type {
   Plugin,
   PluginContext,
@@ -204,10 +203,7 @@ export const lockPlugin: Plugin = {
           context.scheduler.scheduleOnce({
             id: AUTO_UNLOCK_ID,
             delayMs,
-            command: cmd(
-              'unlock',
-              {},
-            ),
+            command: 'unlock',
             persistence: 'catchup', // fire immediately if missed — "be unlocked by X" is the intent
           });
         }

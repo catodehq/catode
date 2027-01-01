@@ -1,6 +1,7 @@
 export {
   CommandRegistry,
-  cmd,
+  commandFrom,
+  createCommand,
 } from './CommandRegistry';
 export type {
   Command,

@@ -5,7 +5,6 @@ import {
   it,
   vi,
 } from 'vitest';
-import { cmd } from '@/core/command';
 import { gatewayClient } from './client';
 
 function mockFetch(response: Response | Error = new Response(
@@ -301,13 +300,13 @@ describe(
             }));
             const gateway = await gatewayClient([]);
 
-            const response = await gateway.commands.execute(cmd(
+            const response = await gateway.commands.execute(
               'notifications:show',
               {
                 id: 'door',
                 title: 'Door open',
               },
-            ));
+            );
 
             expect(sent(fetchMock).url).toBe('http://127.0.0.1:5040/api/v1/commands');
             expect(sent(fetchMock).init.method).toBe('POST');
@@ -326,10 +325,10 @@ describe(
           async () => {
             mockFetch(Response.json({ ok: true }));
             const gateway = await gatewayClient([]);
-            expect(await gateway.commands.execute(cmd(
+            expect(await gateway.commands.execute(
               'notifications:cancel',
               { id: 'door' },
-            ))).toEqual({
+            )).toEqual({
               ok: true,
               data: undefined,
             });
@@ -357,16 +356,16 @@ describe(
           async () => {
             const gateway = await gatewayClient([]);
             const neverCalled = async (): Promise<void> => {
-              await gateway.commands.execute(cmd(
+              await gateway.commands.execute(
                 // @ts-expect-error -- no such command
                 'notifications:shwo',
-                {},
-              ));
+                { id: 'a' },
+              );
               // @ts-expect-error -- `id` is a string
-              await gateway.commands.execute(cmd(
+              await gateway.commands.execute(
                 'notifications:cancel',
                 { id: 1 },
-              ));
+              );
             };
             expect(neverCalled).toBeTypeOf('function');
           },

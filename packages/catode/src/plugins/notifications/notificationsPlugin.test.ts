@@ -7,7 +7,6 @@ import {
   it,
   vi,
 } from 'vitest';
-import { cmd } from '@/core/command';
 import type { HttpServer } from '@/core/http';
 import { PluginManager } from '@/core/plugin';
 import {
@@ -115,13 +114,13 @@ describe(
             const { harness } = await setup();
             dataDir = harness.dataDir;
 
-            await harness.commands.execute(cmd(
+            await harness.commands.execute(
               'notifications:show',
               {
                 id: 'hello',
                 title: 'Hi',
               },
-            ));
+            );
 
             expect(getLayers(harness)).toMatchObject({
               'notifications:toasts': {
@@ -153,20 +152,20 @@ describe(
           async () => {
             const { harness } = await setup();
             dataDir = harness.dataDir;
-            await harness.commands.execute(cmd(
+            await harness.commands.execute(
               'notifications:show',
               { id: 'first' },
-            ));
+            );
             const layers = getLayers(harness);
 
-            await harness.commands.execute(cmd(
+            await harness.commands.execute(
               'notifications:show',
               { id: 'second' },
-            ));
-            await harness.commands.execute(cmd(
+            );
+            await harness.commands.execute(
               'notifications:cancel',
               { id: 'first' },
-            ));
+            );
 
             expect(getLayers(harness)).toBe(layers);
           },
@@ -177,15 +176,15 @@ describe(
           async () => {
             const { harness } = await setup();
             dataDir = harness.dataDir;
-            await harness.commands.execute(cmd(
+            await harness.commands.execute(
               'notifications:show',
               { id: 'only' },
-            ));
+            );
 
-            await harness.commands.execute(cmd(
+            await harness.commands.execute(
               'notifications:cancel',
               { id: 'only' },
-            ));
+            );
 
             expect(getLayers(harness)).toEqual({});
           },
@@ -222,13 +221,13 @@ describe(
             const { harness } = await setup();
             dataDir = harness.dataDir;
 
-            const result = await harness.commands.execute(cmd(
+            const result = await harness.commands.execute(
               'notifications:show',
               {
                 id: 'hello',
                 title: 'Hi',
               },
-            ));
+            );
 
             expect(result).toEqual({ id: 'hello' });
           },
@@ -240,19 +239,19 @@ describe(
             const { harness } = await setup();
             dataDir = harness.dataDir;
 
-            const { id } = await harness.commands.execute(cmd(
+            const { id } = await harness.commands.execute(
               'notifications:show',
               {
                 title: 'Hi',
                 duration: '1m',
               },
-            ));
+            );
 
             expect(Object.keys(getNotifications(harness))).toEqual([id]);
-            await harness.commands.execute(cmd(
+            await harness.commands.execute(
               'notifications:cancel',
               { id },
-            ));
+            );
             expect(getNotifications(harness)).toEqual({});
           },
         );
@@ -695,10 +694,10 @@ describe(
           async () => {
             const first = await setup();
             dataDir = first.harness.dataDir;
-            await first.harness.commands.execute(cmd(
+            await first.harness.commands.execute(
               'notifications:show',
               { id: 'sticky' },
-            ));
+            );
             await first.harness.store.flush();
             await first.manager.stopAll();
             first.harness.scheduler.stop();

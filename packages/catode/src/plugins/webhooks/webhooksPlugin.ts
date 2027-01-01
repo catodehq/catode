@@ -2,7 +2,6 @@ import { isDeepStrictEqual } from 'node:util';
 import { hasRole } from '@/core/auth';
 import type { Role } from '@/core/auth';
 import { defineCollection } from '@/core/collection';
-import { cmd } from '@/core/command';
 import type { Command } from '@/core/command';
 import type { Plugin } from '@/core/plugin';
 import { createReducer } from '@/core/storage';
@@ -184,13 +183,13 @@ export const webhooksPlugin: Plugin = {
         if (existing.enabled) {
           return;
         }
-        await context.commands.execute(cmd(
+        await context.commands.execute(
           'webhooks:update',
           {
             name,
             patch: { enabled: true },
           },
-        ));
+        );
       },
     });
 
@@ -203,13 +202,13 @@ export const webhooksPlugin: Plugin = {
         if (!existing.enabled) {
           return;
         }
-        await context.commands.execute(cmd(
+        await context.commands.execute(
           'webhooks:update',
           {
             name,
             patch: { enabled: false },
           },
-        ));
+        );
       },
     });
 
@@ -230,10 +229,10 @@ export const webhooksPlugin: Plugin = {
             },
           });
         }
-        await context.commands.execute(cmd(
+        await context.commands.execute(
           'webhooks:fire',
           { name },
-        ));
+        );
       },
     });
 

@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { cmd } from '@/core/command';
 import { serveDirectory } from '@/core/content';
 import { bundledPageDirectory } from '@/core/content/bundledPage';
 import type {
@@ -165,10 +164,8 @@ export const notificationsPlugin: Plugin = {
           context.scheduler.scheduleOnce({
             id: autoCancelTimerId(resolvedId),
             delayMs,
-            command: cmd(
-              'notifications:cancel',
-              { id: resolvedId },
-            ),
+            command: 'notifications:cancel',
+            args: { id: resolvedId },
             persistence: 'catchup', // fire immediately if missed — stale notifications hanging around is the worst outcome
           });
         }

@@ -6,7 +6,6 @@ import {
   expect,
   it,
 } from 'vitest';
-import { cmd } from '@/core/command';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { buildServer } from '@/plugins/rest-api/runtime';
@@ -33,14 +32,14 @@ describe(
           trustProxy: [],
         },
       );
-      await harness.commands.execute(cmd(
+      await harness.commands.execute(
         'notifications:show',
         {
           id: 'drill',
           title: 'Fire drill',
           severity: 'warning',
         },
-      ));
+      );
     });
 
     afterEach(async () => {

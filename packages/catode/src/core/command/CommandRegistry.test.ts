@@ -11,7 +11,7 @@ import type {
   CommandResult,
 } from '@catode/catode/wire';
 import {
-  cmd,
+  createCommand,
   CommandRegistry,
 } from './CommandRegistry';
 import type { Command } from './types';
@@ -271,10 +271,10 @@ describe(
           schema: z.object({ output: z.string() }),
           handler: () => undefined,
         });
-        const shown = await registry.execute(cmd(
+        const shown = await registry.execute(
           'test:show',
           { id: 'drill' },
-        ));
+        );
         expectTypeOf(shown).toEqualTypeOf<{ id: string }>();
         expect(shown.id).toBe('drill');
         // @ts-expect-error -- the declared result has no such field
@@ -287,12 +287,82 @@ describe(
         expectTypeOf<CommandArgs<'outputs:refresh' | 'outputs:cancel-flash'>>().toEqualTypeOf<{ output: string }>();
 
         const name: string = 'test:'.concat('show');
-        const dynamic = await registry.execute(cmd(
+        const dynamic = await registry.execute(
           name,
           { id: 'drill' },
-        ));
+        );
         expectTypeOf(dynamic).toEqualTypeOf<unknown>();
         expect(dynamic).toEqual({ id: 'drill' });
+      },
+    );
+
+    it(
+      'runs a command by its name and args',
+      async () => {
+        const registry = new CommandRegistry();
+        const show = vi.fn(({ id }: { id: string }) => ({ id }));
+        const unlock = vi.fn();
+        registry.register({
+          name: 'test:show',
+          schema: showSchema,
+          handler: show,
+        });
+        registry.register({
+          name: 'unlock',
+          schema: z.object({}),
+          handler: unlock,
+        });
+
+        await registry.execute(
+          'test:show',
+          {
+            id: 'drill',
+            note: 'weekly',
+          },
+        );
+        expect(show).toHaveBeenCalledWith({
+          id: 'drill',
+          note: 'weekly',
+        });
+
+        await registry.execute('unlock');
+        expect(unlock).toHaveBeenCalledWith({});
+      },
+    );
+
+    it(
+      'does not compile for a name that is no command, args that do not fit, or options after the args',
+      () => {
+        const registry = new CommandRegistry();
+        const neverCalled = async (): Promise<void> => {
+          await registry.execute(
+            // @ts-expect-error -- no command has this name
+            'test:shwo',
+            { id: 'drill' },
+          );
+          await registry.execute(
+            'test:show',
+            // @ts-expect-error -- `id` is a string
+            { id: 5 },
+          );
+          await registry.execute(
+            'test:show',
+            {
+              id: 'drill',
+              // @ts-expect-error -- the command has no such argument
+              nte: 'weekly',
+            },
+          );
+          // @ts-expect-error -- `id` is required
+          await registry.execute('test:show');
+          await registry.execute(
+            'test:show',
+            { id: 'drill' },
+            // @ts-expect-error -- options go with a command that is a value
+            { maxRole: 'viewer' },
+          );
+        };
+        expect(neverCalled).toBeTypeOf('function');
       },
     );
 
@@ -714,12 +784,12 @@ describe(
 );
 
 describe(
-  'cmd',
+  'createCommand',
   () => {
     it(
       'builds the envelope for a declared command',
       () => {
-        expect(cmd(
+        expect(createCommand(
           'outputs:display',
           {
             output: 'main',
@@ -735,10 +805,19 @@ describe(
     );
 
     it(
+      'leaves the args out when every one of them may be left out',
+      () => {
+        expect(createCommand('unlock')).toEqual({ unlock: {} });
+        // @ts-expect-error -- `output` and `channel` are required
+        createCommand('outputs:display');
+      },
+    );
+
+    it(
       'takes a name that is only known at run time',
       () => {
         const name: string = 'outputs:'.concat('display');
-        expect(cmd(
+        expect(createCommand(
           name,
           { output: 'main' },
         )).toEqual({ 'outputs:display': { output: 'main' } });
@@ -748,7 +827,7 @@ describe(
     it(
       'does not compile with a mistyped name or with args of the wrong type',
       () => {
-        cmd(
+        createCommand(
           // @ts-expect-error -- no command has this name
           'outputs:dsplay',
           {
@@ -757,7 +836,7 @@ describe(
           },
         );
         // @ts-expect-error -- `output` is a string
-        cmd(
+        createCommand(
           'outputs:display',
           {
             output: 5,
@@ -771,7 +850,7 @@ describe(
       'does not compile for an entry that is the args type itself',
       () => {
         // @ts-expect-error -- the entry has no `args`, so nothing fits
-        cmd(
+        createCommand(
           'test:entry-without-args-key',
           { name: 'news' },
         );

@@ -6,7 +6,6 @@ import {
   expect,
   it,
 } from 'vitest';
-import { cmd } from '@/core/command';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
 import { plugin as layersPlugin } from '@/plugins/layers';
@@ -168,10 +167,7 @@ describe(
           { channel: 'acme:menu' },
         );
         provide([]);
-        await harness.commands.execute(cmd(
-          'lock',
-          {},
-        ));
+        await harness.commands.execute('lock');
         expect(harness.store.slice('lock').get()).toEqual({
           locked: true,
           channel: 'acme:menu',

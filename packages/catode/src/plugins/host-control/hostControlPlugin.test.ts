@@ -6,7 +6,6 @@ import {
   expect,
   it,
 } from 'vitest';
-import { cmd } from '@/core/command';
 import { PluginManager } from '@/core/plugin';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
@@ -44,10 +43,7 @@ describe(
       async () => {
         await start({});
         expect(commandNames()).toEqual([]);
-        await expect(harness.commands.execute(cmd(
-          'host-control:reboot',
-          {},
-        ))).rejects.toMatchObject({ name: 'UnknownCommandError' });
+        await expect(harness.commands.execute('host-control:reboot')).rejects.toMatchObject({ name: 'UnknownCommandError' });
       },
     );
 
@@ -69,10 +65,7 @@ describe(
         );
         try {
           await start({ shutdown: `echo down > '${marker}' && echo again >> '${marker}'` });
-          await harness.commands.execute(cmd(
-            'host-control:shutdown',
-            {},
-          ));
+          await harness.commands.execute('host-control:shutdown');
           expect(await readFile(
             marker,
             'utf8',
@@ -87,10 +80,7 @@ describe(
       'fails with the exit code and what the shell command wrote to stderr',
       async () => {
         await start({ reboot: 'echo "a password is required" >&2; exit 3' });
-        await expect(harness.commands.execute(cmd(
-          'host-control:reboot',
-          {},
-        ))).rejects.toMatchObject({
+        await expect(harness.commands.execute('host-control:reboot')).rejects.toMatchObject({
           name: 'HostControlCommandFailedError',
           component: 'plugin:host-control',
           message: '[plugin:host-control] The shell command for \'reboot\' failed: exit code 3: a password is required',

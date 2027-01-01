@@ -10,7 +10,6 @@ import {
   expect,
   it,
 } from 'vitest';
-import { cmd } from '@/core/command';
 import type { Plugin } from '@/core/plugin';
 import { removeTestDataDir } from '@/core/testing';
 import { z } from '@/core/zod';
@@ -110,18 +109,18 @@ describe(
       'has the commands of the settings and the scheduler',
       async () => {
         gateway = await startTestGateway({ plugins: [createBoardPlugin()] });
-        await gateway.commands.execute(cmd(
+        await gateway.commands.execute(
           'settings:set',
           {
             plugin: 'board',
             patch: { title: 'Next' },
           },
-        ));
+        );
         expect(gateway.settings.get('board')).toEqual({ title: 'Next' });
-        await expect(gateway.commands.execute(cmd(
+        await expect(gateway.commands.execute(
           'scheduler:cancel',
           { id: 'board:none' },
-        ))).resolves.toBeUndefined();
+        )).resolves.toBeUndefined();
       },
     );
 
@@ -148,13 +147,13 @@ describe(
             plugins: [managedChannelsPlugin],
             dataDir,
           });
-          await first.commands.execute(cmd(
+          await first.commands.execute(
             'managed-channels:create',
             {
               name: 'menu',
               url: 'https://example.com/menu',
             },
-          ));
+          );
           await first.stop();
 
           gateway = await startTestGateway({
