@@ -70,6 +70,10 @@ curl -X POST http://192.168.1.20:5040/api/v1/webhooks/doorbell/trigger \
 
 If the device can't send a header, add its address to [`auth.trustedNetworks`](../../reference/config/#auth) instead.
 
+:::caution
+Both options give the other system the role `operator`, not only access to this webhook. It can run all [commands](../../reference/commands/) that don't require the `admin` role, and read the state of the gateway. Only use them for systems that you trust, and create a separate token for each one, so that you can [revoke](../../administration/remote-access/#manage-access) it.
+:::
+
 ### Request body
 
 The command doesn't receive the body of the request. It always runs with the arguments that you saved in the webhook. To send different arguments with each request, call the command directly:
