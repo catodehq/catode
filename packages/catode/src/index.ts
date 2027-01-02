@@ -103,6 +103,7 @@ export type {
 } from './core/plugin';
 export { describeResource } from './core/resource';
 export type {
+  AllowedDefinitions,
   CollectionDescription,
   ResourceDescription,
   ResourceDescriptor,

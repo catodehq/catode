@@ -1,6 +1,67 @@
 import type { Entry } from '@/api/resources';
 import { valueText } from '@/lib/format';
 import type { JsonSchema } from '@/lib/jsonSchema';
+import {
+  listToYaml,
+  mappingToYaml,
+} from '@/lib/yaml';
+import type { Mapping } from '@/lib/yaml';
+
+/** A name as a label: `replace-token` is "Replace token". */
+export function nameLabel(name: string): string {
+  const words = name.replaceAll(
+    '-',
+    ' ',
+  );
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+type ComputedField = {
+  name: string;
+  description?: string;
+};
+
+export type ComputedRow = {
+  label: string;
+  text: string;
+  description?: string;
+};
+
+const computedText = (value: unknown): string => {
+  if (Array.isArray(value)) {
+    return listToYaml(value).trimEnd();
+  }
+  return typeof value === 'object' ? mappingToYaml(value as Mapping).trimEnd() : valueText(value);
+};
+
+/** The computed fields of an entry as rows to show: one per field the entry has a value in. */
+export function computedRows(
+  entry: Entry,
+  computed: readonly ComputedField[],
+): ComputedRow[] {
+  return computed.flatMap((field): ComputedRow[] => {
+    const value = entry[field.name];
+    if (value === undefined || value === null) {
+      return [];
+    }
+    return [
+      {
+        label: nameLabel(field.name),
+        text: computedText(value),
+        ...(field.description === undefined ? {} : { description: field.description }),
+      },
+    ];
+  });
+}
+
+/** An entry without its computed fields: what is stored. */
+export function storedPart(
+  entry: Entry,
+  computed: readonly ComputedField[],
+): Entry {
+  const names = new Set(computed.map((field) => field.name));
+  return Object.fromEntries(Object.entries(entry).filter(([name]) => !names.has(name)));
+}
 
 /** What a search over an entry looks at: its values, and no field names of its own. */
 export const searchText = (entry: Entry): string => Object.values(entry).map(valueText)

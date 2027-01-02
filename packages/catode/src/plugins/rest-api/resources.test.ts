@@ -141,6 +141,35 @@ function roomsPlugin(resource: CollectionResource = roomsResource): Plugin {
         schema: z.object({ name: z.string() }),
         handler: () => undefined,
       });
+      context.queries.register({
+        name: 'rooms:seats',
+        description: 'How many people the room holds',
+        slices: ['rooms'],
+        schema: z.object({ name: z.string() }),
+        select: (
+          state: { rooms: Record<string, Room> },
+          { name },
+        ) => (name === 'cellar' ? undefined : name.length),
+      });
+      context.queries.register({
+        name: 'rooms:code',
+        readRole: 'operator',
+        slices: ['rooms'],
+        schema: z.object({ room: z.string() }),
+        select: (
+          state: { rooms: Record<string, Room> },
+          { room },
+        ) => ({ door: `${room}-1234` }),
+      });
+      context.queries.register({
+        name: 'rooms:distance',
+        slices: ['rooms'],
+        schema: z.object({
+          name: z.string(),
+          from: z.string(),
+        }),
+        select: () => 0,
+      });
     },
   };
 }
@@ -842,6 +871,271 @@ describe(
                 plugin: 'rooms',
                 resource: 'rooms',
                 command: 'rooms:ring',
+              },
+            });
+          },
+        );
+      },
+    );
+
+    describe(
+      'computed fields',
+      () => {
+        const computedResource: CollectionResource = {
+          ...roomsResource,
+          computed: {
+            seats: 'rooms:seats',
+            code: 'rooms:code',
+          },
+        };
+
+        async function request(
+          server: Api,
+          method: 'GET' | 'POST' | 'PATCH',
+          url: string,
+          options: { token?: string;
+            payload?: Record<string, unknown>; } = {},
+        ) {
+          return server.inject({
+            method,
+            url: `/api/v1${url}`,
+            remoteAddress: REMOTE,
+            ...(options.payload === undefined ? {} : { payload: options.payload }),
+            ...(options.token === undefined ? {} : { headers: { authorization: `Bearer ${options.token}` } }),
+          });
+        }
+
+        it(
+          'are part of an entry that is read, each the answer of its query for that entry',
+          async () => {
+            const server = await start({ resource: computedResource });
+            await request(
+              server,
+              'POST',
+              '/rooms',
+              { payload: { name: 'attic' } },
+            );
+            const one = await request(
+              server,
+              'GET',
+              '/rooms/attic',
+            );
+            expect(one.json()).toEqual({
+              name: 'attic',
+              open: true,
+              seats: 5,
+              code: { door: 'attic-1234' },
+            });
+            const all = await request(
+              server,
+              'GET',
+              '/rooms',
+            );
+            expect(all.json()).toEqual([one.json()]);
+          },
+        );
+
+        it(
+          'are part of the answer to a create and to an update',
+          async () => {
+            const server = await start({ resource: computedResource });
+            const created = await request(
+              server,
+              'POST',
+              '/rooms',
+              { payload: { name: 'attic' } },
+            );
+            expect(created.statusCode).toBe(201);
+            expect(created.json()).toMatchObject({
+              name: 'attic',
+              seats: 5,
+            });
+            const updated = await request(
+              server,
+              'PATCH',
+              '/rooms/attic',
+              { payload: { open: false } },
+            );
+            expect(updated.statusCode).toBe(200);
+            expect(updated.json()).toMatchObject({
+              name: 'attic',
+              seats: 5,
+            });
+          },
+        );
+
+        it(
+          'are left out when the query answers nothing, and are not stored',
+          async () => {
+            const server = await start({ resource: computedResource });
+            await request(
+              server,
+              'POST',
+              '/rooms',
+              { payload: { name: 'cellar' } },
+            );
+            const response = await request(
+              server,
+              'GET',
+              '/rooms/cellar',
+            );
+            expect(response.json()).toEqual({
+              name: 'cellar',
+              open: true,
+              code: { door: 'cellar-1234' },
+            });
+            expect(harness?.store.slice('rooms').get()).toEqual({
+              cellar: {
+                name: 'cellar',
+                open: true,
+              },
+            });
+          },
+        );
+
+        it(
+          'a caller may not read are left out of its entries and of its listing',
+          async () => {
+            const server = await start({
+              auth: true,
+              resource: computedResource,
+            });
+            if (harness === undefined) {
+              throw new Error('no harness');
+            }
+            const viewer = await pairAccessClient(
+              harness,
+              'viewer',
+            );
+            const operator = await pairAccessClient(
+              harness,
+              'operator',
+            );
+            await request(
+              server,
+              'POST',
+              '/rooms',
+              {
+                token: operator,
+                payload: { name: 'attic' },
+              },
+            );
+
+            const asViewer = await request(
+              server,
+              'GET',
+              '/rooms',
+              { token: viewer },
+            );
+            expect(asViewer.json()).toEqual([
+              {
+                name: 'attic',
+                open: true,
+                seats: 5,
+              },
+            ]);
+            const asOperator = await request(
+              server,
+              'GET',
+              '/rooms/attic',
+              { token: operator },
+            );
+            expect(asOperator.json()).toMatchObject({
+              seats: 5,
+              code: { door: 'attic-1234' },
+            });
+
+            expect(roomsOf(await listing(
+              server,
+              viewer,
+            )).computed).toEqual([
+              {
+                name: 'seats',
+                description: 'How many people the room holds',
+                slices: ['rooms'],
+              },
+            ]);
+            expect(roomsOf(await listing(
+              server,
+              operator,
+            )).computed.map((field) => field.name)).toEqual([
+              'seats',
+              'code',
+            ]);
+          },
+        );
+
+        it(
+          'are an empty list in the listing of a collection that declares none',
+          async () => {
+            expect(roomsOf(await listing(await start())).computed).toEqual([]);
+          },
+        );
+
+        it(
+          'cannot be sent: a create with one is refused',
+          async () => {
+            const server = await start({ resource: computedResource });
+            const response = await request(
+              server,
+              'POST',
+              '/rooms',
+              {
+                payload: {
+                  name: 'attic',
+                  seats: 40,
+                },
+              },
+            );
+            expect(response.statusCode).toBe(400);
+          },
+        );
+
+        it.each([
+          [
+            'whose query is not registered',
+            'seats',
+            'rooms:chairs',
+            'ResourceQueryMissingError',
+          ],
+          [
+            'whose query needs more than the key',
+            'distance',
+            'rooms:distance',
+            'ResourceQueryInvalidError',
+          ],
+          [
+            'named like the key',
+            'name',
+            'rooms:seats',
+            'ResourceComputedInvalidError',
+          ],
+          [
+            'named like a field an entry is created with',
+            'note',
+            'rooms:seats',
+            'ResourceComputedInvalidError',
+          ],
+        ])(
+          '%s stop the start and name the plugin',
+          async (
+            _case,
+            field,
+            query,
+            name,
+          ) => {
+            await expect(start({
+              resource: {
+                ...roomsResource,
+                computed: { [field]: query },
+              },
+            })).rejects.toMatchObject({
+              name,
+              metadata: {
+                plugin: 'rooms',
+                resource: 'rooms',
+                field,
+                query,
               },
             });
           },

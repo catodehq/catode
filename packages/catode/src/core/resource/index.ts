@@ -3,6 +3,7 @@ export {
   GENERATED_VERBS,
   invalidActionName,
   keyArgument,
+  keyArgumentRule,
 } from './actions';
 export type { GeneratedVerb } from './actions';
 export {
@@ -15,6 +16,7 @@ export {
   updateBody,
 } from './bodies';
 export { describeResource } from './describe';
+export type { AllowedDefinitions } from './describe';
 export type {
   CollectionDescription,
   CollectionResource,

@@ -53,6 +53,7 @@ import { version } from '../../../package.json';
 import { API_PREFIX } from './apiPrefix';
 import { registerChangeStream } from './changeStream';
 import { mountResource } from './mountResource';
+import type { PermissionsOf } from './mountResource';
 import type { RestApiConfig } from './types';
 
 export async function buildServer(
@@ -117,6 +118,13 @@ export async function buildServer(
     );
     return auth;
   };
+  const permissionsOf: PermissionsOf = async (request) => {
+    const auth = await authenticate(request);
+    return (operation) => context.authz.authorize(
+      auth,
+      operation,
+    ).allowed;
+  };
 
   installAuthHook(
     app,
@@ -162,14 +170,14 @@ export async function buildServer(
       registerQueryRoutes(
         scope,
         context,
-        authenticate,
+        permissionsOf,
       );
     },
     resources: (scope) => {
       registerResourceRoutes(
         scope,
         context,
-        authenticate,
+        permissionsOf,
       );
     },
     settings: (scope) => {
@@ -198,6 +206,7 @@ export async function buildServer(
         API_PREFIX,
         descriptor,
         plugin.name,
+        permissionsOf,
       );
     }
   }
@@ -296,19 +305,13 @@ function registerCommandRoutes(
 function registerQueryRoutes(
   scope: HttpServer,
   context: PluginContext,
-  authenticate: (request: unknown) => Promise<AuthResult>,
+  permissionsOf: PermissionsOf,
 ): void {
   scope.get(
     '/',
     async (request) => {
-      const auth = await authenticate(request);
-      return context.queries.describe().filter((query) => context.authz.authorize(
-        auth,
-        {
-          kind: 'query',
-          name: query.name,
-        },
-      ).allowed);
+      const allows = await permissionsOf(request);
+      return context.queries.describe().filter((query) => allows(queryOperation(query.name)));
     },
   );
 
@@ -341,22 +344,21 @@ function registerQueryRoutes(
 function registerResourceRoutes(
   scope: HttpServer,
   context: PluginContext,
-  authenticate: (request: unknown) => Promise<AuthResult>,
+  permissionsOf: PermissionsOf,
 ): void {
   scope.get(
     '/',
     async (request) => {
-      const auth = await authenticate(request);
-      const allows = (operation: Operation): boolean => context.authz.authorize(
-        auth,
-        operation,
-      ).allowed;
-      const runnable = (command: string) => (allows({
-        kind: 'command',
-        name: command,
-      })
-        ? context.commands.getDefinition(command)
-        : undefined);
+      const allows = await permissionsOf(request);
+      const allowed = {
+        command: (command: string) => (allows({
+          kind: 'command',
+          name: command,
+        })
+          ? context.commands.getDefinition(command)
+          : undefined),
+        query: (query: string) => (allows(queryOperation(query)) ? context.queries.getDefinition(query) : undefined),
+      };
       return context.plugins.flatMap((plugin) => (plugin.resources ?? [])
         .filter((descriptor) => allows({
           kind: 'read',
@@ -365,7 +367,7 @@ function registerResourceRoutes(
         .map((descriptor) => describeResource(
           descriptor,
           plugin.name,
-          runnable,
+          allowed,
         )));
     },
   );
@@ -555,12 +557,7 @@ function buildOperation(request: HttpRequest): Operation | null {
   }
   if (config?.queryInBody === true) {
     const name = firstKey(request.body);
-    return name === undefined
-      ? { kind: 'read' }
-      : {
-          kind: 'query',
-          name,
-        };
+    return name === undefined ? { kind: 'read' } : queryOperation(name);
   }
   if (config?.read !== undefined) {
     return {
@@ -571,6 +568,13 @@ function buildOperation(request: HttpRequest): Operation | null {
   return request.method === 'GET' || request.method === 'HEAD'
     ? { kind: 'read' }
     : { kind: 'write' };
+}
+
+function queryOperation(name: string): Operation {
+  return {
+    kind: 'query',
+    name,
+  };
 }
 
 function commandOperation(envelope: unknown): Operation {

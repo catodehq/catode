@@ -48,6 +48,7 @@ const lockers = defineCollection({
     desk: z.string().optional(),
   }),
   forceDelete: true,
+  computed: { free: 'lockers:free' },
 });
 
 declare module '@catode/catode' {
@@ -104,7 +105,11 @@ describe(
           },
         });
         expect(desks.resource).not.toHaveProperty('forceDelete');
-        expect(lockers.resource).toMatchObject({ forceDelete: true });
+        expect(lockers.resource).toMatchObject({
+          forceDelete: true,
+          computed: { free: 'lockers:free' },
+        });
+        expect(desks.resource).not.toHaveProperty('computed');
       },
     );
 

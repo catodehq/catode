@@ -45,6 +45,14 @@ export function useResource(): PagedResource {
   return value;
 }
 
+/** The slices a page's entries depend on: the resource's own, and those its computed fields are read from. */
+export const pageSlices = (resource: CollectionDescription): string[] => [
+  ...new Set([
+    resource.slice,
+    ...resource.computed.flatMap((field) => field.slices),
+  ]),
+];
+
 export const pluralOf = (page: ResourcePage): string => `${page.noun}s`;
 
 export const iconOf = (page: ResourcePage): string => page.icon ?? 'list_alt';
