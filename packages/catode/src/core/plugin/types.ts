@@ -53,6 +53,8 @@ export type PluginContext<S = unknown> = {
   pluginRoutes: readonly PluginRoutes[];
   dataDir: string;
   deviceName: string;
+  /** The labels of this gateway, from the config: what it can be selected by among many gateways. */
+  labels: readonly string[];
   onCleanup: (fn: CleanupFunction) => void;
 };
 

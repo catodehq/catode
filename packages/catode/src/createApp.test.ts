@@ -103,6 +103,40 @@ describe(
     );
 
     it(
+      'hands the labels of the config to every plugin',
+      async () => {
+        let seen: readonly string[] | undefined;
+        app = await createApp({
+          configRaw: {
+            'data-dir': dataDir,
+            labels: [
+              'lobby',
+              'floor-2',
+            ],
+          },
+          logger: silentLogger,
+          plugins: [
+            {
+              name: 'reads-labels',
+              onRegister: (context) => {
+                seen = context.labels;
+              },
+            },
+          ],
+        });
+        await app.start();
+        expect(seen).toEqual([
+          'lobby',
+          'floor-2',
+        ]);
+        expect(app.labels).toEqual([
+          'lobby',
+          'floor-2',
+        ]);
+      },
+    );
+
+    it(
       'throws from start() on plugin onStart failure and runs teardown',
       async () => {
         const failing = {

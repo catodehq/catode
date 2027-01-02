@@ -208,10 +208,13 @@ export default tseslint.config(
     },
   },
   {
-    // configSchema.ts must import the literal 'zod', and a shared schema by its
-    // relative path — the build-time config schema generator strips types via
-    // Node and can't resolve '@/...' aliases.
-    files: ['packages/catode/src/plugins/**/configSchema.ts'],
+    // configSchema.ts and the core config's schema must import the literal 'zod',
+    // and a shared schema by its relative path — the build-time config schema
+    // generator strips types via Node and can't resolve '@/...' aliases.
+    files: [
+      'packages/catode/src/plugins/**/configSchema.ts',
+      'packages/catode/src/core/config/types.ts',
+    ],
     rules: {
       'no-restricted-imports': 'off',
       'custom/no-parent-relative-imports': 'off',

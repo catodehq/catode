@@ -133,6 +133,7 @@ export async function buildServer(
     API_PREFIX,
     async (request) => ({
       name: context.deviceName,
+      labels: context.labels,
       version,
       hostname: hostname(),
       uptime: uptime(),

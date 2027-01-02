@@ -88,6 +88,9 @@ const STRING_OPTIONS: Record<string, string> = {
   'plugins-dir': 'Installed-plugins directory',
 };
 
+// Given once or more than once, each of these is a list: `--labels lobby` and `--labels lobby --labels floor-2`.
+const LIST_OPTIONS: Record<string, string> = { labels: 'Labels of this gateway' };
+
 function parseCliArgs(argv: string[]): ParsedArgv {
   return yargs(argv)
     .options(Object.fromEntries(Object.entries(STRING_OPTIONS).map(([
@@ -97,6 +100,17 @@ function parseCliArgs(argv: string[]): ParsedArgv {
       name,
       {
         type: 'string' as const,
+        describe,
+      },
+    ])))
+    .options(Object.fromEntries(Object.entries(LIST_OPTIONS).map(([
+      name,
+      describe,
+    ]) => [
+      name,
+      {
+        type: 'array' as const,
+        string: true,
         describe,
       },
     ])))

@@ -65,6 +65,7 @@ export type App = {
   config: Config;
   dataDir: string;
   deviceName: string;
+  labels: readonly string[];
 };
 
 export async function createApp(options: CreateAppOptions): Promise<App> {
@@ -158,6 +159,7 @@ export async function createApp(options: CreateAppOptions): Promise<App> {
       content,
       dataDir,
       deviceName,
+      labels: core.labels,
     },
     options.shutdownStepTimeoutMs === undefined
       ? undefined
@@ -294,6 +296,7 @@ export async function createApp(options: CreateAppOptions): Promise<App> {
     config,
     dataDir,
     deviceName,
+    labels: core.labels,
   };
 }
 

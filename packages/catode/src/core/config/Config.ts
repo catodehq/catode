@@ -158,6 +158,7 @@ function toRecord(raw: unknown): Record<string, unknown> {
 
 const CORE_KEYS: ReadonlySet<string> = new Set([
   'data-dir',
+  'labels',
   'logger',
   'name',
   'plugins-dir',

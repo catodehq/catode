@@ -22,6 +22,7 @@ describe(
             const config = new Config({ raw: {} });
             expect(config.core()).toEqual({
               'data-dir': './data',
+              labels: [],
               logger: {
                 level: 'info',
                 pretty: false,
@@ -44,6 +45,7 @@ describe(
             });
             expect(config.core()).toEqual({
               'data-dir': '/srv/catode',
+              labels: [],
               logger: {
                 level: 'debug',
                 pretty: true,
@@ -58,6 +60,26 @@ describe(
             const named = new Config({ raw: { name: 'kitchen-pi' } });
             expect(named.core().name).toBe('kitchen-pi');
             expect(new Config({ raw: {} }).core()).not.toHaveProperty('name');
+          },
+        );
+
+        it(
+          'takes labels, has none without them, and refuses one that is not a name',
+          () => {
+            expect(new Config({ raw: {} }).core().labels).toEqual([]);
+            expect(new Config({
+              raw: {
+                labels: [
+                  'lobby',
+                  'floor-2',
+                ],
+              },
+            }).core().labels).toEqual([
+              'lobby',
+              'floor-2',
+            ]);
+            expect(() => new Config({ raw: { labels: ['Floor 2'] } })).toThrow(/A label must be lower-case letters and digits/);
+            expect(() => new Config({ raw: { labels: 'lobby' } })).toThrow(/labels/);
           },
         );
 
