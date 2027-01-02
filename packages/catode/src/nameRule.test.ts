@@ -14,9 +14,11 @@ import {
 import { PluginManager } from '@/core/plugin';
 import { createTestHarness } from '@/core/testing';
 import type { TestHarness } from '@/core/testing';
+import { plugin as addressesPlugin } from '@/plugins/addresses';
 import { plugin as certsPlugin } from '@/plugins/certs';
 import { plugin as channelsPlugin } from '@/plugins/channels';
 import { plugin as cronPlugin } from '@/plugins/cron';
+import { plugin as hostInfoPlugin } from '@/plugins/host-info';
 import { plugin as layersPlugin } from '@/plugins/layers';
 import { plugin as layoutsPlugin } from '@/plugins/layouts';
 import { plugin as managedChannelsPlugin } from '@/plugins/managed-channels';
@@ -108,9 +110,14 @@ describe(
     let manager: PluginManager;
 
     beforeEach(async () => {
-      harness = await createTestHarness({ prefix: 'catode-names-' });
+      harness = await createTestHarness({
+        prefix: 'catode-names-',
+        plugins: [hostInfoPlugin],
+      });
       manager = new PluginManager(harness.managerContext);
       for (const plugin of [
+        hostInfoPlugin,
+        addressesPlugin,
         channelsPlugin,
         managedChannelsPlugin,
         outputsPlugin,

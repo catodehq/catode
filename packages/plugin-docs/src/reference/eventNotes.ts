@@ -62,6 +62,7 @@ export const eventNotes: Record<string, string> = {
   'webhooks:deleted': 'A webhook was deleted.',
   'webhooks:fire-completed': 'A webhook has run its command. The times are in milliseconds since 1970.',
   'webhooks:fire-errored': 'The command of a webhook has failed. `message` contains the reason.',
+  'webhooks:token-set': 'A webhook got a token: its first one, or a new one that replaces the one before.',
   'webhooks:updated': 'A webhook was changed, enabled or disabled.',
 };
 

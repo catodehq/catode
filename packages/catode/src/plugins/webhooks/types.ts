@@ -28,6 +28,9 @@ export type WebhookRun = {
 
 export type WebhookRunsState = Record<string, WebhookRun>;
 
+/** The token of each webhook, by the webhook's name. */
+export type WebhookTokensState = Record<string, string>;
+
 declare module '@catode/catode' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface EventMap extends CollectionEvents<typeof webhooks> {
@@ -42,6 +45,10 @@ declare module '@catode/catode' {
       finishedAt: number;
       message: string;
     };
+    'webhooks:token-set': {
+      name: string;
+      token: string;
+    };
   }
 }
 
@@ -52,5 +59,17 @@ declare module '@catode/catode/wire' {
     'webhooks:disable': { args: { name: string } };
     'webhooks:trigger': { args: { name: string } };
     'webhooks:fire': { args: { name: string } };
+    'webhooks:replace-token': {
+      args: { name: string };
+      result: string | undefined;
+    };
+  }
+
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
+  interface QueryMap {
+    'webhooks:address': {
+      args: { name: string };
+      result: string | undefined;
+    };
   }
 }

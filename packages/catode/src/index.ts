@@ -277,6 +277,7 @@ export type {
   ZodType,
 } from './core/zod';
 
+export { ignoreRequestBodies } from './core/http';
 export type {
   HttpReply,
   HttpRequest,

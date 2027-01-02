@@ -1,5 +1,6 @@
 import type { Operation } from '@/core/authz';
 import type { CommandDefinition } from '@/core/command';
+import { ignoreRequestBodies } from '@/core/http';
 import type { HttpServer } from '@/core/http';
 import type { PluginContext } from '@/core/plugin';
 import {
@@ -242,6 +243,7 @@ export function mountResource(
     );
   }
 
+  // An action takes the key from the URL and nothing else.
   void app.register(async (scope) => {
     ignoreRequestBodies(scope);
     for (const {
@@ -265,23 +267,6 @@ export function mountResource(
       );
     }
   });
-}
-
-// Fastify reads a request's body before the route runs and refuses one it cannot parse. An action takes the key
-// from the URL and nothing else, so whatever its caller sends along is thrown away unread.
-function ignoreRequestBodies(scope: HttpServer): void {
-  scope.removeAllContentTypeParsers();
-  scope.addContentTypeParser(
-    '*',
-    (
-      _request,
-      payload,
-      done,
-    ) => {
-      payload.resume();
-      done(null);
-    },
-  );
 }
 
 function patchBody(

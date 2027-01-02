@@ -3,13 +3,27 @@ import { hasRole } from '@/core/auth';
 import type { Role } from '@/core/auth';
 import { defineCollection } from '@/core/collection';
 import type { Command } from '@/core/command';
-import type { Plugin } from '@/core/plugin';
+import type {
+  Plugin,
+  PluginContext,
+} from '@/core/plugin';
 import { createReducer } from '@/core/storage';
 import { describeIssues } from '@/core/utils';
 import { z } from '@/core/zod';
 import { plainMessage } from '@/lib/errors';
+import type { AddressesState } from '@/plugins/addresses';
 import { nameSchema } from '@/schemas';
-import type { WebhookRunsState } from './types';
+import {
+  setNewToken,
+  tokensOf,
+  webhookAddress,
+} from './address';
+import { registerWebhookRoutes } from './restRoutes';
+import type {
+  WebhookRunsState,
+  WebhooksState,
+  WebhookTokensState,
+} from './types';
 
 export const webhookNameSchema = nameSchema('webhook name');
 
@@ -44,7 +58,11 @@ export const webhooks = defineCollection({
   key: 'name',
   schema: webhookSchema,
   description: 'Webhooks',
-  actions: { trigger: 'webhooks:trigger' },
+  actions: {
+    trigger: 'webhooks:trigger',
+    'replace-token': 'webhooks:replace-token',
+  },
+  computed: { address: 'webhooks:address' },
   page: {
     label: 'Webhooks',
     icon: 'webhook',
@@ -53,11 +71,55 @@ export const webhooks = defineCollection({
   },
 });
 
+function giveEachWebhookAToken(
+  context: PluginContext,
+  state: WebhooksState,
+): void {
+  const tokens = tokensOf(context);
+  for (const name of Object.keys(state)) {
+    if (tokens[name] === undefined) {
+      setNewToken(
+        context,
+        name,
+      );
+    }
+  }
+}
+
 export const webhooksPlugin: Plugin = {
   name: 'webhooks',
+  dependencies: ['addresses'],
   resources: [webhooks.resource],
+  httpRoutes: registerWebhookRoutes,
 
   onRegister(context) {
+    context.store.register<WebhookTokensState>({
+      name: 'webhook-tokens',
+      initialState: {},
+      persistent: true,
+      stateSchema: z.record(
+        webhookNameSchema,
+        z.string().min(1),
+      ),
+      reducer: createReducer<WebhookTokensState>({
+        'webhooks:token-set': (
+          state,
+          {
+            name,
+            token,
+          },
+        ) => {
+          state[name] = token;
+        },
+        'webhooks:deleted': (
+          state,
+          { name },
+        ) => {
+          delete state[name];
+        },
+      }),
+    });
+
     context.store.register<WebhookRunsState>({
       name: 'webhook-runs',
       initialState: {},
@@ -148,6 +210,7 @@ export const webhooksPlugin: Plugin = {
     };
 
     const {
+      slice,
       get,
       require,
     } = webhooks.register(
@@ -173,6 +236,53 @@ export const webhooksPlugin: Plugin = {
         },
       },
     );
+
+    context.onCleanup(slice.subscribe(
+      (state) => state,
+      (state) => giveEachWebhookAToken(
+        context,
+        state,
+      ),
+    ));
+
+    context.queries.register({
+      name: 'webhooks:address',
+      description: 'The URL an outside service sends a POST request to, to trigger the webhook. It holds the webhook\'s token: whoever has it can trigger the webhook.',
+      slices: [
+        'webhook-tokens',
+        'addresses',
+      ],
+      readRole: 'operator',
+      schema: z.object({ name: webhookNameSchema }),
+      select: (
+        state: {
+          'webhook-tokens': WebhookTokensState;
+          addresses: AddressesState;
+        },
+        { name },
+      ) => webhookAddress(
+        state['webhook-tokens'],
+        state.addresses,
+        name,
+      ),
+    });
+
+    context.commands.register({
+      name: 'webhooks:replace-token',
+      description: 'Give a webhook a new token. Its address changes, and the one it had stops working. Answers with the new address.',
+      schema: z.object({ name: webhookNameSchema }),
+      handler: ({ name }) => {
+        require(name);
+        setNewToken(
+          context,
+          name,
+        );
+        return context.queries.read(
+          'webhooks:address',
+          { name },
+        );
+      },
+    });
 
     context.commands.register({
       name: 'webhooks:enable',
@@ -281,5 +391,12 @@ export const webhooksPlugin: Plugin = {
         }
       },
     });
+  },
+
+  onStart(context) {
+    giveEachWebhookAToken(
+      context,
+      context.store.slice<WebhooksState>('webhooks').get(),
+    );
   },
 };
