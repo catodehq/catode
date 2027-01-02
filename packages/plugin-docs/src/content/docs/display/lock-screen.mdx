@@ -1,0 +1,80 @@
+---
+title: Lock screen
+description: Cover the display completely, for example outside opening hours.
+---
+
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+
+The lock screen covers the whole display. The content below it doesn't change and is visible again when you unlock the display.
+
+## Lock and unlock
+
+<Tabs syncKey="client">
+<TabItem label="CLI">
+
+```sh
+catode command lock
+catode command unlock
+```
+
+</TabItem>
+<TabItem label="curl">
+
+```sh
+curl -X POST http://127.0.0.1:5040/api/v1/commands \
+  -H 'content-type: application/json' \
+  -d '{ "lock": {} }'
+
+curl -X POST http://127.0.0.1:5040/api/v1/commands \
+  -H 'content-type: application/json' \
+  -d '{ "unlock": {} }'
+```
+
+</TabItem>
+</Tabs>
+
+You can also lock and unlock the display on the dashboard of the web UI.
+
+## Unlock automatically
+
+Set a `duration` or a time in `until`. See [Durations and times](../../reference/durations/).
+
+```sh
+catode command lock '{ "duration": "30min" }'
+catode command lock '{ "until": "8am" }'
+```
+
+If the gateway isn't running at that time, it unlocks the display at the next start.
+
+To lock the display every evening, use a [cron job](../../automation/cron-jobs/#lock-the-display-outside-opening-hours).
+
+## Show a channel on the lock screen
+
+By default, the lock screen shows the text “LOCKED”. To show a web page instead, create a [channel](../../concepts/channels-outputs-layouts/) and select it in the settings of the lock screen:
+
+```sh
+catode managed-channels create '{ "name": "closed", "url": "https://example.com/closed" }'
+
+catode command settings:set '{ "plugin": "lock", "patch": { "channel": "closed" } }'
+```
+
+| Setting | Description |
+|---|---|
+| `channel` | Name of the channel. `null` removes the channel. |
+| `variables` | [Variables](../../concepts/customizing-channels/) that are passed to the channel |
+
+Changing the settings requires the `admin` role. You can also change them in the web UI. If the display is already locked, lock it again to apply the change.
+
+## Show notifications on the lock screen
+
+The lock screen also covers [notifications](../notifications/). Notifications with `"emergency": true` are shown on top of it.
+
+## Check if the display is locked
+
+```sh
+catode lock
+```
+
+## Restarts
+
+The display stays locked after a restart of the gateway.

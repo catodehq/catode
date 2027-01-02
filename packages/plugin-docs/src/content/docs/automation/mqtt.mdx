@@ -1,0 +1,211 @@
+---
+title: MQTT
+description: Control displays through an MQTT broker, for example from a home automation system.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+Catode can connect to an MQTT broker. It then runs the [commands](../../reference/commands/) that it receives, and publishes its status and selected state. Catode doesn't contain a broker. You need one, for example [Mosquitto](https://mosquitto.org/).
+
+## Connect to a broker
+
+<Steps>
+
+1. Add the broker to the configuration file:
+
+   ```json title="~/.catode/config.json"
+   {
+     "name": "lobby",
+     "mqtt": {
+       "enabled": true,
+       "broker": "mqtt://192.168.1.10:1883",
+       "username": "catode",
+       "password": "<password>"
+     }
+   }
+   ```
+
+   `name` is the name of the gateway in the topics. Each gateway that uses the broker needs its own name. The default is the hostname of the computer.
+
+2. Restart the gateway:
+
+   ```sh
+   catode gateway restart
+   ```
+
+3. Check the connection. This command from the package `mosquitto-clients` shows all messages from Catode:
+
+   ```sh
+   mosquitto_sub -h 192.168.1.10 -u catode -P '<password>' -v -t 'catode/#'
+   ```
+
+   It prints `catode/lobby/status online`.
+
+</Steps>
+
+If the connection fails, `catode gateway logs` shows the error. The gateway keeps trying to connect.
+
+To encrypt the connection, use a URL that starts with `mqtts://`. For a broker with its own certificate authority, set `mqtt.tls.ca` to the path of the CA certificate. The [configuration reference](../../reference/config/#mqtt) describes all options.
+
+## Topics
+
+| Topic | Direction | Content |
+|---|---|---|
+| `catode/<name>/status` | From Catode | `online` or `offline` (retained) |
+| `catode/<name>/command` | To Catode | A command for this gateway |
+| `catode/command` | To Catode | A command for [several gateways](#control-several-gateways) |
+| `catode/<name>/command/result` | From Catode | The error, if a command failed |
+| `catode/<name>/state/<slice>` | From Catode | [State](#publish-state) as JSON (retained) |
+
+To use a different prefix than `catode`, set `mqtt.baseTopic`.
+
+## Send a command
+
+The message is a command with its arguments, in the same format as in the REST API. If your broker requires a login, add `-u` and `-P` to these examples.
+
+```sh
+mosquitto_pub -h 192.168.1.10 -t catode/lobby/command \
+  -m '{ "outputs:display": { "output": "main", "channel": "news" } }'
+
+mosquitto_pub -h 192.168.1.10 -t catode/lobby/command \
+  -m '{ "notifications:show": { "title": "Lunch is ready", "duration": "1min" } }'
+
+mosquitto_pub -h 192.168.1.10 -t catode/lobby/command -m '{ "lock": {} }'
+```
+
+If a command fails, Catode publishes the error to `catode/lobby/command/result`. It doesn't publish anything if the command succeeds.
+
+```json
+{
+  "ok": false,
+  "command": "outputs:display",
+  "error": "[plugin:outputs] Channel 'news' not found"
+}
+```
+
+:::caution
+Don't send commands as retained messages. The broker sends a retained message again each time the gateway connects, and the gateway then runs the command again.
+:::
+
+## Control several gateways
+
+All gateways with the same `mqtt.baseTopic` also receive the messages on `catode/command`. The message contains the command and selects the gateways that run it:
+
+```sh
+mosquitto_pub -h 192.168.1.10 -t catode/command \
+  -m '{ "select": "all", "command": { "lock": {} } }'
+```
+
+You can select gateways by name or by label. Labels are set in the configuration file of each gateway:
+
+```json title="~/.catode/config.json"
+{
+  "name": "lobby-2",
+  "labels": ["lobby", "floor-2"]
+}
+```
+
+| `select` | Selected gateways |
+|---|---|
+| `"all"` | All |
+| `{ "name": "lobby-1" }` | The gateway with this name |
+| `{ "name": { "$in": ["lobby-1", "kitchen"] } }` | The gateways with these names |
+| `{ "name": { "$regex": "^lobby-" } }` | All gateways with a name that starts with `lobby-` |
+| `{ "labels": "lobby" }` | All gateways with this label |
+| `{ "labels": { "$in": ["lobby", "kitchen"] } }` | All gateways with at least one of these labels |
+| `{ "labels": { "$all": ["lobby", "floor-2"] } }` | All gateways with both labels |
+| `{ "labels": { "$nin": ["floor-2"] } }` | All gateways without this label |
+| `{ "$or": [{ "name": "kitchen" }, { "labels": "lobby" }] }` | All gateways that match at least one of the queries |
+
+The queries use the syntax of [MongoDB](https://www.mongodb.com/docs/manual/tutorial/query-documents/). The operators `$eq`, `$ne`, `$in`, `$nin`, `$all`, `$size`, `$regex`, `$options`, `$not`, `$and`, `$or` and `$nor` are available.
+
+To select gateways with several labels, use `$all`. `{ "labels": ["lobby", "floor-2"] }` only selects gateways with exactly these labels in this order.
+
+Each selected gateway publishes errors to its own `command/result` topic. Gateways that aren't selected don't publish anything. If the message itself is invalid, all gateways publish an error.
+
+## Publish state
+
+By default, Catode only publishes its status. To publish state, list the slices in `mqtt.state`:
+
+```json title="~/.catode/config.json"
+{
+  "mqtt": {
+    "enabled": true,
+    "broker": "mqtt://192.168.1.10:1883",
+    "state": ["outputs", "lock"]
+  }
+}
+```
+
+Each slice has its own topic. Catode publishes it after connecting and after each change:
+
+```text
+catode/lobby/state/lock {"locked":true}
+```
+
+| Slice | Content |
+|---|---|
+| `outputs` | What each output shows |
+| `lock` | Whether the display is locked |
+| `notifications` | Notifications that are currently shown |
+| `script-runs` | Last run of each [script](../scripts/#errors) |
+| `cron-runs` | Last run of each [cron job](../cron-jobs/) |
+| `webhook-runs` | Last run of each [webhook](../webhooks/) |
+
+The [plugin reference](../../reference/plugins/) lists the slices of all plugins under **State**.
+
+## Security
+
+Everyone who can publish to the command topics can control your displays. Protect the broker with user names and passwords, and restrict who can write to `catode/#`.
+
+You can also limit what Catode accepts over MQTT:
+
+| Option | Effect |
+|---|---|
+| `mqtt.command.enabled` | `false` ignores all commands. Catode still publishes its state. |
+| `mqtt.command.allow` | List of allowed commands. By default, all commands are allowed. |
+| `mqtt.command.role` | [Role](../../administration/remote-access/#roles) of the commands. The default is `operator`. Only applies if `auth.enabled` is `true`. |
+
+This configuration only allows notifications and the lock screen:
+
+```json title="~/.catode/config.json"
+{
+  "mqtt": {
+    "enabled": true,
+    "broker": "mqtt://192.168.1.10:1883",
+    "command": {
+      "allow": [
+        "notifications:show",
+        "notifications:cancel",
+        "lock",
+        "unlock"
+      ]
+    }
+  }
+}
+```
+
+## Example: Home Assistant
+
+This configuration for [Home Assistant](https://www.home-assistant.io/integrations/mqtt/) adds a switch that locks and unlocks the display, and a button that shows a notification. The switch needs `"state": ["lock"]` in the configuration of Catode.
+
+```yaml title="configuration.yaml"
+mqtt:
+  - switch:
+      name: Lobby display locked
+      unique_id: catode_lobby_lock
+      command_topic: catode/lobby/command
+      payload_on: '{ "lock": {} }'
+      payload_off: '{ "unlock": {} }'
+      state_topic: catode/lobby/state/lock
+      value_template: "{{ 'ON' if value_json.locked else 'OFF' }}"
+      state_on: 'ON'
+      state_off: 'OFF'
+      availability_topic: catode/lobby/status
+  - button:
+      name: Announce lunch
+      unique_id: catode_lobby_lunch
+      command_topic: catode/lobby/command
+      payload_press: '{ "notifications:show": { "title": "Lunch is ready", "duration": "1min" } }'
+      availability_topic: catode/lobby/status
+```

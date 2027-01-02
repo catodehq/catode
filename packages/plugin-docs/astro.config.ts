@@ -45,6 +45,23 @@ export default defineConfig({
           ],
         },
         {
+          label: 'Automation',
+          items: [
+            'automation/cron-jobs',
+            'automation/webhooks',
+            'automation/scripts',
+            'automation/mqtt',
+          ],
+        },
+        {
+          label: 'Display',
+          items: [
+            'display/notifications',
+            'display/lock-screen',
+            'display/screenshots',
+          ],
+        },
+        {
           label: 'Administration',
           items: [
             'administration/configuration',
@@ -105,6 +122,7 @@ export default defineConfig({
               label: 'Built-in plugins',
               link: '/reference/plugins/',
             },
+            'reference/durations',
           ],
         },
       ],

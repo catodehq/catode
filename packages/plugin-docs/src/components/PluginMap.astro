@@ -49,6 +49,11 @@ const configured = new Set(Object.keys(reference.config.properties ?? {}));
                   Disabled by default. To enable it, <InlineCode text={notes.toEnable} />.
                 </p>
               )}
+              {notes.guide !== undefined && (
+                <p class="guide">
+                  Instructions and examples: <a href={`../../${notes.guide.path}`}>{notes.guide.title}</a>
+                </p>
+              )}
               <dl>
                 <dt>State</dt>
                 <dd>
@@ -262,6 +267,14 @@ const configured = new Set(Object.keys(reference.config.properties ?? {}));
     margin-top: 8px;
     color: var(--muted);
     font-size: 14px;
+  }
+
+  section > .guide {
+    margin-top: 8px;
+  }
+
+  .guide a {
+    color: inherit;
   }
 
   dl {

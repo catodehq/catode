@@ -1,0 +1,95 @@
+---
+title: Screenshots
+description: Check from anywhere what the displays show.
+---
+
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+
+Catode can take screenshots of the displays, on request or automatically.
+
+## Take a screenshot
+
+This command takes a screenshot on all connected renderers:
+
+<Tabs syncKey="client">
+<TabItem label="CLI">
+
+```sh
+catode command screenshots:capture
+```
+
+</TabItem>
+<TabItem label="curl">
+
+```sh
+curl -X POST http://127.0.0.1:5040/api/v1/commands \
+  -H 'content-type: application/json' \
+  -d '{ "screenshots:capture": {} }'
+```
+
+</TabItem>
+</Tabs>
+
+The command doesn't wait for the screenshots. They are usually available after a second. The dashboard of the web UI shows the latest one.
+
+## Download a screenshot
+
+```sh
+curl -o screenshot.png http://127.0.0.1:5040/api/v1/screenshots/latest
+```
+
+| URL | Screenshot |
+|---|---|
+| `/api/v1/screenshots/latest` | Latest screenshot of the renderer `main` |
+| `/api/v1/screenshots/<renderer>/latest` | Latest screenshot of another renderer |
+| `/api/v1/screenshots/<id>` | A specific screenshot |
+
+Add `/thumb` to a URL to get a smaller version, for example `/api/v1/screenshots/latest/thumb`.
+
+To list all screenshots with their IDs, run this query:
+
+```sh
+catode query screenshots:list
+```
+
+If several renderers are connected, give each one its own [`renderer.name`](../../reference/config/#renderer). Otherwise, you can't tell their screenshots apart.
+
+## Take screenshots automatically
+
+This configuration takes a screenshot every 10 minutes and deletes old ones every 6 hours:
+
+```json title="~/.catode/config.json"
+{
+  "screenshots": {
+    "capture": { "every": "10min" },
+    "cleanup": { "every": "6h", "keep-last": 10, "keep-for": "7d" }
+  }
+}
+```
+
+Restart the gateway to apply the change.
+
+| Option | Description |
+|---|---|
+| `capture.every` | Time between two screenshots |
+| `cleanup.every` | Time between two cleanups |
+| `cleanup.keep-last` | Number of screenshots to keep for each renderer |
+| `cleanup.keep-for` | Keep screenshots that are newer than this duration |
+
+A cleanup needs `keep-last`, `keep-for` or both. With both, a screenshot is kept if one of them applies. In this example, all screenshots of the last 7 days are kept, and always at least 10.
+
+:::caution
+Without `cleanup`, Catode doesn't delete any screenshots, and the disk can fill up. `catode doctor` shows a warning if you only set `capture`.
+:::
+
+## Delete old screenshots manually
+
+This command keeps the latest 5 screenshots of each renderer:
+
+```sh
+catode command screenshots:cleanup '{ "keepLast": 5 }'
+```
+
+## Where the files are
+
+The screenshots are PNG files in `~/.catode/data/screenshots/<renderer>`.

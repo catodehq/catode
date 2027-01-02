@@ -13,6 +13,7 @@ tableOfContents: false
 | **Event** | A message inside the gateway that reports a change, for example `outputs:displayed`. |
 | **Flash** | A channel that is shown on an output for a limited time. |
 | **Gateway** | The central service. It stores the state and processes commands. |
+| **Label** | A word that describes a gateway, for example `lobby`. Labels select the gateways for an [MQTT message](../../automation/mqtt/#control-several-gateways). |
 | **Layer** | Content that a plugin shows on top of the layouts, for example the lock screen. |
 | **Layout** | An arrangement of areas on the display. |
 | **Output** | A named slot that shows one channel at a time, for example `main`. |
