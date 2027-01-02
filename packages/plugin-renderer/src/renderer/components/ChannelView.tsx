@@ -19,7 +19,7 @@ import {
   wrapChromiumError,
 } from '@/renderer/errors';
 import type { ChannelError } from '@/renderer/errors';
-import type { WebviewElement } from '@/renderer/globals';
+import type { WebviewElement } from '@/renderer/host';
 import { state } from '@/renderer/store';
 import type { Channel } from '@catode/catode/wire';
 import { retryDelayMs } from './retryDelay';

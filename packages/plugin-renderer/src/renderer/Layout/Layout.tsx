@@ -4,8 +4,12 @@ import {
 } from 'solid-js';
 import { styled } from 'solid-styled-components';
 import { createElementOrder } from '@/renderer/elementOrder';
+import { PlacementScope } from '@/renderer/PlacementScope';
 import { state } from '@/renderer/store';
-import { zLayout } from '@/renderer/styles';
+import {
+  layoutOrder,
+  zLayout,
+} from '@/renderer/styles';
 import { Area } from './Area';
 
 const Container = styled.div<{ $rank: number }>`
@@ -33,15 +37,17 @@ export function Layout(props: Props) {
 
   return (
     <Container $rank={props.rank}>
-      <For each={areaNames()}>
-        {(area) => (
-          <Area
-            layout={props.name}
-            area={area}
-            rank={ranks()[area] ?? 0}
-          />
-        )}
-      </For>
+      <PlacementScope order={layoutOrder(props.rank)}>
+        <For each={areaNames()}>
+          {(area) => (
+            <Area
+              layout={props.name}
+              area={area}
+              rank={ranks()[area] ?? 0}
+            />
+          )}
+        </For>
+      </PlacementScope>
     </Container>
   );
 }

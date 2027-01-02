@@ -15,6 +15,13 @@ body,
   overflow: hidden;
 }
 
+/* The app draws the channels below the page: they show through where the page draws nothing. */
+html[data-host='android'],
+html[data-host='android'] body,
+html[data-host='android'] #root {
+  background: transparent;
+}
+
 webview {
   /*
    * `display: flex` (not `block`) is load-bearing here: the webview's

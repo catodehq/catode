@@ -2,8 +2,7 @@ import {
   onCleanup,
   onMount,
 } from 'solid-js';
-import { isElectron } from '@/renderer/env';
-import type { WebviewElement } from '@/renderer/globals';
+import { host } from '@/renderer/env';
 
 const EVENT_MAP = {
   onLoadCommit: 'load-commit',
@@ -115,19 +114,8 @@ export function WebView(props: Props) {
     }
   };
 
-  if (!isElectron) {
-    return (
-      <iframe
-        ref={(node) => attachRef(augmentIframeAsWebview(node))}
-        class={props.class}
-        src={props.src}
-        style="width: 100%; height: 100%; border: none; display: block;"
-      />
-    );
-  }
-
   return (
-    <webview
+    <host.ChannelSurface
       ref={attachRef}
       class={props.class}
       src={props.src}
@@ -142,47 +130,4 @@ export function WebView(props: Props) {
       webpreferences={webPreferencesAttr()}
     />
   );
-}
-
-type AugmentedIframe = HTMLIFrameElement & WebviewElement;
-
-function augmentIframeAsWebview(iframe: HTMLIFrameElement): HTMLIFrameElement {
-  const augmented = iframe as AugmentedIframe;
-  augmented.executeJavaScript = async (): Promise<unknown> => undefined;
-  augmented.insertCSS = async (): Promise<string> => '';
-  augmented.reloadIgnoringCache = (): void => {
-    // Setting src to the same value is a no-op; round-trip through about:blank forces a reload.
-    const current = iframe.src;
-    iframe.src = 'about:blank';
-    iframe.src = current;
-  };
-  augmented.reload = augmented.reloadIgnoringCache;
-  augmented.openDevTools = (): void => {};
-  augmented.isLoading = (): boolean => false;
-
-  iframe.addEventListener(
-    'load',
-    () => {
-      iframe.dispatchEvent(new Event('did-start-loading'));
-      iframe.dispatchEvent(new Event('dom-ready'));
-      iframe.dispatchEvent(new Event('did-finish-load'));
-      iframe.dispatchEvent(new Event('did-stop-loading'));
-    },
-  );
-  iframe.addEventListener(
-    'error',
-    () => {
-      const event = new Event('did-fail-load') as Event & {
-        errorCode: number;
-        errorDescription: string;
-        isMainFrame: boolean;
-      };
-      event.errorCode = -2;
-      event.errorDescription = 'FAILED';
-      event.isMainFrame = true;
-      iframe.dispatchEvent(event);
-    },
-  );
-
-  return iframe;
 }

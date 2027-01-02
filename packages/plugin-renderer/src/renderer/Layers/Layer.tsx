@@ -8,7 +8,11 @@ import {
 import { styled } from 'solid-styled-components';
 import { resolveContentUrl } from '@/bridgeUrl';
 import { ChannelView } from '@/renderer/components/ChannelView';
-import { bridgeUrl } from '@/renderer/env';
+import {
+  bridgeUrl,
+  host,
+} from '@/renderer/env';
+import { PlacementScope } from '@/renderer/PlacementScope';
 import {
   state,
   syncedState,
@@ -16,6 +20,7 @@ import {
 import {
   fixedStyle,
   fullsizeStyle,
+  levelOrder,
   zLevel,
 } from '@/renderer/styles';
 import type {
@@ -125,12 +130,14 @@ function LayerChannel(props: {
     <Show when={channel()}>
       {(activeChannel) => (
         <ChannelFrame $isHidden={hasFailed()}>
-          <StyledChannelView
-            channel={activeChannel()}
-            variables={props.variables}
-            onLoaded={() => setFailed(false)}
-            onFailed={() => setFailed(true)}
-          />
+          <PlacementScope hidden={hasFailed()}>
+            <StyledChannelView
+              channel={activeChannel()}
+              variables={props.variables}
+              onLoaded={() => setFailed(false)}
+              onFailed={() => setFailed(true)}
+            />
+          </PlacementScope>
         </ChannelFrame>
       )}
     </Show>
@@ -144,6 +151,10 @@ type Props = {
 
 export function Layer(props: Props) {
   const layer = createMemo(() => state.layers[props.name]);
+  // Drawn by the page, a background would be over the layer's own channel where channels are below the page.
+  const background = (): string | undefined => (host.channelsBelowPage && layer()?.channel !== undefined
+    ? undefined
+    : layer()?.background);
 
   return (
     <Show when={layer()}>
@@ -156,7 +167,7 @@ export function Layer(props: Props) {
           $level={activeLayer().level}
           $rank={props.rank}
           $interactive={activeLayer().interactive}
-          style={{ background: activeLayer().background }}
+          style={{ background: background() }}
         >
           <Show when={activeLayer().page}>
             {(page) => (
@@ -168,10 +179,23 @@ export function Layer(props: Props) {
           </Show>
           <Show when={activeLayer().channel}>
             {(channel) => (
-              <LayerChannel
-                channel={channel()}
-                variables={activeLayer().variables}
-              />
+              <PlacementScope
+                frame={{
+                  x: activeLayer().x,
+                  y: activeLayer().y,
+                  width: activeLayer().width,
+                  height: activeLayer().height,
+                }}
+                order={levelOrder(
+                  activeLayer().level,
+                  props.rank,
+                )}
+              >
+                <LayerChannel
+                  channel={channel()}
+                  variables={activeLayer().variables}
+                />
+              </PlacementScope>
             )}
           </Show>
         </Container>

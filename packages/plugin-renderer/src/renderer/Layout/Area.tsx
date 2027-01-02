@@ -4,9 +4,11 @@ import {
 } from 'solid-js';
 import { styled } from 'solid-styled-components';
 import { Output } from '@/renderer/Output';
+import { PlacementScope } from '@/renderer/PlacementScope';
 import { state } from '@/renderer/store';
 import {
   areaStyle,
+  flashOrder,
   fullsizeStyle,
   zFlash,
 } from '@/renderer/styles';
@@ -69,21 +71,33 @@ export function Area(props: Props) {
           $height={activeArea().height}
           $rank={props.rank}
         >
-          <Output
-            output={activeArea().output}
-            idleName={props.area}
-          />
-          <Show when={hasFlash() ? flashOutput() : undefined}>
-            {(flash) => (
-              <FlashLayer>
-                <Output
-                  output={flash()}
-                  idleName={props.area}
-                  flash
-                />
-              </FlashLayer>
-            )}
-          </Show>
+          <PlacementScope
+            frame={{
+              x: activeArea().x,
+              y: activeArea().y,
+              width: activeArea().width,
+              height: activeArea().height,
+            }}
+            order={[props.rank]}
+          >
+            <Output
+              output={activeArea().output}
+              idleName={props.area}
+            />
+            <Show when={hasFlash() ? flashOutput() : undefined}>
+              {(flash) => (
+                <FlashLayer>
+                  <PlacementScope order={flashOrder()}>
+                    <Output
+                      output={flash()}
+                      idleName={props.area}
+                      flash
+                    />
+                  </PlacementScope>
+                </FlashLayer>
+              )}
+            </Show>
+          </PlacementScope>
         </Container>
       )}
     </Show>

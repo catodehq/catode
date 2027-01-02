@@ -1,5 +1,6 @@
 import 'solid-js';
 import type { RendererConfig } from '@/config';
+import type { NativePort } from '@/renderer/host/android/protocol';
 
 declare module 'solid-js' {
   namespace JSX {
@@ -25,15 +26,7 @@ declare global {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- declaration merging requires interface
   interface Window {
     catode: { config: RendererConfig | null };
+    /** Only inside the Android app. */
+    catodeAndroid?: NativePort;
   }
 }
-
-export type WebviewElement = HTMLElement & {
-  src: string;
-  reload(): void;
-  reloadIgnoringCache(): void;
-  executeJavaScript(code: string): Promise<unknown>;
-  insertCSS(css: string): Promise<string>;
-  openDevTools(): void;
-  isLoading(): boolean;
-};

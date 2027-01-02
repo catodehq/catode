@@ -1,4 +1,7 @@
-import type { WSMessage } from '@catode/catode/wire';
+import type {
+  WSClientMessage,
+  WSMessage,
+} from '@catode/catode/wire';
 
 export type BridgeOptions = {
   url: string;
@@ -8,7 +11,13 @@ export type BridgeOptions = {
   onDisconnect: () => void;
 };
 
-export function connectBridge(options: BridgeOptions): () => void {
+export type Bridge = {
+  /** Dropped while there is no connection. */
+  send: (message: WSClientMessage) => void;
+  disconnect: () => void;
+};
+
+export function connectBridge(options: BridgeOptions): Bridge {
   let stopped = false;
   let socket: WebSocket | null = null;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -76,14 +85,21 @@ export function connectBridge(options: BridgeOptions): () => void {
 
   open();
 
-  return (): void => {
-    stopped = true;
-    if (reconnectTimer !== null) {
-      clearTimeout(reconnectTimer);
-      reconnectTimer = null;
-    }
-    if (socket !== null) {
-      socket.close();
-    }
+  return {
+    send: (message): void => {
+      if (socket !== null && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify(message));
+      }
+    },
+    disconnect: (): void => {
+      stopped = true;
+      if (reconnectTimer !== null) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      if (socket !== null) {
+        socket.close();
+      }
+    },
   };
 }

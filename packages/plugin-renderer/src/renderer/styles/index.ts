@@ -6,6 +6,9 @@ export {
   disabledStyle,
 } from './styleHelpers';
 export {
+  flashOrder,
+  layoutOrder,
+  levelOrder,
   zLayout,
   zFlash,
   zLevel,

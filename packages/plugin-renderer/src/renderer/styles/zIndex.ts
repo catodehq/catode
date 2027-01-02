@@ -20,6 +20,27 @@ function getIndex(
   )}`;
 }
 
+/*
+ * The same stacking as data, for `PlacementScope`. A layout's areas and a flash are inside stacking
+ * contexts of their own, so their ranks come after the layout's; a layer's level and rank are one
+ * z-index at the root.
+ */
+export const layoutOrder = (rank: number): number[] => [
+  LAYOUT,
+  rank,
+];
+
+/** Inside an area: above the output the area shows. */
+export const flashOrder = (): number[] => [FLASH];
+
+export const levelOrder = (
+  level: LayerLevel,
+  rank: number,
+): number[] => [
+  LEVELS[level],
+  rank,
+];
+
 export const zLayout = (subIndex: number): string => `
   z-index: ${getIndex(
     LAYOUT,

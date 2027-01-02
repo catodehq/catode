@@ -10,7 +10,10 @@ import { withBridgeAuthToken } from '@/bridgeUrl';
 import { isTargetedRenderer } from '@/rendererTarget';
 import { connectBridge } from './bridge';
 import { createElementOrder } from './elementOrder';
-import { rendererConfig } from './env';
+import {
+  host,
+  rendererConfig,
+} from './env';
 import { Layers } from './Layers';
 import {
   Layout,
@@ -56,13 +59,17 @@ export function App() {
   }
 
   onMount(() => {
-    const disconnect = connectBridge({
+    const bridge = connectBridge({
       url: withBridgeAuthToken(
         config.bridgeUrl,
         config.token,
       ),
       reconnectDelayMs: config.reconnectMs,
       onMessage: (message) => {
+        host.onBridgeMessage?.(
+          message,
+          bridge.send,
+        );
         if (message.type === 'state_sync') {
           applyStateSync(message.payload);
           hideSplashAfterFirstState();
@@ -78,7 +85,7 @@ export function App() {
       onConnect: () => setConnected(true),
       onDisconnect: () => setConnected(false),
     });
-    onCleanup(disconnect);
+    onCleanup(bridge.disconnect);
   });
 
   const visibleLayoutNames = createElementOrder(() =>
