@@ -435,6 +435,102 @@ describe(
           },
         );
 
+        it.each([
+          [
+            'form data',
+            'application/x-www-form-urlencoded',
+            'a=b',
+          ],
+          [
+            'XML',
+            'application/xml',
+            '<ring/>',
+          ],
+          [
+            'bytes',
+            'application/octet-stream',
+            Buffer.from([
+              0,
+              255,
+              7,
+            ]),
+          ],
+          [
+            'JSON under a type of its own',
+            'application/cloudevents+json',
+            '{"type":"ring"}',
+          ],
+          [
+            'JSON',
+            'application/json',
+            '{"name":"cellar"}',
+          ],
+          [
+            'text that is not the JSON its type promises',
+            'application/json',
+            '{not json',
+          ],
+          [
+            'more text than a parsed body may have',
+            'text/plain',
+            'x'.repeat(1_500_000),
+          ],
+          [
+            'a body without a type',
+            undefined,
+            'ring',
+          ],
+        ])(
+          'runs the command for the key in the URL whatever the body: %s',
+          async (
+            _case,
+            contentType,
+            payload,
+          ) => {
+            const server = await start();
+            const response = await server.inject({
+              method: 'POST',
+              url: '/api/v1/rooms/attic/ring',
+              ...(contentType === undefined ? {} : { headers: { 'content-type': contentType } }),
+              payload,
+            });
+            expect(response.statusCode).toBe(200);
+            expect(response.json()).toEqual({
+              ok: true,
+              result: { rang: 'attic' },
+            });
+          },
+        );
+
+        it(
+          'refuses a caller without credentials as before, whatever the body',
+          async () => {
+            const server = await start({ auth: true });
+            const response = await server.inject({
+              method: 'POST',
+              url: '/api/v1/rooms/attic/ring',
+              headers: { 'content-type': 'application/x-www-form-urlencoded' },
+              payload: 'a=b',
+              remoteAddress: REMOTE,
+            });
+            expect(response.statusCode).toBe(401);
+          },
+        );
+
+        it(
+          'leaves the routes that read a body as they were',
+          async () => {
+            const server = await start();
+            const response = await server.inject({
+              method: 'POST',
+              url: '/api/v1/rooms',
+              headers: { 'content-type': 'application/x-www-form-urlencoded' },
+              payload: 'name=cellar',
+            });
+            expect(response.statusCode).toBe(415);
+          },
+        );
+
         it(
           'that is not declared is a 404',
           async () => {

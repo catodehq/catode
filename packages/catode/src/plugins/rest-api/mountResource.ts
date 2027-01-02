@@ -192,26 +192,46 @@ export function mountResource(
     );
   }
 
-  for (const {
-    action,
-    command,
-    argument,
-  } of actions) {
-    app.post(
-      `${base}/:${key}/${action}`,
-      {
-        config: { command },
-        schema: { params: paramsSchema },
-      },
-      async (request) => ({
-        ok: true,
-        result: await context.commands.execute(
-          command,
-          { [argument]: idOf(request.params) },
-        ),
-      }),
-    );
-  }
+  void app.register(async (scope) => {
+    ignoreRequestBodies(scope);
+    for (const {
+      action,
+      command,
+      argument,
+    } of actions) {
+      scope.post(
+        `${base}/:${key}/${action}`,
+        {
+          config: { command },
+          schema: { params: paramsSchema },
+        },
+        async (request) => ({
+          ok: true,
+          result: await context.commands.execute(
+            command,
+            { [argument]: idOf(request.params) },
+          ),
+        }),
+      );
+    }
+  });
+}
+
+// Fastify reads a request's body before the route runs and refuses one it cannot parse. An action takes the key
+// from the URL and nothing else, so whatever its caller sends along is thrown away unread.
+function ignoreRequestBodies(scope: HttpServer): void {
+  scope.removeAllContentTypeParsers();
+  scope.addContentTypeParser(
+    '*',
+    (
+      _request,
+      payload,
+      done,
+    ) => {
+      payload.resume();
+      done(null);
+    },
+  );
 }
 
 function patchBody(
