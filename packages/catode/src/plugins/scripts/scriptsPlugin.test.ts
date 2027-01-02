@@ -941,7 +941,10 @@ describe(
           const described = describeResource(
             scripts.resource,
             'scripts',
-            (name) => harness.commands.getDefinition(name),
+            {
+              command: (name) => harness.commands.getDefinition(name),
+              query: (name) => harness.queries.getDefinition(name),
+            },
           );
 
           expect(described).toMatchObject({

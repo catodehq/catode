@@ -42,6 +42,8 @@ export type CollectionOptions<
   /** The delete command takes `force: true` to run past its guards. */
   forceDelete?: Force;
   actions?: Record<string, string>;
+  /** Fields an entry gets when it is read, each the answer of a query that takes the entry's key. Not stored. */
+  computed?: Record<string, string>;
   page?: Omit<ResourcePage, 'noun'>;
   readRole?: Role;
   initialState?: Record<string, z.output<S>>;

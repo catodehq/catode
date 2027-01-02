@@ -4,10 +4,13 @@ import {
   it,
 } from 'vitest';
 import {
+  computedRows,
+  nameLabel,
   patchFrom,
   rowBadges,
   rowText,
   searchText,
+  storedPart,
 } from './entryText';
 
 const nightly = {
@@ -224,6 +227,89 @@ describe(
           description: null,
           enabled: true,
         });
+      },
+    );
+  },
+);
+
+describe(
+  'computed fields',
+  () => {
+    const computed = [
+      {
+        name: 'address',
+        description: 'Where the webhook is called',
+        slices: ['webhook-tokens'],
+      },
+      {
+        name: 'last-caller',
+        slices: [],
+      },
+      {
+        name: 'limits',
+        slices: [],
+      },
+    ];
+    const hook = {
+      name: 'doorbell',
+      enabled: true,
+      address: 'http://192.0.2.7:5040/api/v1/webhooks/doorbell/trigger/abc',
+      limits: {
+        perMinute: 6,
+        hosts: ['192.0.2.9'],
+      },
+    };
+
+    it(
+      'are one row per field the entry has a value in, in the order of the resource',
+      () => {
+        expect(computedRows(
+          hook,
+          computed,
+        )).toEqual([
+          {
+            label: 'Address',
+            text: 'http://192.0.2.7:5040/api/v1/webhooks/doorbell/trigger/abc',
+            description: 'Where the webhook is called',
+          },
+          {
+            label: 'Limits',
+            text: 'perMinute: 6\nhosts:\n  - 192.0.2.9',
+          },
+        ]);
+      },
+    );
+
+    it(
+      'are no rows for an entry that has none of them',
+      () => {
+        expect(computedRows(
+          {
+            name: 'doorbell',
+            enabled: true,
+          },
+          computed,
+        )).toEqual([]);
+      },
+    );
+
+    it(
+      'are left out of the stored part of an entry',
+      () => {
+        expect(storedPart(
+          hook,
+          computed,
+        )).toEqual({
+          name: 'doorbell',
+          enabled: true,
+        });
+      },
+    );
+
+    it(
+      'are labelled by their name, dashes as spaces',
+      () => {
+        expect(nameLabel('last-caller')).toBe('Last caller');
       },
     );
   },

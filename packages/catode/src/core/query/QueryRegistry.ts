@@ -23,7 +23,7 @@ export type QueryRegistryOptions = {
   store: Store;
 };
 
-export type PluginQueryApi = Pick<QueryRegistry, 'register' | 'read' | 'describe' | 'getReadRole'>;
+export type PluginQueryApi = Pick<QueryRegistry, 'register' | 'read' | 'describe' | 'getDefinition' | 'getReadRole'>;
 
 export class QueryRegistry {
   private readonly definitions = new Map<string, QueryDefinition>();
@@ -48,6 +48,7 @@ export class QueryRegistry {
       ),
       read: this.read.bind(this) as QueryRegistry['read'],
       describe: () => this.describe(),
+      getDefinition: (name) => this.getDefinition(name),
       getReadRole: (name) => this.getReadRole(name),
     };
   }
@@ -163,6 +164,10 @@ export class QueryRegistry {
       slices: definition.slices,
       schema: inputJsonSchema(definition.schema),
     }));
+  }
+
+  getDefinition(name: string): QueryDefinition | undefined {
+    return this.definitions.get(name);
   }
 
   // Unknown query → viewer default, not open: the read fails with UnknownQueryError.

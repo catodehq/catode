@@ -338,7 +338,10 @@ describe(
         const described = describeResource(
           managedChannels.resource,
           'managed-channels',
-          (name) => harness.commands.getDefinition(name),
+          {
+            command: (name) => harness.commands.getDefinition(name),
+            query: (name) => harness.queries.getDefinition(name),
+          },
         );
 
         expect(described).toMatchObject({

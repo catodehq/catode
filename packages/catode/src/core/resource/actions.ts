@@ -27,9 +27,9 @@ export function invalidActionName(descriptor: ResourceDescriptor): string | unde
 }
 
 /**
- * The argument of a command that an action passes the entry's key as: the one named like the
- * resource's key when the command has it, else the only one the command requires. `undefined` when
- * the command cannot be called with the key alone.
+ * The argument that an entry's key is passed as, to the command of an action or the query of a computed
+ * field: the one named like the resource's key when the schema has it, else the only one it requires.
+ * `undefined` when the command or query cannot be called with the key alone.
  */
 export function keyArgument(
   schema: ZodType,
@@ -50,3 +50,10 @@ export function keyArgument(
   }
   return required.length === 1 ? required[0] : undefined;
 }
+
+/** The rule of `keyArgument` in words, for the error of a command or query that does not fit it. */
+export const keyArgumentRule = (
+  key: string,
+  caller: string,
+  callee: string,
+): string => `${caller} passes it as '${key}' when the ${callee} has that argument, else as the only argument the ${callee} requires, and the ${callee} may require no other`;

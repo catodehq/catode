@@ -37,20 +37,58 @@ import { Muted } from '@/components/ui/text';
 import { createActionRunner } from '@/lib/createActionRunner';
 import { mappingToYaml } from '@/lib/yaml';
 import { useEntries } from '@/routes/resource/context';
-import { patchFrom } from '@/routes/resource/entryText';
+import {
+  computedRows,
+  nameLabel,
+  patchFrom,
+  storedPart,
+} from '@/routes/resource/entryText';
+import type { ComputedRow } from '@/routes/resource/entryText';
 import {
   editSchema,
   patchFields,
   useResource,
 } from '@/routes/resource/pages';
+import { twc } from '@/styles/twc';
 
-const actionLabel = (name: string): string => {
-  const words = name.replaceAll(
-    '-',
-    ' ',
+const MultilineValue = twc(
+  Value,
+  `
+    whitespace-pre-wrap
+  `,
+);
+
+function DescribedRow(props: {
+  label: string;
+  text: string;
+  description?: string | undefined;
+}): JSX.Element {
+  return (
+    <Stack>
+      <KeyValueList>
+        <Key>{props.label}</Key>
+        <MultilineValue>{props.text}</MultilineValue>
+      </KeyValueList>
+      <Show when={props.description}>
+        <Muted>{props.description}</Muted>
+      </Show>
+    </Stack>
   );
-  return words.charAt(0).toUpperCase() + words.slice(1);
-};
+}
+
+function ComputedFields(props: { rows: ComputedRow[] }): JSX.Element {
+  return (
+    <Show when={props.rows.length > 0}>
+      <Card>
+        <Stack>
+          <For each={props.rows}>
+            {(row) => <DescribedRow {...row} />}
+          </For>
+        </Stack>
+      </Card>
+    </Show>
+  );
+}
 
 export function ResourceDetail(): JSX.Element {
   const params = useParams();
@@ -124,7 +162,7 @@ export function ResourceDetail(): JSX.Element {
                       renderAs="button"
                       layout="secondary"
                       size="md"
-                      label={actionLabel(action.name)}
+                      label={nameLabel(action.name)}
                       status={actions.status(action.name)}
                       onClick={() => void actions.run(
                         action.name,
@@ -161,13 +199,21 @@ export function ResourceDetail(): JSX.Element {
                     />
                   )}
                 </Show>
+                <ComputedFields rows={computedRows(
+                  current,
+                  resource.computed,
+                )}
+                />
                 <Show
                   when={resource.update}
                   fallback={(
                     <CodeField
                       label={`This ${resource.page.noun} cannot be changed`}
                       lang="yaml"
-                      value={mappingToYaml(current)}
+                      value={mappingToYaml(storedPart(
+                        current,
+                        resource.computed,
+                      ))}
                       readOnly
                     />
                   )}
@@ -185,20 +231,14 @@ export function ResourceDetail(): JSX.Element {
                       <SectionTitle>Actions</SectionTitle>
                       <For each={resource.actions}>
                         {(action) => (
-                          <Stack>
-                            <KeyValueList>
-                              <Key>{actionLabel(action.name)}</Key>
-                              <Value>
-                                {`POST ${api.actionUrl(
-                                  key(),
-                                  action.name,
-                                )}`}
-                              </Value>
-                            </KeyValueList>
-                            <Show when={action.description}>
-                              <Muted>{action.description}</Muted>
-                            </Show>
-                          </Stack>
+                          <DescribedRow
+                            label={nameLabel(action.name)}
+                            text={`POST ${api.actionUrl(
+                              key(),
+                              action.name,
+                            )}`}
+                            description={action.description}
+                          />
                         )}
                       </For>
                     </Stack>

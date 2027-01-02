@@ -26,6 +26,7 @@ import {
   CurrentPageContext,
   entrySchema,
   iconOf,
+  pageSlices,
   pluralOf,
   usePages,
 } from '@/routes/resource/pages';
@@ -105,7 +106,7 @@ export function ResourceLayout(props: { children?: JSX.Element }): JSX.Element {
             <ResourceListLayout
               context={entriesContext}
               fetch={entries(current.name).list}
-              slices={[current.slice]}
+              slices={pageSlices(current)}
               label={pluralOf(current.page)}
               basePath={`/${current.name}`}
               {...(current.create === undefined ? {} : { newHref: `/${current.name}/new` })}
