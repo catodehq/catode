@@ -23,6 +23,26 @@ export type HttpServer = FastifyInstance<
   ZodTypeProvider
 >;
 
+/**
+ * Makes every route of this scope take a request whatever its body: Fastify reads a body before the route runs
+ * and refuses one it cannot parse, and after this call it throws the body away unread. For routes that take
+ * what they need from the URL, such as one an outside service calls with a body of its own.
+ */
+export function ignoreRequestBodies(scope: HttpServer): void {
+  scope.removeAllContentTypeParsers();
+  scope.addContentTypeParser(
+    '*',
+    (
+      _request,
+      payload,
+      done,
+    ) => {
+      payload.resume();
+      done(null);
+    },
+  );
+}
+
 export type HttpReply = FastifyReply;
 
 export type HttpRequest = FastifyRequest;
