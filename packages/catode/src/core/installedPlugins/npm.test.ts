@@ -142,24 +142,64 @@ describe(
         );
 
         it.each([
-          'NPM_CONFIG_USERCONFIG',
-          'npm_config_userconfig',
+          ['NPM_CONFIG_USERCONFIG'],
+          ['npm_config_userconfig'],
+          [
+            'NPM_CONFIG_USERCONFIG',
+            'npm_config_userconfig',
+            'Npm_Config_Userconfig',
+          ],
         ])(
-          'is the one the operator set in %s',
-          async (variable) => {
+          'is the npmrc of the installation also when the environment names another file in %s',
+          async (...variables) => {
             const npm = await resolveNpm(
               node(),
               {
                 CATODE_HOME: root,
-                [variable]: '/etc/other-npmrc',
+                ...Object.fromEntries(variables.map((variable) => [
+                  variable,
+                  '/home/someone/.npmrc',
+                ])),
               },
             );
             expect(Object.entries(npm.env).filter(([name]) => name.toLowerCase() === 'npm_config_userconfig')).toEqual([
               [
-                variable,
-                '/etc/other-npmrc',
+                'NPM_CONFIG_USERCONFIG',
+                join(
+                  root,
+                  'npmrc',
+                ),
               ],
             ]);
+          },
+        );
+
+        it(
+          'is the one the environment names when CATODE_HOME is not set',
+          async () => {
+            const npm = await resolveNpm(
+              node(),
+              {
+                CATODE_HOME: '',
+                npm_config_userconfig: '/home/someone/.npmrc',
+              },
+            );
+            expect(npm.env['npm_config_userconfig']).toBe('/home/someone/.npmrc');
+            expect(npm.env).not.toHaveProperty('NPM_CONFIG_USERCONFIG');
+          },
+        );
+
+        it(
+          'does not replace another npm variable of the environment',
+          async () => {
+            const npm = await resolveNpm(
+              node(),
+              {
+                CATODE_HOME: root,
+                NPM_CONFIG_REGISTRY: 'http://registry.example/',
+              },
+            );
+            expect(npm.env['NPM_CONFIG_REGISTRY']).toBe('http://registry.example/');
           },
         );
       },

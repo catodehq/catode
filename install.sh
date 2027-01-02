@@ -23,6 +23,7 @@
 #   CATODE_PACKAGE      what npm installs           (default: @catode/catode)
 #   CATODE_NODE_MIRROR  where Node.js is downloaded (default: https://nodejs.org/dist)
 # npm's own variables apply too and win over the npmrc, e.g. NPM_CONFIG_REGISTRY.
+# The one exception is NPM_CONFIG_USERCONFIG: the settings file is always $CATODE_HOME/npmrc.
 
 set -eu
 
@@ -152,9 +153,11 @@ main() {
     PACKAGE="$(cd "$(dirname "$PACKAGE")" && pwd)/$(basename "$PACKAGE")"
   fi
 
-  if [ -z "${NPM_CONFIG_USERCONFIG:-}${npm_config_userconfig:-}" ]; then
-    export NPM_CONFIG_USERCONFIG="$CATODE_HOME/npmrc"
-  fi
+  # npm sets this variable to ~/.npmrc for every script it runs, and reads it in upper, lower and mixed case.
+  for name in $(env | sed -n 's/^\([A-Za-z_]*\)=.*/\1/p' | grep -i '^npm_config_userconfig$'); do
+    unset "$name"
+  done
+  export NPM_CONFIG_USERCONFIG="$CATODE_HOME/npmrc"
 
   say "Installing $PACKAGE"
   # sharp compiles from source when the system has libvips; keep it on its prebuilt binary.
