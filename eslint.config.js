@@ -22,6 +22,8 @@ export default tseslint.config(
       '**/*.tsbuildinfo',
       '**/.astro/**',
       '**/.wrangler/**',
+      // Kotlin, and a build directory with a copy of the renderer page.
+      'packages/renderer-android/**',
     ],
   },
   ...tseslint.configs.recommended,
