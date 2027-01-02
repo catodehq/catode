@@ -1,0 +1,172 @@
+---
+title: Scripts
+description: Run several commands one after the other, with pauses and parallel steps.
+---
+
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+
+A script is a list of [commands](../../reference/commands/) that run one after the other. You start a script yourself, or from a [cron job](../cron-jobs/), a [webhook](../webhooks/) or an [MQTT](../mqtt/) message. You can manage scripts with the CLI, the REST API and the web UI.
+
+## Create a script
+
+This script shows two channels for 30 seconds each, and then returns to the dashboard:
+
+<Tabs syncKey="client">
+<TabItem label="CLI">
+
+```sh
+catode scripts create '{
+  "name": "tour",
+  "steps": [
+    { "outputs:display": { "output": "main", "channel": "news" } },
+    { "scripts:sleep": { "duration": "30s" } },
+    { "outputs:display": { "output": "main", "channel": "weather" } },
+    { "scripts:sleep": { "duration": "30s" } },
+    { "outputs:display": { "output": "main", "channel": "dashboard" } }
+  ]
+}'
+
+catode scripts run tour
+```
+
+</TabItem>
+<TabItem label="curl">
+
+```sh
+curl -X POST http://127.0.0.1:5040/api/v1/scripts \
+  -H 'content-type: application/json' \
+  -d '{
+    "name": "tour",
+    "steps": [
+      { "outputs:display": { "output": "main", "channel": "news" } },
+      { "scripts:sleep": { "duration": "30s" } },
+      { "outputs:display": { "output": "main", "channel": "weather" } },
+      { "scripts:sleep": { "duration": "30s" } },
+      { "outputs:display": { "output": "main", "channel": "dashboard" } }
+    ]
+  }'
+
+curl -X POST http://127.0.0.1:5040/api/v1/scripts/tour/run
+```
+
+</TabItem>
+</Tabs>
+
+| Field | Description |
+|---|---|
+| `name` | Name of the script. See [Naming rules](../../concepts/glossary/#naming-rules). |
+| `steps` | List of steps. Each step is one command with its arguments: `{ "<command>": { <arguments> } }`. |
+| `description` | Optional text |
+
+## Steps
+
+A step can be any command that doesn't require the `admin` role, or one of these two special steps:
+
+| Step | Description |
+|---|---|
+| `scripts:sleep` | Waits for a `duration`, for example `30s`, or `until` a time, for example `18:00`. See [Durations and times](../../reference/durations/). |
+| `scripts:parallel` | Runs several lists of steps at the same time and waits until all of them are finished |
+
+A step starts when the previous command is finished. Some commands only start something and finish immediately:
+
+| Command | To wait for the end |
+|---|---|
+| `outputs:flash` | Add a `scripts:sleep` with the same duration. |
+| `notifications:show` with a `duration` | Add a `scripts:sleep` with the same duration. |
+| `scripts:run` | Not possible. Copy the steps of the other script instead. |
+
+### Run steps at the same time
+
+Each entry in `branches` is a list of steps. This step shows an announcement on two outputs, for a different time on each one:
+
+```json
+{
+  "scripts:parallel": {
+    "branches": [
+      [
+        { "outputs:display": { "output": "left", "channel": "offer" } },
+        { "scripts:sleep": { "duration": "20s" } },
+        { "outputs:display": { "output": "left", "channel": "news" } }
+      ],
+      [
+        { "outputs:display": { "output": "right", "channel": "offer" } },
+        { "scripts:sleep": { "duration": "40s" } },
+        { "outputs:display": { "output": "right", "channel": "weather" } }
+      ]
+    ]
+  }
+}
+```
+
+## Run and manage scripts
+
+| Task | Command |
+|---|---|
+| List all scripts | `catode scripts list` |
+| Start | `catode scripts run tour` |
+| Stop | `catode scripts stop tour` |
+| Show the result of the last run | `catode script-runs get tour` |
+| Change the steps | `catode scripts update tour '{ "steps": [ … ] }'` |
+| Delete | `catode scripts delete tour` |
+
+- `catode scripts run` starts the script and doesn't wait for it.
+- Different scripts can run at the same time. A script that is already running can't be started a second time.
+- While a script is running, it can't be changed or deleted. Stop it first.
+- Stopping a script doesn't undo the steps that have already run.
+
+## Example: closing time
+
+This script announces the closing time, waits 15 minutes and then locks the display until the morning. A cron job starts it from Monday to Friday at 17:45.
+
+```sh
+catode scripts create '{
+  "name": "closing-time",
+  "steps": [
+    {
+      "notifications:show": {
+        "title": "We close in 15 minutes",
+        "severity": "warning",
+        "duration": "15min"
+      }
+    },
+    { "scripts:sleep": { "duration": "15min" } },
+    { "lock": { "until": "8am" } }
+  ]
+}'
+
+catode cron create '{
+  "name": "closing-time",
+  "schedule": "45 17 * * 1-5",
+  "command": { "scripts:run": { "name": "closing-time" } }
+}'
+```
+
+## Errors
+
+If a step fails, the script ends and the remaining steps don't run. If the step is in a branch of `scripts:parallel`, the other branches still run to their end. The result of the last run shows which step failed:
+
+```sh
+catode script-runs get tour
+```
+
+```yaml
+name: tour
+status: error
+startedAt: 1798852660891
+finishedAt: 1798852660892
+error:
+  stepIndex: 2
+  message: Channel 'weather' not found
+```
+
+| Field | Description |
+|---|---|
+| `status` | `running`, `success`, `error` or `stopped` |
+| `startedAt`, `finishedAt` | Unix time in milliseconds |
+| `error.stepIndex` | Number of the step that failed. The first step is 0. |
+
+The gateway only keeps the last run of each script, and deletes the results when it restarts.
+
+## Restarts
+
+When the gateway stops or restarts, running scripts are stopped. They don't continue after the restart. For long waiting times, use commands that have their own `duration` or `until`, for example `lock`. These also work across restarts.

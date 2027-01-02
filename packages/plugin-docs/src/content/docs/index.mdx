@@ -23,11 +23,11 @@ import DisplayDemo from '@/components/DisplayDemo.astro';
 
 ## Features
 
-- **Automation.** Change what is displayed with [cron jobs](reference/plugins/#cron), [scripts](reference/plugins/#scripts), [webhooks](reference/plugins/#webhooks), [MQTT](reference/plugins/#mqtt) messages or the REST API. All of them use the same [commands](reference/commands/).
+- **Automation.** Change what is displayed with [cron jobs](automation/cron-jobs/), [scripts](automation/scripts/), [webhooks](automation/webhooks/), [MQTT](automation/mqtt/) messages or the REST API. All of them use the same [commands](reference/commands/).
 - **Web pages as content.** Display anything with a URL, for example dashboards, menus, slideshows or your own pages.
 - **Layouts.** Show one page on the whole display, split it into areas, or add a ticker on top.
-- **Notifications and lock screen.** Show messages on top of the current content, or cover it completely.
-- **Management.** Use the web UI or the CLI, take screenshots of your displays and control who has access.
+- **Notifications and lock screen.** Show [messages](display/notifications/) on top of the current content, or [cover it completely](display/lock-screen/).
+- **Management.** Use the web UI or the CLI, take [screenshots](display/screenshots/) of your displays and control who has access.
 - **Plugins.** Add your own features in TypeScript.
 
 ## Examples
@@ -49,6 +49,8 @@ This is a simulation of one display. Select a button to send a command to it.
 
 - [Getting started](getting-started/introduction/): install Catode and display your first page.
 - [Concepts](concepts/channels-outputs-layouts/): channels, outputs and layouts.
+- [Automation](automation/cron-jobs/): cron jobs, webhooks, scripts and MQTT.
+- [Display](display/notifications/): notifications, lock screen and screenshots.
 - [Administration](administration/configuration/): configuration, remote access and maintenance.
 - [Plugin development](plugin-development/create-a-plugin/): write your own plugin.
 - [Architecture](architecture/overview/): how Catode works internally, for contributors and plugin developers.

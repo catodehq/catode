@@ -1,0 +1,36 @@
+---
+title: Durations and times
+description: Formats of the options duration and until.
+---
+
+Many commands have the options `duration` and `until`, for example [`lock`](../commands/#lock), [`outputs:flash`](../commands/#outputs:flash) and [`notifications:show`](../commands/#notifications:show). Use one of them, not both.
+
+## Duration
+
+A number with a unit:
+
+| Value | Duration |
+|---|---|
+| `30s` | 30 seconds |
+| `10min` or `10m` | 10 minutes |
+| `2h` | 2 hours |
+| `1h 30m` | 1 hour and 30 minutes |
+| `7d` | 7 days |
+
+Always add a unit. A number without a unit is in milliseconds.
+
+Options in the configuration file, for example `screenshots.capture.every`, have the same format.
+
+## Time
+
+A time or a date with a time, in English:
+
+| Value | Time |
+|---|---|
+| `18:00` or `6pm` | Today at 18:00, or tomorrow if it is already later |
+| `midnight` | The next midnight |
+| `tomorrow 8am` | Tomorrow at 08:00 |
+| `monday 8am` | The next Monday at 08:00 |
+| `2027-03-01 12:00` | 1 March 2027 at 12:00 |
+
+The time is in the time zone of the gateway computer.

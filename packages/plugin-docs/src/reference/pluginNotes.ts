@@ -8,6 +8,11 @@ type Notes = {
   about: string;
   /** How to enable a plugin that is disabled by default. Completes "To enable it, …". */
   toEnable?: string;
+  /** The page that describes the plugin with examples. */
+  guide?: {
+    title: string;
+    path: string;
+  };
 };
 
 export const pluginGroups: {
@@ -22,22 +27,58 @@ export const pluginGroups: {
       outputs: { about: 'Assigns channels to outputs and shows flashes.' },
       layouts: { about: 'Manages layouts and their areas.' },
       layers: { about: 'Lets plugins show content on top of the layouts, for example the lock screen.' },
-      lock: { about: 'Covers the display with a lock screen. The lock screen can show a channel and can be removed automatically after a duration or at a specific time.' },
-      notifications: { about: 'Shows messages on the display. Notifications have a severity and an optional duration.' },
+      lock: {
+        about: 'Covers the display with a lock screen. The lock screen can show a channel and can be removed automatically after a duration or at a specific time.',
+        guide: {
+          title: 'Lock screen',
+          path: 'display/lock-screen/',
+        },
+      },
+      notifications: {
+        about: 'Shows messages on the display. Notifications have a severity and an optional duration.',
+        guide: {
+          title: 'Notifications',
+          path: 'display/notifications/',
+        },
+      },
     },
   },
   {
     label: 'Automation',
     plugins: {
-      cron: { about: 'Runs commands on a schedule.' },
-      scripts: { about: 'Runs sequences of commands, with delays and parallel steps.' },
-      webhooks: { about: 'Runs a command when it receives an HTTP request.' },
+      cron: {
+        about: 'Runs commands on a schedule.',
+        guide: {
+          title: 'Cron jobs',
+          path: 'automation/cron-jobs/',
+        },
+      },
+      scripts: {
+        about: 'Runs sequences of commands, with delays and parallel steps.',
+        guide: {
+          title: 'Scripts',
+          path: 'automation/scripts/',
+        },
+      },
+      webhooks: {
+        about: 'Runs a command when it receives an HTTP request.',
+        guide: {
+          title: 'Webhooks',
+          path: 'automation/webhooks/',
+        },
+      },
     },
   },
   {
     label: 'Device',
     plugins: {
-      screenshots: { about: 'Takes screenshots of the displays, on request or at a regular interval, and deletes old ones.' },
+      screenshots: {
+        about: 'Takes screenshots of the displays, on request or at a regular interval, and deletes old ones.',
+        guide: {
+          title: 'Screenshots',
+          path: 'display/screenshots/',
+        },
+      },
       'host-info': { about: 'Provides information about the gateway computer: operating system, CPU, memory and network.' },
       addresses: { about: 'Provides the URLs of the gateway, the web UI and other services.' },
       'host-control': {
@@ -69,6 +110,10 @@ export const pluginGroups: {
       mqtt: {
         about: 'Receives commands from an MQTT broker and publishes selected state to it.',
         toEnable: 'set `mqtt.enabled` to `true`',
+        guide: {
+          title: 'MQTT',
+          path: 'automation/mqtt/',
+        },
       },
       'dev-http': { about: 'Provides debugging tools for developers. `catode repl` uses it.' },
     },

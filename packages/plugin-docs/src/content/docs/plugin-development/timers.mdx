@@ -208,7 +208,7 @@ The time is in the time zone of the computer that runs the gateway.
 
 ## Let users create a schedule
 
-Users can run every command that requires the `operator` role or lower in a [cron job](../../reference/plugins/#cron). Your plugin doesn't need code for that, only a command that does the work. For example, this cron job resets the queue from Monday to Friday at 18:00:
+Users can run every command that requires the `operator` role or lower in a [cron job](../../automation/cron-jobs/). Your plugin doesn't need code for that, only a command that does the work. For example, this cron job resets the queue from Monday to Friday at 18:00:
 
 ```sh
 npx catode cron create '{"name":"reset-queue","schedule":"0 18 * * 1-5","command":{"queue:reset":{}}}'

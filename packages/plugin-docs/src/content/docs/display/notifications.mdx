@@ -1,0 +1,109 @@
+---
+title: Notifications
+description: Show messages on top of the current content.
+---
+
+import { Image } from 'astro:assets';
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+import severities from '@/assets/notifications.webp';
+
+A notification is a message that is shown on the display on top of the current content.
+
+## Show a notification
+
+This notification disappears after 30 seconds:
+
+<Tabs syncKey="client">
+<TabItem label="CLI">
+
+```sh
+catode command notifications:show '{
+  "title": "Lunch is ready",
+  "body": "Today: pasta with mushrooms",
+  "duration": "30s"
+}'
+```
+
+</TabItem>
+<TabItem label="curl">
+
+```sh
+curl -X POST http://127.0.0.1:5040/api/v1/commands \
+  -H 'content-type: application/json' \
+  -d '{
+    "notifications:show": {
+      "title": "Lunch is ready",
+      "body": "Today: pasta with mushrooms",
+      "duration": "30s"
+    }
+  }'
+```
+
+</TabItem>
+</Tabs>
+
+You can also send notifications from the dashboard of the web UI, or automatically with a [cron job](../../automation/cron-jobs/), a [webhook](../../automation/webhooks/), a [script](../../automation/scripts/) or [MQTT](../../automation/mqtt/).
+
+| Argument | Description |
+|---|---|
+| `title`, `body` | Text of the notification |
+| `severity` | `info`, `success`, `warning` or `error`. Changes the color and the icon. The default is `info`. |
+| `image` | URL of an image |
+| `fullscreen` | `true` covers the whole display |
+| `emergency` | `true` also shows the notification on top of the [lock screen](../lock-screen/) |
+| `duration` or `until` | When the notification disappears. See [Durations and times](../../reference/durations/). |
+| `id` | Name of the notification. Required without `duration` or `until`. |
+
+<Image src={severities} alt="Four notifications below each other: info is blue, success is green, warning is yellow and error is red." />
+
+## Show a notification until you remove it
+
+Without `duration` or `until`, the notification stays until you remove it. It needs an `id`:
+
+```sh
+catode command notifications:show '{
+  "id": "elevator",
+  "title": "The elevator is out of order",
+  "severity": "warning"
+}'
+```
+
+Remove it with the same `id`:
+
+```sh
+catode command notifications:cancel '{ "id": "elevator" }'
+```
+
+`catode notifications list` shows the current notifications with their IDs.
+
+## Change a notification
+
+Show a notification with the same `id` again. It replaces the existing one, including its duration:
+
+```sh
+catode command notifications:show '{
+  "id": "elevator",
+  "title": "The elevator works again",
+  "severity": "success",
+  "duration": "10min"
+}'
+```
+
+## Cover the whole display
+
+This notification covers the whole display and is also shown if the display is locked:
+
+```sh
+catode command notifications:show '{
+  "id": "evacuation",
+  "title": "Please leave the building",
+  "body": "Use the main entrance.",
+  "severity": "error",
+  "fullscreen": true,
+  "emergency": true
+}'
+```
+
+## Restarts
+
+Notifications are still shown after a restart of the gateway. If the `duration` ended while the gateway was stopped, the notification is removed at the next start.

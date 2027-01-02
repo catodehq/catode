@@ -1,0 +1,156 @@
+---
+title: Webhooks
+description: Run a command when another system sends an HTTP request.
+---
+
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+
+A webhook is a URL that runs a [command](../../reference/commands/). Use it to connect systems that can send an HTTP request, for example an IoT button, a build server or a monitoring tool. You can manage webhooks with the CLI, the REST API and the web UI.
+
+## Create a webhook
+
+This webhook shows a notification when somebody rings the doorbell:
+
+<Tabs syncKey="client">
+<TabItem label="CLI">
+
+```sh
+catode webhooks create '{
+  "name": "doorbell",
+  "command": {
+    "notifications:show": { "title": "Somebody is at the door", "duration": "30s" }
+  }
+}'
+```
+
+</TabItem>
+<TabItem label="curl">
+
+```sh
+curl -X POST http://127.0.0.1:5040/api/v1/webhooks \
+  -H 'content-type: application/json' \
+  -d '{
+    "name": "doorbell",
+    "command": {
+      "notifications:show": { "title": "Somebody is at the door", "duration": "30s" }
+    }
+  }'
+```
+
+</TabItem>
+</Tabs>
+
+| Field | Description |
+|---|---|
+| `name` | Name of the webhook. It is part of the URL. See [Naming rules](../../concepts/glossary/#naming-rules). |
+| `command` | One command with its arguments: `{ "<command>": { <arguments> } }`. Use `{}` for a command without arguments. |
+| `description` | Optional text |
+| `enabled` | `false` disables the webhook. The default is `true`. |
+
+To run several commands, create a [script](../scripts/) and use `scripts:run` as the command.
+
+## Send the request
+
+Send a `POST` request to `/api/v1/webhooks/<name>/trigger`:
+
+```sh
+curl -X POST http://192.168.1.20:5040/api/v1/webhooks/doorbell/trigger
+```
+
+By default, the gateway only accepts requests from the same computer. To use webhooks from other devices, set up [remote access](../../administration/remote-access/).
+
+If authentication is enabled, create a token with the role `operator` and send it with the request:
+
+```sh
+catode access request --name doorbell --role operator --approve
+
+curl -X POST http://192.168.1.20:5040/api/v1/webhooks/doorbell/trigger \
+  -H 'authorization: Bearer <token>'
+```
+
+If the device can't send a header, add its address to [`auth.trustedNetworks`](../../reference/config/#auth) instead.
+
+:::caution
+Both options give the other system the role `operator`, not only access to this webhook. It can run all [commands](../../reference/commands/) that don't require the `admin` role, and read the state of the gateway. Only use them for systems that you trust, and create a separate token for each one, so that you can [revoke](../../administration/remote-access/#manage-access) it.
+:::
+
+### Request body
+
+The command doesn't receive the body of the request. It always runs with the arguments that you saved in the webhook. To send different arguments with each request, call the command directly:
+
+```sh
+curl -X POST http://192.168.1.20:5040/api/v1/commands \
+  -H 'content-type: application/json' \
+  -d '{ "notifications:show": { "title": "Order 42 is ready", "duration": "1min" } }'
+```
+
+If the other system sends a body, it must be JSON or plain text.
+
+### Response
+
+| Status | Meaning |
+|---|---|
+| 200 | The webhook ran its command. The status is also 200 if the command failed, see [Troubleshooting](#troubleshooting). |
+| 400 | The body isn't valid JSON, or it is empty although the `content-type` is `application/json`. |
+| 401 | The token is missing or wrong. |
+| 403 | The webhook is disabled, or the token doesn't have the role `operator`. |
+| 404 | There is no webhook with this name, or the request isn't a `POST` request. |
+| 415 | The body has an unsupported type, for example form data. |
+
+## Manage webhooks
+
+| Task | Command |
+|---|---|
+| List all webhooks | `catode webhooks list` |
+| Run now, for example to test it | `catode webhooks trigger doorbell` |
+| Disable | `catode webhooks update doorbell '{ "enabled": false }'` |
+| Delete | `catode webhooks delete doorbell` |
+
+## Examples
+
+### Show a failed build
+
+A build server calls this webhook when a build fails. The display shows the channel `build` for one minute and then returns to the previous channel.
+
+```sh
+catode webhooks create '{
+  "name": "build-failed",
+  "command": {
+    "outputs:flash": { "output": "main", "channel": "build", "duration": "1min" }
+  }
+}'
+```
+
+### Show and hide an alarm
+
+The notification has an `id`, so that a second webhook can remove it:
+
+```sh
+catode webhooks create '{
+  "name": "alarm-on",
+  "command": {
+    "notifications:show": {
+      "id": "alarm",
+      "title": "Cold room: the temperature is too high",
+      "severity": "error"
+    }
+  }
+}'
+
+catode webhooks create '{
+  "name": "alarm-off",
+  "command": { "notifications:cancel": { "id": "alarm" } }
+}'
+```
+
+## Limitations
+
+Commands that require the `admin` role can't be used. The [command reference](../../reference/commands/) shows the required role of each command.
+
+## Troubleshooting
+
+The command and its arguments are checked when you save the webhook. Problems that occur later, for example because a channel was deleted, are written to the log of the gateway and not returned to the sender:
+
+```sh
+catode gateway logs
+```
